@@ -1,0 +1,35 @@
+{
+  "n_total": 302,
+  "in_akras19": 135,
+  "akras_confirmed": 133,
+  "in_belczynski00": 51,
+  "in_vsx": 300,
+  "vsx_group_counts": {
+    "VSX_GAIA_AUTO": 124,
+    "VSX_KNOWN_SYST": 117,
+    "VSX_KNOWN_LPV_MIRA": 50,
+    "VSX_OTHER": 8,
+    "NOT_IN_VSX": 2,
+    "VSX_KNOWN_OTHER_NON_SYST": 1
+  },
+  "in_allwise": 292,
+  "ir_sed_counts": {
+    "S_TYPE_GIANT": 256,
+    "D_TYPE_DUSTY": 27,
+    "INSUFFICIENT_IR": 14,
+    "HOT_OR_NON_GIANT": 5
+  },
+  "in_galex": 23,
+  "has_uv_excess": 16,
+  "has_ls": 21,
+  "ls_survey_counts": {
+    "NONE": 281,
+    "dr10_south": 17,
+    "dr9_north": 4
+  },
+  "ls_type_counts": {
+    "NONE": 281,
+    "PSF": 21
+  },
+  "n_gaia_nb_2p5": 116
+}

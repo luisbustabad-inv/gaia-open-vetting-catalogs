@@ -1,0 +1,82 @@
+{
+  "metadata": {
+    "title": "Independent Multi-Survey Vetting of Gaia DR3 ML Symbiotic Star Candidates (v1.0)",
+    "upload_type": "dataset",
+    "version": "1.0",
+    "publication_date": "2026-12-21",
+    "description": "<p><strong>English:</strong> Reproducible, unit-tested open-data vetting catalog auditing all <strong>302</strong> ZTF-visible (dec &gt; -28&deg;) Gaia DR3 machine-learning Symbiotic Star (SYST) candidates (<em>gaiadr3.vari_classifier_result</em>; 135 in Akras et al. 2019, 51 in Belczynski et al. 2000, 300/302 in AAVSO VSX) using unclipped ZTF DR light curves, 10.5-year NEOWISE-R, AllWISE+2MASS, GALEX AIS UV, and DESI Legacy Survey. <strong>5-bucket classification:</strong> 155 (51.3%) confirmed/strong symbiotics, 63 (20.9%) candidates needing spectroscopy, 55 (18.2%) likely LPV/Mira/SR contaminants, 26 (8.6%) flat/blended/insufficient, and 3 (1.0%) short-period/hot non-symbiotics.</p><p><strong>Espa&ntilde;ol:</strong> Cat&aacute;logo abierto y reproducible que audita y ordena en 5 grupos las <strong>302 candidatas a estrellas simbi&oacute;ticas (SYST)</strong> de Gaia DR3 visibles desde ZTF combinando ZTF DR, NEOWISE-R (10,5 a&ntilde;os), AllWISE+2MASS, GALEX UV, Legacy Survey, Akras+19, Belczynski+00 y VSX.</p>",
+    "creators": [
+      {
+        "name": "Bustabad Alonso, Luis",
+        "orcid": "0009-0007-7015-0353"
+      }
+    ],
+    "access_right": "open",
+    "license": "cc-by-4.0",
+    "keywords": [
+      "astronomy",
+      "symbiotic stars",
+      "Gaia DR3",
+      "ZTF",
+      "NEOWISE-R",
+      "AllWISE",
+      "GALEX",
+      "Mira variables",
+      "AAVSO VSX",
+      "open data",
+      "reproducible catalog"
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "10.1051/0004-6361/202245591",
+        "relation": "isSupplementTo",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.3847/1538-4365/aaf88c",
+        "relation": "references",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.3847/2515-5172/ab0429",
+        "relation": "references",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.1051/0004-6361/202245353",
+        "relation": "references",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25327086",
+        "relation": "references",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25382203",
+        "relation": "references",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25458152",
+        "relation": "references",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25482491",
+        "relation": "references",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25485637",
+        "relation": "references",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25495738",
+        "relation": "references",
+        "scheme": "doi"
+      }
+    ]
+  }
+}

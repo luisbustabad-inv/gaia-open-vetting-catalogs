@@ -18,6 +18,7 @@ Independent, reproducible, unit-tested open-data astronomy catalogs built with a
 | **4** | [`color4_debris_disk_vetting/`](color4_debris_disk_vetting/) | **Theissen & West (2017) Extreme Mid-IR Excess M-Dwarfs** (`v1.0`, `N = 584`) | **184** clean gold warm-IR candidates, **352** optical/Tractor galaxy or neighbor blends, **23** shifted unWISE *W3* centroids, **8** vanished *W3*/artifacts, **17** giants/outside footprint | Draft uploaded: `10.5281/zenodo.25482491` |
 | **5** | [`color5_highlat_yso_vetting/`](color5_highlat_yso_vetting/) | **High-Galactic-Latitude (`|b| > 35°`) Gaia DR3 ML YSO Candidates** (`v1.0`, `N = 533`) | **11** confirmed disk YSO candidates, **31** periodic rotators/EBs, **233** disk-free elevated irregular/unvetted stars, **206** disk-free multiples/field stars, **52** flat/blended/offset-*W3* FPs | Draft uploaded: `10.5281/zenodo.25485637` |
 | **6** | [`color6_gaia_cv_vetting/`](color6_gaia_cv_vetting/) | **Nearby (`d ≤ 500 pc`) Gaia DR3 ML Cataclysmic Variable Candidates** (`v1.0`, `N = 437`) | **292** confirmed eruptive/state-changing/short-period eclipsing CVs, **87** valley candidates, **99.7%** (`299/300`) ground-truth recovery, proves **`in_qso_candidates`** blue-CV mimic trap (`162/300` confirmed CVs flagged!) | Draft uploaded: `10.5281/zenodo.25495738` |
+| **7** | [`color7_gaia_syst_vetting/`](color7_gaia_syst_vetting/) | **Gaia DR3 ML Symbiotic Star Candidates** (`v1.0`, `N = 302`, `dec > -28°`) | **155** confirmed/strong symbiotics (`137` known + `15` unvetted outburst giants + `3` VSX LPVs w/ outbursts), **63** needing spectroscopy, **55** likely Mira/SR contaminants, **26** flat/blended/insufficient, **3** short-P/hot non-symbiotics | Release packaged (`v1.0`) |
 
 ---
 
@@ -31,7 +32,8 @@ Independent, reproducible, unit-tested open-data astronomy catalogs built with a
 ├── color4_debris_disk_vetting/  # Color #4: TW17 extreme mid-IR M-dwarfs (18 tests)
 ├── color5_highlat_yso_vetting/  # Color #5: |b| > 35 deg Gaia DR3 ML YSOs (18 tests)
 ├── color6_gaia_cv_vetting/      # Color #6: d <= 500 pc Gaia DR3 ML CVs (13 tests)
-├── pytest.ini                   # Discovers all 79 offline unit tests across 6 colors
+├── color7_gaia_syst_vetting/    # Color #7: Gaia DR3 ML symbiotic stars (10 tests)
+├── pytest.ini                   # Discovers all 89 offline unit tests across 7 colors
 ├── CITATION.cff                 # Standard software citation metadata
 ├── LICENSE                      # MIT License (code)
 └── requirements.txt             # Pinned Windows environment snapshot
@@ -43,7 +45,7 @@ Independent, reproducible, unit-tested open-data astronomy catalogs built with a
 
 ## Quickstart & Running Unit Tests
 
-All **79 mathematical and classification unit tests** across all 6 catalogs run completely offline:
+All **89 mathematical and classification unit tests** across all 7 catalogs run completely offline:
 
 ```bash
 python -m venv .venv
@@ -71,10 +73,16 @@ See [`CITATION.cff`](CITATION.cff) for software citation metadata, or cite the i
 
 ---
 
+## Community & Requests
+
+Have a noisy catalog you'd like vetted next, or spectroscopic follow-up on one of the candidates? Open a GitHub **Issue** using the templates (`Propose a Catalog / Color` or `Object Feedback / Spectroscopy Update`) — in English or Spanish. If enabled on the repository, **Discussions** can also be used for open questions and ideas.
+
+---
+
 ## Resumen en Español
 
-Este repositorio reúne una serie de **6 catálogos abiertos, independientes y reproducibles** que revisan **estrella por estrella** listados públicos o automáticos de **Gaia DR3** y otros sondeos (**ZTF DR**, **DESI Legacy Survey**, **WISE / unWISE / NEOWISE-R**, **GALEX**, **AAVSO VSX** y **Ritter & Kolb**), ordenándolos en etiquetas claras y fáciles de reutilizar por otros investigadores y aficionados.
+Este repositorio reúne una serie de **7 catálogos abiertos, independientes y reproducibles** que revisan **estrella por estrella** listados públicos o automáticos de **Gaia DR3** y otros sondeos (**ZTF DR**, **DESI Legacy Survey**, **WISE / unWISE / NEOWISE-R**, **GALEX**, **AAVSO VSX**, **Akras+19**, **Belczynski+00** y **Ritter & Kolb**), ordenándolos en etiquetas claras y fáciles de reutilizar por otros investigadores y aficionados.
 
 - El código está bajo licencia **MIT** y las tablas, informes y figuras bajo **CC-BY 4.0**.
-- Las **79 pruebas unitarias** se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
+- Las **89 pruebas unitarias** se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
 - Las cachés crudas (`data/raw/`) y los `.zip` de Zenodo no se suben a Git para mantener el repositorio ligero; las versiones definitivas con DOI están archivadas en Zenodo.
