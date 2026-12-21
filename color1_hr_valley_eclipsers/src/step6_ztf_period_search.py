@@ -89,6 +89,7 @@ def analyze_single_target(source_id: int) -> dict[str, object]:
 
 
 def main() -> None:
+    """Run parallel Lomb-Scargle and BLS period searches across all downloaded ZTF targets."""
     df_man = pd.read_csv(MANIFEST_CSV)
     df_gaia = pd.read_csv(XMATCH_CSV)
     source_ids = df_man["source_id"].astype(int).tolist()

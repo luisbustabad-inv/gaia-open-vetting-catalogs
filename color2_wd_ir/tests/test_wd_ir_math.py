@@ -37,6 +37,7 @@ from color2_wd_ir.src.wd_ir_math import (
 
 
 def test_nanomaggy_to_ab_and_tractor_vega_g29_38() -> None:
+    """Verify nanomaggy-to-AB and Vega conversions against the G29-38 LS-DR10 probe."""
     # G29-38 sanity check from LS-DR10 Tractor probe: flux_w1 = 2000.1613
     mab, merr, snr = nanomaggy_to_ab_mag(2000.1613, 0.21272846)
     assert mab == pytest.approx(14.24735, abs=1e-4)
@@ -59,6 +60,7 @@ def test_nanomaggy_to_ab_and_tractor_vega_g29_38() -> None:
 
 
 def test_gaia_abs_mag_and_riello_c_star() -> None:
+    """Verify absolute G magnitude and piecewise Riello et al. (2021) C* / sigma_C* formulas."""
     assert gaia_abs_mag_g(15.0, 10.0) == pytest.approx(10.0)
     assert gaia_abs_mag_g(15.0, 100.0) == pytest.approx(15.0)
     assert np.isnan(gaia_abs_mag_g(15.0, 0.0))
@@ -83,6 +85,7 @@ def test_gaia_abs_mag_and_riello_c_star() -> None:
 
 
 def test_propagate_and_angular_separation_ra_wrap() -> None:
+    """Verify proper-motion propagation and angular separation across the RA 360/0 wrap."""
     # Wrap across RA = 360 -> 0 deg over 10 Julian years at dec = 0
     ra2, dec2 = propagate_ra_dec(
         359.999,
@@ -118,6 +121,7 @@ def test_propagate_and_angular_separation_ra_wrap() -> None:
 
 
 def test_proper_motion_consistency_verdicts() -> None:
+    """Verify comoving, static-contaminant, uninformative, and missing-PM verdict rules."""
     # 1. Comoving high-PM WD: Gaia = (300, -150) mas/yr, CatWISE = (0.30, -0.15) arcsec/yr
     res_co = proper_motion_consistency(300.0, 0.1, -150.0, 0.1, 0.30, 0.02, -0.15, 0.02)
     assert res_co["pm_verdict"] == "COMOVING"
@@ -152,6 +156,7 @@ def test_proper_motion_consistency_verdicts() -> None:
 
 
 def test_empirical_ir_locus_and_excess() -> None:
+    """Verify empirical IR cooling-locus median fitting, excess significance, and no-extrapolation."""
     rng = np.random.default_rng(42)
     x = rng.uniform(-0.2, 1.2, size=1500)
     true_y = 0.2 + 1.5 * x
@@ -183,6 +188,7 @@ def test_empirical_ir_locus_and_excess() -> None:
 
 
 def test_weighted_epoch_stats_and_stetson_j() -> None:
+    """Verify weighted chi2_red, linear slope SNR, and correlated/anti-correlated Stetson J."""
     # Constant flux light curve -> chi2_red ~ 0, slope ~ 0
     mjd = 57000.0 + np.arange(10) * 182.625  # 0.5 yr spacing over 4.5 yr
     f_const = np.full(10, 100.0)
@@ -211,6 +217,7 @@ def test_weighted_epoch_stats_and_stetson_j() -> None:
 
 
 def test_bin_neowise_visits() -> None:
+    """Verify semi-annual NEOWISE visit binning drops sparse visits and applies error floor."""
     # Two valid semi-annual visits (4 and 5 exposures) + one tiny 2-exposure visit skipped
     mjd = np.array([57000.0, 57000.2, 57000.4, 57000.6, 57180.0, 57180.3, 57365.0, 57365.2, 57365.4, 57365.6, 57365.8])
     mag = np.array([14.00, 14.02, 13.98, 14.01, 14.50, 14.52, 13.50, 13.51, 13.49, 13.52, 13.50])
@@ -225,6 +232,7 @@ def test_bin_neowise_visits() -> None:
 
 
 def test_neowise_centroid_drift_test() -> None:
+    """Verify centroid-drift fraction distinguishes comoving, half-speed blend, and static sources."""
     # 12 early exposures (2014-2016) and 12 late exposures (2022-2024)
     mjd_early = 56700.0 + np.arange(12) * 50.0  # ~2014.1..2015.6
     mjd_late = 59700.0 + np.arange(12) * 50.0   # ~2022.3..2023.8

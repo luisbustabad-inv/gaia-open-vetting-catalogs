@@ -85,6 +85,7 @@ BLOCK2A_FINAL_VETTING: dict[int, str] = {
 
 
 def _retry(fn: Callable[[], Any], label: str, max_tries: int = 4, base_delay: float = 2.0) -> Any:
+    """Call ``fn`` with exponential backoff up to ``max_tries`` attempts."""
     last_err: Exception | None = None
     for attempt in range(1, max_tries + 1):
         try:
@@ -98,6 +99,7 @@ def _retry(fn: Callable[[], Any], label: str, max_tries: int = 4, base_delay: fl
 
 
 def build_target_cohort() -> tuple[pd.DataFrame, list[int]]:
+    """Assemble the Phase 2 vetting cohort (controls, Block 2A/2B, and confirmed Block 1)."""
     master = pd.read_csv(PROC_DIR / "master_100pc_wds.csv", dtype={"ls_id": "Int64", "control_name": str}, low_memory=False)
     master["source_id"] = master["source_id"].astype("int64")
     master["control_name"] = master["control_name"].fillna("")
@@ -163,6 +165,7 @@ def build_target_cohort() -> tuple[pd.DataFrame, list[int]]:
 
 
 def fetch_and_analyze_ls_wise(all_ls_ids: list[int]) -> pd.DataFrame:
+    """Query cached/remote ls_dr10.wise epoch light curves and compute variability indices."""
     cache_path = RAW_DIR / "ls_dr10_wise_lcs.csv"
     cols_list = ["ls_id"]
     for band in ("w1", "w2"):
@@ -188,6 +191,7 @@ def fetch_and_analyze_ls_wise(all_ls_ids: list[int]) -> pd.DataFrame:
             sql = f"SELECT {col_sql} FROM ls_dr10.wise WHERE ls_id IN ({id_str})"
 
             def _q() -> pd.DataFrame:
+                """Send one batched ls_dr10.wise ADQL POST request to NOIRLab Data Lab."""
                 r = requests.post(
                     DATALAB_TAP_URL,
                     data={"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "csv", "QUERY": sql},
@@ -243,6 +247,7 @@ def fetch_and_analyze_ls_wise(all_ls_ids: list[int]) -> pd.DataFrame:
 
 
 def _fetch_one_neowise(row: dict[str, Any]) -> dict[str, Any]:
+    """Fetch/load NEOWISE-R single-exposure data for one WD and measure IR variability and drift."""
     sid = int(row["source_id"])
     raw_csv = NEOWISE_DIR / f"{sid}.csv"
 
@@ -259,6 +264,7 @@ def _fetch_one_neowise(row: dict[str, Any]) -> dict[str, Any]:
         )
 
         def _q_neo() -> pd.DataFrame:
+            """Query IRSA Gator for NEOWISE-R single-exposure photometry around the mid-epoch position."""
             params = {
                 "catalog": "neowiser_p1bs_psd",
                 "spatial": "cone",
@@ -422,6 +428,7 @@ def _fetch_one_neowise(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def fetch_and_analyze_neowise(cohort: pd.DataFrame) -> pd.DataFrame:
+    """Fetch and analyze 10.5-year NEOWISE-R light curves in parallel across the cohort."""
     NEOWISE_DIR.mkdir(parents=True, exist_ok=True)
     records = cohort.to_dict("records")
     print(f"[2/5] Fetching & analyzing 10.5-yr NEOWISE-R light curves for {len(records)} targets...")
@@ -438,6 +445,7 @@ def fetch_and_analyze_neowise(cohort: pd.DataFrame) -> pd.DataFrame:
 
 
 def _best_non_alias_period(mjd: np.ndarray, mag: np.ndarray, magerr: np.ndarray) -> tuple[float, float, float]:
+    """Find the strongest Lomb-Scargle peak outside diurnal 1/k-day aliases and its Baluev FAP."""
     freq = np.linspace(1.0 / 10.0, 1.0 / 0.05, 12000)
     ls = LombScargle(mjd, mag, magerr)
     power = ls.power(freq)
@@ -462,6 +470,7 @@ def _best_non_alias_period(mjd: np.ndarray, mag: np.ndarray, magerr: np.ndarray)
 
 
 def _fetch_one_ztf(row: dict[str, Any]) -> dict[str, Any]:
+    """Fetch/load ZTF DR photometry for one WD and evaluate optical variability and period."""
     sid = int(row["source_id"])
     dec0 = float(row["dec"])
     out = {
@@ -499,6 +508,7 @@ def _fetch_one_ztf(row: dict[str, Any]) -> dict[str, Any]:
         )
 
         def _q_ztf() -> pd.DataFrame:
+            """Send a single IRSA ZTF cone-search request and return the parsed CSV DataFrame."""
             params = {
                 "POS": f"CIRCLE {ra_z:.6f} {dec_z:.6f} 0.000833",
                 "BANDNAME": "g,r,i",
@@ -558,6 +568,7 @@ def _fetch_one_ztf(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def fetch_and_analyze_ztf(cohort: pd.DataFrame) -> pd.DataFrame:
+    """Fetch and analyze ZTF DR optical light curves in parallel for targets at Dec > -28."""
     ZTF_DIR.mkdir(parents=True, exist_ok=True)
     records = cohort.to_dict("records")
     n_north = int((cohort["dec"] > -28.0).sum())
@@ -575,6 +586,7 @@ def fetch_and_analyze_ztf(cohort: pd.DataFrame) -> pd.DataFrame:
 
 
 def fetch_simbad_xmatch(cohort: pd.DataFrame) -> pd.DataFrame:
+    """Cross-match cohort Gaia DR3 IDs against SIMBAD TAP with persistent local caching."""
     cache_path = RAW_DIR / "simbad_xmatch.csv"
     sids = sorted(cohort["source_id"].astype("int64").tolist())
     if cache_path.exists():
@@ -640,6 +652,7 @@ def fetch_simbad_xmatch(cohort: pd.DataFrame) -> pd.DataFrame:
 
 
 def _fetch_ls_10arcsec_objects(ra: float, dec: float) -> pd.DataFrame:
+    """Query LS-DR10 Tractor sources within ~14 arcsec of (ra, dec) for cutout overlays."""
     box = 0.004  # ~14.4 arcsec box
     d_ra = box / max(0.1, abs(np.cos(np.radians(dec))))
     if ra - d_ra < 0.0 or ra + d_ra >= 360.0:
@@ -665,10 +678,12 @@ def _fetch_ls_10arcsec_objects(ra: float, dec: float) -> pd.DataFrame:
 
 
 def _download_jpeg(ra: float, dec: float, layer: str, out_jpg: Path) -> Image.Image:
+    """Download or load a cached Legacy Survey viewer JPEG cutout for ``layer``."""
     if out_jpg.exists() and out_jpg.stat().st_size > 200:
         return Image.open(out_jpg).convert("RGB")
 
     def _get() -> bytes:
+        """Fetch raw JPEG bytes from the Legacy Survey cutout service."""
         r = requests.get(
             LS_CUTOUT_URL,
             params={"ra": f"{ra:.6f}", "dec": f"{dec:.6f}", "size": 115, "layer": layer, "pixscale": 0.262},
@@ -683,6 +698,7 @@ def _download_jpeg(ra: float, dec: float, layer: str, out_jpg: Path) -> Image.Im
 
 
 def generate_cutout_panel(row: pd.Series, tag: str) -> Path:
+    """Render a side-by-side optical (LS-DR10) and IR (unWISE NEO7) cutout panel with PM vector."""
     sid = int(row["source_id"])
     ra = float(row["ra"])
     dec = float(row["dec"])
@@ -762,6 +778,7 @@ def generate_cutout_panel(row: pd.Series, tag: str) -> Path:
 
 
 def build_cutouts(vet: pd.DataFrame) -> list[str]:
+    """Generate dual optical/IR cutout panels for controls, Block 2 candidates, and Block 1 highlights."""
     CUTOUT_DIR.mkdir(parents=True, exist_ok=True)
     for old in CUTOUT_DIR.glob("*.png"):
         old.unlink()
@@ -836,6 +853,7 @@ def build_cutouts(vet: pd.DataFrame) -> list[str]:
 
 
 def main() -> None:
+    """Run Color #2 Phase 2 time-domain vetting (ls_dr10.wise, NEOWISE-R, ZTF, SIMBAD, cutouts)."""
     parser = argparse.ArgumentParser(description="Phase 2: Multi-epoch WISE/NEOWISE-R, ZTF, SIMBAD, and dual cutouts")
     _ = parser.parse_args()
 

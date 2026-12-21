@@ -14,6 +14,7 @@ import gaia_math as gm
 
 
 def test_excess_factor_polynomial_values() -> None:
+    """Verify Riello et al. (2021) BP/RP excess polynomial across all three color regimes."""
     expected = {
         -0.2: 1.154360 + 0.033772 * (-0.2) + 0.032277 * (-0.2) ** 2,
         0.5: 1.162004 + 0.011464 * 0.5 + 0.049255 * 0.5**2 - 0.005879 * 0.5**3,
@@ -29,6 +30,7 @@ def test_excess_factor_polynomial_values() -> None:
 
 
 def test_corrected_excess_and_sigma_c_star() -> None:
+    """Verify corrected excess C* and its magnitude-dependent scatter formula sigma_C*."""
     g_vals = np.array([10.0, 15.0, 20.0])
     sig = gm.sigma_c_star(g_vals)
     for g, s in zip(g_vals, sig):
@@ -41,6 +43,7 @@ def test_corrected_excess_and_sigma_c_star() -> None:
 
 
 def test_absolute_magnitude_and_errors_analytical() -> None:
+    """Verify M_G, propagated photometric/parallax errors, and zero-point offset analytically."""
     # Star at 100 pc (parallax = 10 mas), parallax_error = 0.5 mas (5% -> SNR=20)
     # G = 15.0, G SNR = 1000 -> sigma_G = 2.5 / (ln(10) * 1000)
     res = gm.absolute_magnitude_and_errors(
@@ -62,10 +65,12 @@ def test_absolute_magnitude_and_errors_analytical() -> None:
 
 
 def test_equal_binary_shift() -> None:
+    """Verify the equal-mass binary brightening constant 2.5 * log10(2) mag."""
     assert gm.EQUAL_BINARY_DELTA_MG == pytest.approx(0.752574989159953, rel=1e-12)
 
 
 def test_propagate_to_j2000_spherical_geometry() -> None:
+    """Verify J2016.0 to J2000.0 proper-motion propagation includes the 1/cos(dec) factor."""
     # Star at ra=180 deg, dec=60 deg, d=100 pc (plx=10 mas), pmra*=100 mas/yr, pmdec=-50 mas/yr.
     # Over dt = -16 yr (J2016.0 -> J2000.0):
     # delta_dec = -16 * (-50 mas/yr) = +800 mas = +0.8 arcsec
@@ -89,6 +94,7 @@ def test_propagate_to_j2000_spherical_geometry() -> None:
 
 
 def test_tangential_velocity_analytical() -> None:
+    """Verify total proper motion, v_tan, and error propagation against closed-form values."""
     # Star at 100 pc (plx = 10 +/- 0.5 mas), pmra = 30 +/- 0.3, pmdec = 40 +/- 0.4 mas/yr
     # mu = 50 mas/yr -> sigma_mu = sqrt((30*0.3)^2 + (40*0.4)^2)/50 = sqrt(81 + 256)/50 = sqrt(337)/50
     res = gm.tangential_velocity_kms(

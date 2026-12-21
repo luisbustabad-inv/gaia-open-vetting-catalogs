@@ -25,6 +25,7 @@ DAYS_PER_JULIAN_YEAR: float = 365.25
 
 
 def _match_scalar_or_array(res: np.ndarray, was_scalar: bool) -> Any:
+    """Return a Python float if inputs were scalar, otherwise return the NumPy array."""
     if was_scalar:
         return float(res.item())
     return res

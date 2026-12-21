@@ -225,6 +225,7 @@ def make_4panel_card(
 
 
 def main() -> None:
+    """Cross-match strong Phase 2 candidates against literature catalogs and save 4-panel cards."""
     parser = argparse.ArgumentParser(description="Audit 74 strong Phase 2 candidates and generate 4-panel cards.")
     parser.add_argument("--force", action="store_true", help="Re-query VizieR catalogs.")
     args = parser.parse_args()

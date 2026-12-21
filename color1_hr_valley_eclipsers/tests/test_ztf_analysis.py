@@ -24,6 +24,7 @@ def _simulate_ztf_times(n_epochs: int = 400, baseline_d: float = 1500.0, seed: i
 
 
 def test_lomb_scargle_sinusoid_with_diurnal_gaps() -> None:
+    """Verify non-aliased Lomb-Scargle recovers a synthetic sinusoid under nightly gaps."""
     t = _simulate_ztf_times(n_epochs=350, baseline_d=1200.0, seed=11)
     true_p = 0.17345
     rng = np.random.default_rng(12)
@@ -37,6 +38,7 @@ def test_lomb_scargle_sinusoid_with_diurnal_gaps() -> None:
 
 
 def test_bls_narrow_eclipse_in_magnitudes() -> None:
+    """Verify BLS recovers period, positive eclipse depth, and SDE in magnitude units."""
     t = _simulate_ztf_times(n_epochs=450, baseline_d=1500.0, seed=21)
     true_p = 0.2345
     true_dur = 0.012
@@ -63,6 +65,7 @@ def test_bls_narrow_eclipse_in_magnitudes() -> None:
 
 
 def test_white_noise_baseline() -> None:
+    """Verify pure Gaussian noise yields reduced chi2 near 1 and non-significant LS FAPs."""
     t = _simulate_ztf_times(n_epochs=300, baseline_d=1200.0, seed=31)
     err = np.full_like(t, 0.04)
     faps = []
@@ -79,6 +82,7 @@ def test_white_noise_baseline() -> None:
 
 
 def test_diurnal_alias_detector() -> None:
+    """Verify solar/sidereal diurnal alias frequencies are flagged while genuine ones pass."""
     assert za.is_diurnal_alias(1.0)
     assert za.is_diurnal_alias(za.SIDEREAL_FREQ_INV_DAY)
     assert za.is_diurnal_alias(2.0 * za.SIDEREAL_FREQ_INV_DAY)
@@ -87,6 +91,7 @@ def test_diurnal_alias_detector() -> None:
 
 
 def test_ztf_mjd_to_bjd_tdb_mid_exposure_offset() -> None:
+    """Verify mid-exposure BJD_TDB conversion adds exptime/2 within barycentric LTT tolerance."""
     mjd = np.array([59000.25, 59500.30, 60000.15], dtype=np.float64)
     bjd_start = za.ztf_mjd_to_bjd_tdb_mid(mjd, 0.0, 10.343117, -16.652125)
     bjd_30 = za.ztf_mjd_to_bjd_tdb_mid(mjd, 30.0, 10.343117, -16.652125)
@@ -99,6 +104,7 @@ def test_ztf_mjd_to_bjd_tdb_mid_exposure_offset() -> None:
 
 
 def test_refine_eclipse_consistency_interval_synthetic() -> None:
+    """Verify zero-baseline consistency interval brackets the true period and eclipse phase."""
     rng = np.random.default_rng(101)
     true_p = 0.213456
     true_dur = 0.008

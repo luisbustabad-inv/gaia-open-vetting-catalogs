@@ -59,7 +59,9 @@ HIGH_PM_CONTROLS: set[int] = {
 
 
 def _clean_flag_str(series: pd.Series, width: int | None = None) -> pd.Series:
+    """Normalize numeric/null quality-flag columns into clean zero-padded strings."""
     def _fmt(v: Any) -> str:
+        """Convert one flag cell to a stripped string (removing trailing ``.0`` if present)."""
         if pd.isna(v):
             return ""
         s = str(v).strip()
@@ -75,6 +77,7 @@ def _clean_flag_str(series: pd.Series, width: int | None = None) -> pd.Series:
 
 
 def load_and_merge_master() -> pd.DataFrame:
+    """Merge Gaia DR3, LS-DR10 Tractor, CatWISE2020, and M26 tables and compute derived metrics."""
     union_df = pd.read_csv(
         RAW_DIR / "union_gaia_sources.csv",
         dtype={"control_name": str},
@@ -222,6 +225,7 @@ def load_and_merge_master() -> pd.DataFrame:
 
 
 def fit_and_apply_loci(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Fit empirical WD cooling loci on clean isolated stars and evaluate excess significances."""
     bin_centers = np.arange(-0.45, 1.751, 0.05)
 
     ls_gw1_mask = (
@@ -294,6 +298,7 @@ def fit_and_apply_loci(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def check_positive_controls(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
+    """Verify the 5 known dusty WD controls pass Tractor cleanliness, PM, and excess checks."""
     ctrl = df[df["source_id"].isin(POSITIVE_CONTROLS.keys())].copy()
     ctrl["control_name"] = ctrl["source_id"].map(POSITIVE_CONTROLS)
     ctrl["max_sigma_ls_g"] = np.fmax(ctrl["sigma_gw1_ls"].fillna(-99.0), ctrl["sigma_gw2_ls"].fillna(-99.0))
@@ -330,6 +335,7 @@ def check_positive_controls(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
 
 
 def classify_block1_murillo2026(df: pd.DataFrame) -> pd.DataFrame:
+    """Assign Tractor deblending, artifact, and PM audit classes to the 456 M26 sources."""
     b1 = df[df["in_m26"].astype(bool)].copy()
 
     stack = np.vstack(
@@ -388,6 +394,7 @@ def select_block2_candidates(
     df: pd.DataFrame,
     locus_df: pd.DataFrame,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, dict[str, int]]:
+    """Select tiered IR-excess candidates in the cool-WD and high-RUWE strata beyond M26."""
     ls_gw1_loc = locus_df[locus_df["locus_name"] == "ls_gw1"]
     c_max_gw1 = float(ls_gw1_loc["bp_rp_center"].max()) if not ls_gw1_loc.empty else 1.75
 
@@ -395,6 +402,7 @@ def select_block2_candidates(
     beyond_locus = cool_all[cool_all["bp_rp"] > c_max_gw1].copy()
 
     def _assign_tiers(sub: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
+        """Assign Tier1/Tier2/Tier3 IR-excess labels and record selection cut-flow counts."""
         has_ls = sub["ls_id"].notna()
         is_psf = sub["type"].fillna("") == "PSF"
         clean_w1 = (sub["wisemask_w1"].fillna(-1) == 0) & (sub["fracflux_w1"].fillna(99.0) < 0.35) & (sub["w1_ls_snr"].fillna(0.0) >= 10.0)
@@ -589,6 +597,7 @@ def write_phase1_outputs(
     hruwe_cands: pd.DataFrame,
     cool_flow: dict[str, int],
 ) -> None:
+    """Persist processed Phase 1 CSV tables, summary JSON, and Markdown report."""
     PROC_DIR.mkdir(parents=True, exist_ok=True)
     REP_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -727,6 +736,7 @@ def write_phase1_outputs(
 
 
 def main() -> None:
+    """Run Color #2 Phase 1 calibration, positive-control validation, audits, and reports."""
     parser = argparse.ArgumentParser(description="Calibrate empirical IR loci, check controls, audit Block 1, select Block 2.")
     _ = parser.parse_args()
 

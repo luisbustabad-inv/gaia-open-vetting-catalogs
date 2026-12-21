@@ -112,6 +112,7 @@ def request_with_retries(
 
 
 def main() -> None:
+    """Parse CLI arguments, validate the release package, and upload it to a Zenodo draft."""
     parser = argparse.ArgumentParser(description="Upload release ZIP to a Zenodo draft via official API.")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--new-draft", action="store_true", help="Create a fresh Zenodo draft (default).")

@@ -169,6 +169,7 @@ def write_vsx_piece1(df_vet: pd.DataFrame) -> Path:
 
 
 def main() -> None:
+    """Assemble the Color #1 v1.1 Zenodo release directory, README, metadata, and ZIP archive."""
     if REL_DIR.exists():
         shutil.rmtree(REL_DIR)
     (REL_DIR / "data").mkdir(parents=True, exist_ok=True)

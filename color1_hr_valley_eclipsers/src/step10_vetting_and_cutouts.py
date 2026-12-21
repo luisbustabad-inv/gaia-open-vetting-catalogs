@@ -255,6 +255,7 @@ def vet_ztf_and_bjd(row: pd.Series, audit_entry: dict | None = None) -> dict[str
 
 
 def main() -> None:
+    """Run final optical neighbor/cutout vetting and build the BJD_TDB eclipser table."""
     parser = argparse.ArgumentParser(description="Final anti-artifact vetting and BJD_TDB summary for 6 eclipsers.")
     parser.add_argument("--force", action="store_true", help="Re-query Gaia DR3 neighbors and cutouts even if cached.")
     args = parser.parse_args()

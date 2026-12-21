@@ -169,6 +169,7 @@ def validate_positive_controls(df_controls: pd.DataFrame, force: bool = False) -
 
 
 def main() -> None:
+    """Validate ZTF retrieval on VSX controls and download unclipped light curves for targets."""
     parser = argparse.ArgumentParser(description="Validate ZTF pipeline on controls and download target LCs.")
     parser.add_argument("--force", action="store_true", help="Re-download ZTF light curves even if cached.")
     args = parser.parse_args()

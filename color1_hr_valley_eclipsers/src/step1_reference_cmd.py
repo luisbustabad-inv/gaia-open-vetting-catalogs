@@ -194,6 +194,7 @@ def compute_branch_nodes(
 
 
 def main() -> None:
+    """Query local Gaia DR3 reference samples, derive empirical MS/WD loci, and save outputs."""
     parser = argparse.ArgumentParser(description="Build empirical Gaia DR3 valley boundaries.")
     parser.add_argument("--force", action="store_true", help="Re-query Gaia DR3 TAP even if cached.")
     args = parser.parse_args()

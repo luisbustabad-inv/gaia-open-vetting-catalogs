@@ -428,6 +428,7 @@ def make_refined_card(sid: int, row_meta: pd.Series, solved: dict[str, object], 
 
 
 def main() -> None:
+    """Refine eclipse periods for the deep-valley targets and export updated diagnostic cards."""
     df_all = pd.read_csv(XMATCH_CSV)
     df_aud = pd.read_csv(AUDITED_CSV)
     aud_map = {int(r["source_id"]): r for _, r in df_aud.iterrows()}

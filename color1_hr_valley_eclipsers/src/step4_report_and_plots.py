@@ -134,6 +134,7 @@ def make_figure2(df: pd.DataFrame, bounds: dict) -> None:
 
 
 def fmt_val(v: float | object, fmt: str = ".3f", fallback: str = "—") -> str:
+    """Format a finite numeric value using ``fmt``, or return ``fallback`` for missing/non-finite."""
     if v is None or (isinstance(v, float) and not np.isfinite(v)) or pd.isna(v):
         return fallback
     return format(float(v), fmt)
@@ -285,6 +286,7 @@ def write_report(df: pd.DataFrame, bounds: dict, cutflow: dict, summary: dict) -
 
 
 def main() -> None:
+    """Load Phase 1 artifacts, render Figure 2, and write the Phase 1 Markdown report."""
     with open(BOUNDARIES_PATH, "r", encoding="utf-8") as f:
         bounds = json.load(f)
     with open(CUTFLOW_PATH, "r", encoding="utf-8") as f:

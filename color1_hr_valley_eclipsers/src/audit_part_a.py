@@ -43,6 +43,7 @@ N_MC = 500
 
 
 def load_comb(sid: int) -> tuple[pd.DataFrame, dict]:
+    """Load and clean the cached ZTF DR light curve for a Gaia source ID."""
     cleaned = za.clean_and_align_ztf(pd.read_csv(RAW_ZTF / f"{sid}.csv"))
     return cleaned["combined"], cleaned
 
@@ -50,6 +51,7 @@ def load_comb(sid: int) -> tuple[pd.DataFrame, dict]:
 def eclipse_and_base_times_bjd(
     comb: pd.DataFrame, ra_deg: float, dec_deg: float, p_init: float, t0_init: float, thr: float
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Convert ZTF epochs to mid-exposure BJD_TDB and split into eclipse and baseline times."""
     ex = (
         pd.to_numeric(comb["exptime"], errors="coerce").fillna(30.0).to_numpy(float)
         if "exptime" in comb.columns
@@ -58,6 +60,7 @@ def eclipse_and_base_times_bjd(
     bjd_mid = za.ztf_mjd_to_bjd_tdb_mid(comb["mjd"].to_numpy(float), ex, ra_deg, dec_deg)
     y = comb["y_rel"].to_numpy(float)
     dph_init = ((bjd_mid - t0_init) / p_init + 0.5) % 1.0 - 0.5
+    # Restrict eclipse epochs near the initial ephemeris; fall back to all deep points if sparse.
     ecl_mask = (y > thr) & (np.abs(dph_init) <= 0.06)
     if int(ecl_mask.sum()) < 3:
         ecl_mask = y > thr
@@ -67,6 +70,7 @@ def eclipse_and_base_times_bjd(
 
 
 def night_groups(t_sorted: np.ndarray, gap: float = 0.3) -> list[np.ndarray]:
+    """Partition sorted timestamps into distinct observing nights separated by ``gap`` days."""
     if len(t_sorted) == 0:
         return []
     cuts = np.flatnonzero(np.diff(t_sorted) > gap) + 1
@@ -75,6 +79,7 @@ def night_groups(t_sorted: np.ndarray, gap: float = 0.3) -> list[np.ndarray]:
 
 # ---------------------------------------------------------------- 1. timing
 def timing_test(sid: int, ra: float, dec: float) -> dict:
+    """Compare IRSA's reported HJD column against UTC-based HJD recomputed from MJD."""
     df = pd.read_csv(RAW_ZTF / f"{sid}.csv")
     df = df[(df["catflags"] == 0) & df["filtercode"].isin(["zg", "zr"])].copy()
     loc = EarthLocation.of_site("Palomar")
@@ -92,6 +97,7 @@ def timing_test(sid: int, ra: float, dec: float) -> dict:
 
 
 def bjd_tdb_mid(mjd: np.ndarray, exptime_s: np.ndarray, ra: float, dec: float) -> np.ndarray:
+    """Convert exposure-start UTC MJD stamps to mid-exposure BJD_TDB at Palomar Observatory."""
     loc = EarthLocation.of_site("Palomar")
     coord = SkyCoord(ra * u.deg, dec * u.deg, frame="icrs")
     t_mid = Time(mjd + 0.5 * exptime_s / 86400.0, format="mjd", scale="utc", location=loc)
@@ -113,7 +119,9 @@ def minimal_arcs(ph: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 
 def consistency_interval(ecl: np.ndarray, base: np.ndarray, p0: float, baseline_d: float) -> dict:
+    """Find the contiguous period interval minimizing baseline points inside the eclipse arc."""
     f0 = 1.0 / p0
+    # Dense scan spanning +/- 3 Rayleigh resolution elements around f0 = 1 / p0.
     freqs = np.linspace(f0 - 3.0 / baseline_d, f0 + 3.0 / baseline_d, 60001)
     nbase = np.empty(len(freqs), dtype=int)
     widths = np.empty(len(freqs))
@@ -152,6 +160,7 @@ def consistency_interval(ecl: np.ndarray, base: np.ndarray, p0: float, baseline_
 
 # ------------------------------------------------------------- 3. Monte Carlo
 def rmax_over_grid(times: np.ndarray, freqs: np.ndarray, non_alias: np.ndarray) -> float:
+    """Compute the maximum Rayleigh phase-coherence statistic R across non-aliased frequencies."""
     trel = times - times[0]
     best = 0.0
     for i in range(0, len(freqs), 50000):
@@ -168,6 +177,7 @@ def rmax_over_grid(times: np.ndarray, freqs: np.ndarray, non_alias: np.ndarray) 
 
 
 def main() -> None:
+    """Run all offline Part-A audit checks on the 6 confirmed eclipsers and VSX control."""
     ref = pd.read_csv(PROC / "phase2_refined_eclipsers.csv")
     results: dict[str, dict] = {}
 
@@ -242,6 +252,7 @@ def main() -> None:
         seeds = np.arange(N_MC) + 1000 * (TARGETS.index(sid) + 1)
 
         def one_trial(s: int) -> float:
+            """Draw n_eff distinct nights at random and return their peak non-aliased R statistic."""
             rng = np.random.default_rng(int(s))
             idx = rng.choice(len(nights_all), size=n_eff, replace=False)
             times = np.sort(np.array([nights_all[j][rng.integers(len(nights_all[j]))] for j in idx]))

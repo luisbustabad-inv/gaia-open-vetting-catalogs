@@ -153,12 +153,14 @@ def query_simbad_tap(df_targets: pd.DataFrame, sync_url: str, cache_csv: Path, f
 
 
 def safe_str_col(df: pd.DataFrame, col: str) -> pd.Series:
+    """Return a trimmed string Series for ``col``, or empty strings when the column is absent."""
     if col not in df.columns:
         return pd.Series("", index=df.index)
     return df[col].fillna("").astype(str).str.strip()
 
 
 def main() -> None:
+    """Propagate Gold Valley stars to J2000 and cross-match Gaia, VSX, GF21, Culpan22, and RKcat."""
     parser = argparse.ArgumentParser(description="Crossmatch Gold Valley catalog at J2000.")
     parser.add_argument("--force", action="store_true", help="Re-query remote catalogs even if cached.")
     args = parser.parse_args()

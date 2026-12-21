@@ -39,6 +39,7 @@ REP_DIR = C2_DIR / "reports"
 
 
 def _load_clean_neowise_exposures(vet_row: pd.Series) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Load, PM-match, quality-filter, and visit-bin cached NEOWISE-R exposures for one WD."""
     sid = int(vet_row["source_id"])
     df = pd.read_csv(RAW_DIR / "neowise" / f"{sid}.csv", dtype={"moon_masked": str})
     if df.empty:
@@ -81,6 +82,7 @@ def _load_clean_neowise_exposures(vet_row: pd.Series) -> tuple[pd.DataFrame, pd.
 
 
 def make_fig1(master: pd.DataFrame, locus: pd.DataFrame, b1: pd.DataFrame, vet: pd.DataFrame) -> None:
+    """Render Figure 1: empirical G-W1 and G-W2 WD cooling loci with Block 1/2A discoveries."""
     fig, axes = plt.subplots(1, 2, figsize=(13.5, 5.6), dpi=180, sharex=True)
 
     m100 = master[master["in_100pc_sample"] == True]
@@ -150,6 +152,7 @@ def make_fig1(master: pd.DataFrame, locus: pd.DataFrame, b1: pd.DataFrame, vet: 
 
 
 def make_fig2(b1: pd.DataFrame) -> None:
+    """Render Figure 2: Block 1 deblending classification breakdown and CatWISE vs Tractor excess."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.6, 5.5), dpi=180, gridspec_kw={"width_ratios": [1.05, 1.15]})
 
     order = [
@@ -219,6 +222,7 @@ def make_fig2(b1: pd.DataFrame) -> None:
 
 
 def make_fig3(vet: pd.DataFrame) -> None:
+    """Render Figure 3: 10.5-year NEOWISE-R light curves for controls and active Block 1 systems."""
     showcase = [
         (291057843317534464, "WD 0145+234 (Control Disk)"),
         (3251748915515143296, "GD 56 (Control Disk)"),
@@ -267,6 +271,7 @@ def make_fig3(vet: pd.DataFrame) -> None:
 
 
 def make_fig4(vet: pd.DataFrame) -> None:
+    """Render Figure 4: NEOWISE-R centroid-drift test contrasting a blend vs a comoving disk."""
     cases = [
         (1146403741412820864, r"(a) WD J102203.66+824310.00 (40 pc): Static-Blend Chance Alignment"),
         (2595728287804350720, r"(b) HE 2221-1630 (53 pc): Genuine Comoving Variable Disk"),
@@ -353,6 +358,7 @@ def write_final_report(
     p1_sum: dict[str, Any],
     p2_sum: dict[str, Any],
 ) -> None:
+    """Write the complete Color #2 Markdown final report from processed Phase 1/2 artifacts."""
     cool_flow = p1_sum["block2_cool_flow"]
     b1_counts = p1_sum["block1_audit_counts"]
     strat = p1_sum["stratum_counts"]
@@ -594,6 +600,7 @@ def write_final_report(
 
 
 def main() -> None:
+    """Load all Color #2 processed tables and generate Figures 1–4 plus the final report."""
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     REP_DIR.mkdir(parents=True, exist_ok=True)
 

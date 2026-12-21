@@ -76,6 +76,7 @@ WHERE parallax >= 10.0
 
 
 def _retry(fn: Callable[[], object], label: str, max_tries: int = 5, base_delay: float = 2.0) -> object:
+    """Invoke ``fn`` with exponential backoff up to ``max_tries`` attempts."""
     last_err: Exception | None = None
     for attempt in range(1, max_tries + 1):
         try:
@@ -91,6 +92,7 @@ def _retry(fn: Callable[[], object], label: str, max_tries: int = 5, base_delay:
 
 
 def _decode_votable_strings(df: pd.DataFrame) -> pd.DataFrame:
+    """Decode any byte-string object columns returned by VOTable parsing into UTF-8 text."""
     for col in df.columns:
         if df[col].dtype == object:
             df[col] = df[col].apply(
@@ -100,6 +102,7 @@ def _decode_votable_strings(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def fetch_svo_murillo2026(force: bool = False) -> pd.DataFrame:
+    """Download or load cached Murillo-Ojeda et al. (2026) 456-row SVO wdw7 catalog."""
     xml_path = RAW_DIR / "murillo_ojeda_2026_wdw7.xml"
     csv_path = RAW_DIR / "murillo_ojeda_2026_wdw7.csv"
 
@@ -112,6 +115,7 @@ def fetch_svo_murillo2026(force: bool = False) -> pd.DataFrame:
     print("[1/5] Downloading Murillo-Ojeda et al. (2026) 100 pc catalog from SVO wdw7...")
 
     def _download() -> bytes:
+        """Fetch raw VOTABLE XML bytes from the SVO wdw7 endpoint and validate header."""
         r = requests.get(SVO_WDW7_URL, timeout=45)
         r.raise_for_status()
         if b"<VOTABLE" not in r.content[:500]:
@@ -133,7 +137,9 @@ def fetch_svo_murillo2026(force: bool = False) -> pd.DataFrame:
 
 
 def _run_gaia_adql(adql: str, label: str) -> pd.DataFrame:
+    """Execute an ADQL query against the ESA Gaia DR3 TAP server with retries."""
     def _query() -> pd.DataFrame:
+        """Send a single HTTP POST query to ESA Gaia TAP and parse the CSV response."""
         r = requests.post(
             ESA_GAIA_TAP_URL,
             data={"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "csv", "QUERY": adql},
@@ -153,6 +159,7 @@ def _run_gaia_adql(adql: str, label: str) -> pd.DataFrame:
 
 
 def fetch_gaia_100pc_and_extras(m26_df: pd.DataFrame, force: bool = False) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Fetch the full 100 pc Gaia DR3 WD sample plus any M26/control sources outside the cut."""
     g_100_path = RAW_DIR / "gaia_100pc_wds.csv"
     g_extra_path = RAW_DIR / "gaia_extra_controls_m26.csv"
     union_path = RAW_DIR / "union_gaia_sources.csv"
@@ -220,7 +227,9 @@ def fetch_gaia_100pc_and_extras(m26_df: pd.DataFrame, force: bool = False) -> tu
 
 
 def _datalab_query(sql: str, label: str, timeout: int = 45) -> pd.DataFrame:
+    """Execute an ADQL query against NOIRLab Data Lab TAP with exponential-backoff retries."""
     def _post() -> pd.DataFrame:
+        """Send a single HTTP POST query to NOIRLab Data Lab TAP and parse CSV output."""
         r = requests.post(
             DATALAB_TAP_URL,
             data={"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "csv", "QUERY": sql},
@@ -248,6 +257,7 @@ def _run_batched_datalab(
     force: bool = False,
     label: str = "DataLab",
 ) -> pd.DataFrame:
+    """Query NOIRLab Data Lab in parallel cached ID batches and concatenate all results."""
     batch_dir.mkdir(parents=True, exist_ok=True)
     batches = [source_ids[i : i + batch_size] for i in range(0, len(source_ids), batch_size)]
     n_batches = len(batches)
@@ -269,6 +279,7 @@ def _run_batched_datalab(
         failed: list[tuple[int, str]] = []
 
         def _worker(item: tuple[int, list[int], Path]) -> tuple[int, int]:
+            """Fetch one ID batch from Data Lab and atomically write its cache CSV."""
             b_idx, ch, out_p = item
             id_csv = ",".join(str(x) for x in ch)
             sql = sql_template.format(id_list=id_csv)
@@ -300,6 +311,7 @@ def _run_batched_datalab(
 
 
 def fetch_ls_dr10_matches(union_df: pd.DataFrame, force: bool = False) -> pd.DataFrame:
+    """Cross-match the union Gaia WD sample against LS-DR10 Tractor with high-PM fallback."""
     out_path = RAW_DIR / "ls_dr10_tractor_matches.csv"
     if out_path.exists() and not force:
         df = pd.read_csv(out_path)
@@ -385,6 +397,7 @@ def fetch_ls_dr10_matches(union_df: pd.DataFrame, force: bool = False) -> pd.Dat
 
 
 def fetch_catwise_matches(union_df: pd.DataFrame, force: bool = False) -> pd.DataFrame:
+    """Cross-match the union Gaia WD sample against CatWISE2020 with high-PM epoch propagation."""
     out_path = RAW_DIR / "catwise2020_matches.csv"
     if out_path.exists() and not force:
         df = pd.read_csv(out_path)
@@ -481,6 +494,7 @@ def fetch_catwise_matches(union_df: pd.DataFrame, force: bool = False) -> pd.Dat
 
 
 def main() -> None:
+    """Acquire and cache SVO wdw7, Gaia DR3 100 pc WDs, LS-DR10 Tractor, and CatWISE2020 tables."""
     parser = argparse.ArgumentParser(description="Fetch Color #2 catalogs (SVO, Gaia DR3, LS-DR10, CatWISE2020)")
     parser.add_argument("--force", action="store_true", help="Re-download even if cached files exist")
     args = parser.parse_args()

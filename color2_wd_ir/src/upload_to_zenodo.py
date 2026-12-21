@@ -75,6 +75,7 @@ def request_with_retries(
 
 
 def _clean_draft_files(dep: dict[str, Any], dep_url: str, headers_auth: dict[str, str]) -> None:
+    """Delete any previously uploaded files inside an existing Zenodo draft deposition."""
     for fobj in dep.get("files", []):
         fid = fobj.get("id")
         if fid:
@@ -85,6 +86,7 @@ def _clean_draft_files(dep: dict[str, Any], dep_url: str, headers_auth: dict[str
 
 
 def main() -> None:
+    """Validate the Color #2 ZIP and metadata JSON and upload them to a Zenodo draft."""
     parser = argparse.ArgumentParser(description="Upload Color #2 release ZIP to a Zenodo draft via official API.")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--new-draft", action="store_true", help="Create a fresh Zenodo draft (default).")

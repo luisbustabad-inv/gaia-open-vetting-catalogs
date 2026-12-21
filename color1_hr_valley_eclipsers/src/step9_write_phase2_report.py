@@ -22,6 +22,7 @@ REPORT_PATH = REP_DIR / "phase2_report.md"
 
 
 def main() -> None:
+    """Render reports/phase2_report.md directly from verified Phase 2 and audit outputs."""
     df_ctrl = pd.read_csv(CONTROLS_CSV)
     with open(CUTFLOW_JSON, "r", encoding="utf-8") as f:
         cutflow = json.load(f)

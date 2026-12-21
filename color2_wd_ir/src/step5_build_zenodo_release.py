@@ -74,6 +74,7 @@ python src/step4_report_and_figures.py
 
 
 def _sha256_file(path: Path) -> str:
+    """Compute the streaming SHA-256 hex digest of a file."""
     h = hashlib.sha256()
     with path.open("rb") as f:
         for chunk in iter(lambda: f.read(65536), b""):
@@ -82,6 +83,7 @@ def _sha256_file(path: Path) -> str:
 
 
 def _md5_file(path: Path) -> str:
+    """Compute the streaming MD5 hex digest of a file for Zenodo bucket verification."""
     h = hashlib.md5()
     with path.open("rb") as f:
         for chunk in iter(lambda: f.read(65536), b""):
@@ -90,6 +92,7 @@ def _md5_file(path: Path) -> str:
 
 
 def _select_curated_cutouts() -> list[Path]:
+    """Select controls, Tier-1 cool WDs, chance-alignment proof, and showcase blends for release."""
     selected: list[Path] = []
     # 1. All 5 controls + all 6 Block 2A Tier 1 + chance alignment 1146403741412820864
     must_sids = [
@@ -122,6 +125,7 @@ def _select_curated_cutouts() -> list[Path]:
 
 
 def _audit_packaged_text(path: Path) -> None:
+    """Reject unescaped template braces or absolute local machine paths in packaged text files."""
     txt = path.read_text(encoding="utf-8")
     if "{{" in txt:
         raise ValueError(f"Unescaped double brace '{{{{' found in {path.name}")
@@ -131,6 +135,7 @@ def _audit_packaged_text(path: Path) -> None:
 
 
 def main() -> None:
+    """Build README, Zenodo metadata JSON, SHA-256 manifest, and verified release ZIP."""
     REL_DIR.mkdir(parents=True, exist_ok=True)
     p1_sum = json.loads((REP_DIR / "color2_phase1_summary.json").read_text(encoding="utf-8"))
     p2_sum = json.loads((REP_DIR / "color2_phase2_summary.json").read_text(encoding="utf-8"))

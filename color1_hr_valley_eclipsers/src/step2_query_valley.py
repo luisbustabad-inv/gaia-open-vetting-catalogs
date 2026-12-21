@@ -95,6 +95,7 @@ def query_by_source_ids(
 
 
 def main() -> None:
+    """Query Gaia DR3 valley candidates within the empirical envelope and log the cut-flow."""
     parser = argparse.ArgumentParser(description="Query Gaia DR3 valley candidates and compute cut-flow.")
     parser.add_argument("--force", action="store_true", help="Re-query Gaia DR3 TAP even if cached.")
     args = parser.parse_args()
