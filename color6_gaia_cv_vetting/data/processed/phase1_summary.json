@@ -1,0 +1,31 @@
+{
+  "n_total": 437,
+  "in_vsx": 373,
+  "vsx_gaia_auto": 44,
+  "vsx_gaia_auto_pct_of_vsx": 11.8,
+  "vsx_cv_group_counts": {
+    "VSX_KNOWN_CV": 311,
+    "NOT_IN_VSX": 64,
+    "VSX_OTHER_OR_GAIA_AUTO": 52,
+    "VSX_KNOWN_NON_CV": 10
+  },
+  "in_rkcat": 195,
+  "in_galex": 219,
+  "has_uv_excess": 216,
+  "has_ls": 259,
+  "ls_survey_counts": {
+    "dr10_south": 197,
+    "NONE": 178,
+    "dr9_north": 62
+  },
+  "ls_type_counts": {
+    "PSF": 255,
+    "NONE": 178,
+    "DEV": 2,
+    "REX": 1,
+    "SER": 1
+  },
+  "in_qso_candidates": 192,
+  "in_galaxy_candidates": 34,
+  "n_gaia_nb_2p5": 23
+}

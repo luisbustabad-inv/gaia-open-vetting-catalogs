@@ -1,0 +1,27 @@
+{
+  "total_gold_valley": 312,
+  "vizier_server": "vizier.idia.ac.za",
+  "simbad_available": false,
+  "simbad_note": "SIMBAD unavailable during run (https://simbad.cds.unistra.fr/simbad/sim-tap/sync -> HTTP 404; https://simbad.cfa.harvard.edu/simbad/sim-tap/sync -> ReadTimeout)",
+  "counts_by_catalog_status": {
+    "UNCATALOGUED_NOT_VSX": 277,
+    "KNOWN_VSX": 33,
+    "KNOWN_CATALOG_NOT_VSX": 2
+  },
+  "matches_breakdown": {
+    "in_vsx_3arcsec": 33,
+    "in_vsx_5arcsec_only_diagnostic": 0,
+    "gf21_any_match": 97,
+    "gf21_pwd_ge_0p75": 3,
+    "culpan22_hotsd": 0,
+    "culpan22_knownhsd": 0,
+    "ritter_kolb_cb_3arcsec": 9,
+    "gaia_vari_summary": 22,
+    "gaia_phot_variable_flag": 19,
+    "gaia_vari_classifier_result": 18,
+    "gaia_nss_two_body_orbit": 5,
+    "ruwe_gt_1p4": 32,
+    "high_vtan_halo_ge_150kms": 95,
+    "high_priority_phase2_not_in_vsx": 26
+  }
+}

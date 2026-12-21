@@ -1,0 +1,50 @@
+{
+  "n_total": 456,
+  "n_d_le_100pc": 86,
+  "n_d_100_150pc": 145,
+  "n_d_150_200pc": 225,
+  "n_gal_plane_abs_b_lt_15": 231,
+  "n_ruwe_ge_1_4": 224,
+  "n_ipd_multi_ge_10": 142,
+  "n_holl23_entry": 456,
+  "n_holl23_flag_ipd_or_ampl": 142,
+  "n_gaia_nb_2arcsec": 184,
+  "n_gaia_nb_3arcsec": 238,
+  "n_gaia_nb_6arcsec": 297,
+  "n_vsx_matched": 455,
+  "n_vsx_with_period": 454,
+  "vsx_period_vs_gaia": {
+    "EXACT_MATCH": 423,
+    "DIFFERENT_PERIOD": 17,
+    "DOUBLE_GAIA_2X": 9,
+    "HALF_GAIA_0.5X": 4,
+    "HARMONIC_OTHER": 1
+  },
+  "vsx_types_top10": {
+    "E": 373,
+    "EA": 48,
+    "EW": 20,
+    "EB": 4,
+    "EA/WD": 2,
+    "E+ROT": 2,
+    "EW:": 1,
+    "EA/RS": 1,
+    "EB/RS": 1,
+    "ROT": 1
+  },
+  "vsx_errors": 0,
+  "n_chen20_matched": 39,
+  "n_chen20_with_period": 39,
+  "chen20_period_vs_gaia": {
+    "EXACT_MATCH": 36,
+    "HALF_GAIA_0.5X": 2,
+    "DOUBLE_GAIA_2X": 1
+  },
+  "chen20_types": {
+    "EW": 22,
+    "EA": 16,
+    "RSCVN": 1
+  },
+  "chen20_errors": 0,
+  "n_not_in_vsx_nor_chen20": 1
+}

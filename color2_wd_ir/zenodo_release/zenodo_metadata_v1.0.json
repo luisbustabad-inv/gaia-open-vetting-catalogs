@@ -1,0 +1,41 @@
+{
+  "metadata": {
+    "title": "100 pc White Dwarf Infrared Excess Companion Catalog & Cool-Regime Census (Gaia DR3 + LS-DR10 + CatWISE2020 + NEOWISE-R + ZTF)",
+    "upload_type": "dataset",
+    "publication_date": "2026-12-18",
+    "access_right": "open",
+    "prereserve_doi": true,
+    "description": "<p><strong>100 pc White Dwarf Infrared Excess Companion Catalog &amp; Cool-Regime Census (v1.0)</strong></p><p>Reproducible, unit-tested open-data companion catalog providing a value-added Tractor deblending, proper-motion, and 10.5-year time-domain layer for all 456 infrared-excess 100 pc white dwarfs from Murillo-Ojeda et al. (2026, arXiv:2602.10070), while extending the census into the cool white dwarf regime (BP-RP &gt;= 0.86, N = 3289 stars) and high-RUWE regime (N = 304 stars) out of 16385 Gaia DR3 white dwarfs within 100 pc.</p><p>Combines optically deblended unWISE forced photometry from DESI Legacy Survey DR10 (ls_dr10.tractor &amp; ls_dr10.wise), Gaia DR3 vs. CatWISE2020 proper-motion consistency, 10.5-year NEOWISE-R (2014–2024) light curves and astrometric centroid-drift tests, and ZTF DR optical variability.</p><p><em>Español:</em> Catálogo abierto, reproducible y complementario de excesos infrarrojos en enanas blancas a 100 pc combinando desmezclado Tractor de LS-DR10, movimiento propio Gaia vs. CatWISE2020, 10,5 años de NEOWISE-R (2014–2024) y ZTF DR. Añade capas de priorización y validación sobre las 456 fuentes de Murillo-Ojeda et al. (2026) y explora las 3.289 enanas blancas frías complementarias (BP-RP &gt;= 0.86).</p>",
+    "creators": [
+      {
+        "name": "Bustabad Alonso, Luis"
+      }
+    ],
+    "license": "cc-by-4.0",
+    "language": "spa",
+    "version": "1.0.0",
+    "keywords": [
+      "astronomy",
+      "white dwarfs",
+      "infrared excess",
+      "debris disks",
+      "Gaia DR3",
+      "WISE",
+      "NEOWISE",
+      "Legacy Survey DR10",
+      "ZTF"
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "arXiv:2602.10070",
+        "relation": "references",
+        "resource_type": "publication-article"
+      },
+      {
+        "identifier": "10.5281/zenodo.25327086",
+        "relation": "references",
+        "resource_type": "dataset"
+      }
+    ]
+  }
+}

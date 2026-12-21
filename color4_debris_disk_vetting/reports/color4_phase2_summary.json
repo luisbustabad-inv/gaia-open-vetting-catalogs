@@ -1,0 +1,103 @@
+{
+  "n_tw17": 584,
+  "coverage": {
+    "gaia_dr3": 584,
+    "ls_tractor": 568,
+    "ls_dr10_south": 335,
+    "ls_dr9_north": 233,
+    "catwise2020": 584,
+    "w3_cutouts_measured": 207,
+    "ztf_ep_ge_30": 201,
+    "ztf_errors": 0,
+    "neowise_visits_ge_6": 184,
+    "neowise_errors": 0
+  },
+  "phase1_bucket_counts": {
+    "CLEAN_WARM_IR_EXCESS_CANDIDATE": 207,
+    "FALSE_POSITIVE_GALAXY_OR_BLEND": 352,
+    "FALSE_POSITIVE_W3_VANISHES_OR_ARTIFACT": 8,
+    "NON_MDWARF_GIANT_OR_EXTRAGALACTIC": 1,
+    "OUTSIDE_LS_OR_INSUFFICIENT_DATA": 16
+  },
+  "final_bucket_counts": {
+    "GOLD_CLEAN_WARM_IR_CANDIDATE": 184,
+    "FALSE_POSITIVE_OFFSET_W3_UNSEEN_BG": 23,
+    "FALSE_POSITIVE_GALAXY_OR_BLEND": 352,
+    "FALSE_POSITIVE_W3_VANISHES_OR_ARTIFACT": 8,
+    "NON_MDWARF_OR_OUTSIDE_COVERAGE": 17
+  },
+  "final_bucket_pcts": {
+    "GOLD_CLEAN_WARM_IR_CANDIDATE": 31.51,
+    "FALSE_POSITIVE_OFFSET_W3_UNSEEN_BG": 3.94,
+    "FALSE_POSITIVE_GALAXY_OR_BLEND": 60.27,
+    "FALSE_POSITIVE_W3_VANISHES_OR_ARTIFACT": 1.37,
+    "NON_MDWARF_OR_OUTSIDE_COVERAGE": 2.91
+  },
+  "gold_subtype_counts": {
+    "GOLD_QUIET_MS": 144,
+    "GOLD_VARIABLE_OR_YOUNG_OR_BINARY": 40
+  },
+  "gold_ztf_variable": 5,
+  "gold_neowise_variable": 3,
+  "gold_elevated_binary_or_pms": 38,
+  "gold_ruwe_ge_1p4": 17,
+  "gold_delta_mg_lt_m0p75": 23,
+  "tw17_distant_giants": [
+    "TW17_446"
+  ],
+  "tw17_median_delta_mg_clean_plx": 0.001,
+  "offset_bg_stats": {
+    "n": 23,
+    "median_offset_arcsec": 3.63,
+    "max_offset_arcsec": 9.0
+  },
+  "upper_sco_controls": {
+    "n_total": 15,
+    "n_ls_covered": 11,
+    "n_w3_excess_survive": 10,
+    "n_gold_clean": 7,
+    "w3_measured_n": 11,
+    "w3_median_offset_arcsec": 0.22,
+    "w3_max_offset_arcsec": 1.4,
+    "w3_offset_gt_2arcsec_n": 0,
+    "final_bucket_counts": {
+      "GOLD_CLEAN_WARM_IR_CANDIDATE": 7,
+      "NON_MDWARF_OR_OUTSIDE_COVERAGE": 4,
+      "FALSE_POSITIVE_GALAXY_OR_BLEND": 4
+    }
+  },
+  "gallery_ids": {
+    "gold": [
+      "TW17_077",
+      "TW17_127",
+      "TW17_421",
+      "TW17_058"
+    ],
+    "offset_bg": [
+      "TW17_185",
+      "TW17_458",
+      "TW17_120",
+      "TW17_506"
+    ],
+    "galaxy_blend": [
+      "TW17_144",
+      "TW17_161",
+      "TW17_353",
+      "TW17_297"
+    ]
+  },
+  "phase1_summary_ref": {
+    "flag_no_ls": 16,
+    "flag_no_gaia": 0,
+    "flag_non_mdwarf": 1,
+    "flag_target_extended": 0,
+    "flag_ls_w3_blend": 337,
+    "flag_ls_ext_nb_weak_w3": 288,
+    "flag_galaxy_or_blend": 352,
+    "flag_w3_vanishes": 207,
+    "flag_artifact": 2,
+    "flag_wisemask_w1w2": 5,
+    "flag_stationary_ir": 2,
+    "flag_elevated_binary_or_pms": 104
+  }
+}

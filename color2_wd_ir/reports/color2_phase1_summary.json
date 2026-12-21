@@ -1,0 +1,43 @@
+{
+  "total_100pc_wds": 16385,
+  "stratum_counts": {
+    "cool_clean": 3289,
+    "cstar_flagged": 6516,
+    "high_ruwe_clean_cstar": 304,
+    "warm_clean": 6276
+  },
+  "positive_controls_passed": 5,
+  "positive_control_failures": [],
+  "ls_gw1_bp_rp_range": [
+    -0.35000000000000003,
+    1.4999999999999996
+  ],
+  "ls_gw1_max_sigma_mad_cool": 0.1428501590975744,
+  "block1_total": 456,
+  "block1_audit_counts": {
+    "OUTSIDE_LS_DR10": 158,
+    "TRACTOR_EXCESS_VANISHES_HEAVY_BLEND": 82,
+    "DEBLENDED_CONFIRMED_CLEAN": 68,
+    "TRACTOR_EXCESS_VANISHES_SUBTLE": 47,
+    "MODERATE_OR_NIR_ONLY": 45,
+    "DEBLENDED_CONFIRMED_CROWDED": 40,
+    "LS_ARTIFACT_OR_MASKED": 10,
+    "PM_STATIC_CONTAMINANT": 6
+  },
+  "block2_cool_flow": {
+    "total_in_stratum": 3289,
+    "beyond_locus_bp_rp": 162,
+    "inside_ls_dr10": 2252,
+    "ls_psf_clean_w1_not_static_in_locus": 901,
+    "clean_w2_snr5": 482,
+    "tier1_gold_dualband": 6,
+    "tier2_redtail_w2": 0,
+    "tier3_watchlist": 23,
+    "cw_apparent_ge4sig_in_ls": 17,
+    "cw_rejected_by_tractor_or_pm": 14,
+    "hruwe_total": 304,
+    "hruwe_tier1": 0,
+    "hruwe_tier2": 0,
+    "hruwe_tier3": 0
+  }
+}

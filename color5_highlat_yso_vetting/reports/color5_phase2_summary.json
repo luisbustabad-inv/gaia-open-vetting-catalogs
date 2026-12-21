@@ -1,0 +1,144 @@
+{
+  "n_yso": 533,
+  "phase1_coverage": {
+    "gaia_dr3": 533,
+    "allwise": 528,
+    "allwise_pct": 99.06,
+    "ls_tractor": 511,
+    "ls_tractor_pct": 95.87,
+    "ls_survey_counts": {
+      "dr10_south": 413,
+      "dr9_north": 98,
+      "NONE": 22
+    },
+    "in_vsx": 533,
+    "vsx_gaia_auto": 517,
+    "vsx_gaia_auto_pct_of_vsx": 97.0,
+    "vsx_independent": 16
+  },
+  "ztf_targets_queried": 515,
+  "ztf_errors": 1,
+  "ztf_ep_ge_30": 488,
+  "ztf_var_class_counts": {
+    "STOCHASTIC_IRREGULAR": 413,
+    "FLAT_CONSTANT": 33,
+    "PERIODIC_ROTATOR": 29,
+    "INSUFFICIENT_ZTF": 26,
+    "SATURATED_OR_NO_ZTF": 19,
+    "FLARE_OR_BURSTER": 11,
+    "PERIODIC_EB": 2
+  },
+  "final_bucket_counts": {
+    "CONFIRMED_DISK_YSO_CANDIDATE": 11,
+    "FALSE_POSITIVE_PERIODIC_OR_EB": 31,
+    "FALSE_POSITIVE_FLAT_OR_BLENDED_IR": 52,
+    "DISKFREE_MULTIPLE_OR_FIELD_STAR": 206,
+    "DISKFREE_ELEVATED_IRREGULAR_OR_UNVETTED": 233
+  },
+  "final_bucket_pcts": {
+    "CONFIRMED_DISK_YSO_CANDIDATE": 2.06,
+    "FALSE_POSITIVE_PERIODIC_OR_EB": 5.82,
+    "FALSE_POSITIVE_FLAT_OR_BLENDED_IR": 9.76,
+    "DISKFREE_MULTIPLE_OR_FIELD_STAR": 38.65,
+    "DISKFREE_ELEVATED_IRREGULAR_OR_UNVETTED": 43.71
+  },
+  "confirmed_disk_sub_labels": {
+    "WARM_W3_EXCESS_ONLY": 8,
+    "CLASS_II_HOT_DUST": 3
+  },
+  "confirmed_disk_ids": [
+    4397045032106451200,
+    4466400095283726080,
+    4399158877573028864,
+    3956929833384043392,
+    1661884097074797312,
+    3802151791996508544,
+    1179855622477294976,
+    1213831218970359296,
+    1017447485789241728,
+    1452863294502191104,
+    4399971622824372352
+  ],
+  "offset_w3_disk_ids": [
+    720295049518452864,
+    2328318229477039872,
+    2755409227635148160,
+    2795848410606505728,
+    3813776099507468672,
+    6828618737848650368
+  ],
+  "confirmed_disk_neowise_var": 2,
+  "vsx_period_benchmark": [
+    {
+      "vsx_name": "ASASSN-V J031008.30+115138.9",
+      "vsx_type": "ROT",
+      "vsx_period": 4.8616,
+      "ztf_n_ep": 588,
+      "ztf_var_class": "PERIODIC_ROTATOR",
+      "ztf_best_period_d": 4.85964,
+      "ztf_ls_period_d": 4.85964,
+      "agree_best": "EXACT",
+      "agree_ls": "EXACT"
+    },
+    {
+      "vsx_name": "ZTF J160722.19+355834.9",
+      "vsx_type": "BY",
+      "vsx_period": 1.333674,
+      "ztf_n_ep": 1621,
+      "ztf_var_class": "FLAT_CONSTANT",
+      "ztf_best_period_d": null,
+      "ztf_ls_period_d": 1.33365,
+      "agree_best": "NO_PERIOD",
+      "agree_ls": "EXACT"
+    },
+    {
+      "vsx_name": "CSS_J223509.0+114141",
+      "vsx_type": "EA",
+      "vsx_period": 1.33994,
+      "ztf_n_ep": 182,
+      "ztf_var_class": "PERIODIC_EB",
+      "ztf_best_period_d": 0.6691,
+      "ztf_ls_period_d": 76.50742,
+      "agree_best": "0.5X",
+      "agree_ls": "DISAGREE"
+    },
+    {
+      "vsx_name": "ZTF J000225.09+173314.3",
+      "vsx_type": "BY",
+      "vsx_period": 1.9193886,
+      "ztf_n_ep": 743,
+      "ztf_var_class": "STOCHASTIC_IRREGULAR",
+      "ztf_best_period_d": null,
+      "ztf_ls_period_d": 1.91306,
+      "agree_best": "NO_PERIOD",
+      "agree_ls": "EXACT"
+    },
+    {
+      "vsx_name": "ZTF J153849.70-080212.5",
+      "vsx_type": "EW",
+      "vsx_period": 0.9066246,
+      "ztf_n_ep": 649,
+      "ztf_var_class": "PERIODIC_ROTATOR",
+      "ztf_best_period_d": 0.4533,
+      "ztf_ls_period_d": 0.4533,
+      "agree_best": "0.5X",
+      "agree_ls": "0.5X"
+    }
+  ],
+  "upper_sco_controls": {
+    "n_total": 15,
+    "n_ls_covered": 11,
+    "w3_measured_n": 11,
+    "w3_median_offset_arcsec": 0.22,
+    "w3_max_offset_arcsec": 1.4,
+    "w3_offset_gt_2arcsec_n": 0,
+    "final_confirmed_disk_ls": 8
+  },
+  "phase1_bucket_counts": {
+    "STRONG_DISK_YSO_CANDIDATE": 17,
+    "DISKFREE_ELEVATED_PRE_MS_CANDIDATE": 270,
+    "ASTROMETRIC_OR_VISUAL_MULTIPLE_NO_DISK": 151,
+    "NON_YSO_FIELD_OR_GIANT_OR_HIGH_VTAN": 80,
+    "IR_BLEND_OR_INSUFFICIENT_DATA": 15
+  }
+}

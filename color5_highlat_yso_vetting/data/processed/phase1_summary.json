@@ -1,0 +1,55 @@
+{
+  "n_yso": 533,
+  "coverage": {
+    "gaia_dr3": 533,
+    "allwise": 528,
+    "allwise_pct": 99.06,
+    "ls_tractor": 511,
+    "ls_tractor_pct": 95.87,
+    "ls_survey_counts": {
+      "dr10_south": 413,
+      "dr9_north": 98,
+      "NONE": 22
+    },
+    "in_vsx": 533,
+    "vsx_gaia_auto": 517,
+    "vsx_gaia_auto_pct_of_vsx": 97.0,
+    "vsx_independent": 16
+  },
+  "bucket_counts": {
+    "STRONG_DISK_YSO_CANDIDATE": 17,
+    "DISKFREE_ELEVATED_PRE_MS_CANDIDATE": 270,
+    "ASTROMETRIC_OR_VISUAL_MULTIPLE_NO_DISK": 151,
+    "NON_YSO_FIELD_OR_GIANT_OR_HIGH_VTAN": 80,
+    "IR_BLEND_OR_INSUFFICIENT_DATA": 15
+  },
+  "bucket_pcts": {
+    "STRONG_DISK_YSO_CANDIDATE": 3.19,
+    "DISKFREE_ELEVATED_PRE_MS_CANDIDATE": 50.66,
+    "ASTROMETRIC_OR_VISUAL_MULTIPLE_NO_DISK": 28.33,
+    "NON_YSO_FIELD_OR_GIANT_OR_HIGH_VTAN": 15.01,
+    "IR_BLEND_OR_INSUFFICIENT_DATA": 2.81
+  },
+  "flag_counts": {
+    "flag_has_ir_disk": 30,
+    "flag_ir_blend_or_galaxy": 271,
+    "flag_multiple_or_blend": 162,
+    "flag_bp_faint_or_cstar": 89,
+    "flag_strongly_elevated_pms": 440,
+    "flag_on_old_ms": 13,
+    "flag_non_pms_giant_or_hot": 7,
+    "flag_high_vtan_old": 52
+  },
+  "disk_yso_with_multiple_flag": 4,
+  "upper_sco_controls": {
+    "n_total": 15,
+    "n_ls_covered": 11,
+    "n_disk_yso_all": 12,
+    "n_disk_yso_ls": 8,
+    "ls_disk_recovery_pct": 72.73,
+    "bucket_counts": {
+      "STRONG_DISK_YSO_CANDIDATE": 12,
+      "IR_BLEND_OR_INSUFFICIENT_DATA": 3
+    }
+  }
+}

@@ -1,0 +1,84 @@
+# Gaia DR3 Open-Data Multi-Survey Vetting Catalogs
+
+![Unit Tests](https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs/actions/workflows/tests.yml/badge.svg)
+
+**Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353)) · **GitHub:** [@luisbustabad-inv](https://github.com/luisbustabad-inv)
+
+Independent, reproducible, unit-tested open-data astronomy catalogs built with a **"puzzle-color" methodology**: auditing manageable, noisy public or machine-learning astronomical catalogs **one source at a time** across multi-survey archives (**Gaia DR3**, **ZTF DR**, **DESI Legacy Survey**, **AllWISE / CatWISE2020 / unWISE / NEOWISE-R**, **GALEX**, **AAVSO VSX**, and **Ritter & Kolb**) to turn them into clean, well-documented classification tables ready for reuse by the community.
+
+---
+
+## Catalog Series
+
+| # | Directory | Catalog & Sample | Key Highlights | Zenodo DOI / Status |
+|---|---|---|---|---|
+| **1** | Root (`src/`, `reports/`, `figures/`) | **Gaia DR3 H-R Valley Eclipsers** (`v1.1`, `N = 312` clean valley stars) | Isolates 312 photometrically & astrometrically clean stars between the Main Sequence and WD cooling track; **6 confirmed deep-valley eclipsing binaries** with unclipped ZTF DR ephemerides | Published: [10.5281/zenodo.25329698](https://doi.org/10.5281/zenodo.25329698) (concept: `10.5281/zenodo.25327086`) |
+| **2** | [`color2_wd_ir/`](color2_wd_ir/) | **100 pc White Dwarf IR Excess Companion Catalog & Cool-Regime Census** (`v1.0`, `N = 456` audited + `3,289` cool WDs) | Adds LS-DR10 Tractor deblending, Gaia vs. CatWISE2020 proper-motion checks, 10.5-year NEOWISE-R centroid-drift tests, and ZTF optical variability on top of Murillo-Ojeda et al. (2026) | Published: [10.5281/zenodo.25382203](https://doi.org/10.5281/zenodo.25382203) |
+| **3** | [`color3_gaia_eb_vetting/`](color3_gaia_eb_vetting/) | **Nearby (`d ≤ 200 pc`) Gaia DR3 Eclipsing Binary Candidates** (`v1.0`, `N = 456`) | **106** exact-period & **78** period-corrected EBs, **29** non-EB/ambiguous variables, **145** flat/blended false positives, and **98** `<30` ZTF epochs; validated against AAVSO VSX & Chen et al. (2020) | Draft uploaded: `10.5281/zenodo.25458152` |
+| **4** | [`color4_debris_disk_vetting/`](color4_debris_disk_vetting/) | **Theissen & West (2017) Extreme Mid-IR Excess M-Dwarfs** (`v1.0`, `N = 584`) | **184** clean gold warm-IR candidates, **352** optical/Tractor galaxy or neighbor blends, **23** shifted unWISE *W3* centroids, **8** vanished *W3*/artifacts, **17** giants/outside footprint | Draft uploaded: `10.5281/zenodo.25482491` |
+| **5** | [`color5_highlat_yso_vetting/`](color5_highlat_yso_vetting/) | **High-Galactic-Latitude (`|b| > 35°`) Gaia DR3 ML YSO Candidates** (`v1.0`, `N = 533`) | **11** confirmed disk YSO candidates, **31** periodic rotators/EBs, **233** disk-free elevated irregular/unvetted stars, **206** disk-free multiples/field stars, **52** flat/blended/offset-*W3* FPs | Draft uploaded: `10.5281/zenodo.25485637` |
+| **6** | [`color6_gaia_cv_vetting/`](color6_gaia_cv_vetting/) | **Nearby (`d ≤ 500 pc`) Gaia DR3 ML Cataclysmic Variable Candidates** (`v1.0`, `N = 437`) | **292** confirmed eruptive/state-changing/short-period eclipsing CVs, **87** valley candidates, **99.7%** (`299/300`) ground-truth recovery, proves **`in_qso_candidates`** blue-CV mimic trap (`162/300` confirmed CVs flagged!) | Release packaged (`v1.0`) |
+
+---
+
+## Repository Structure
+
+```text
+.
+├── src/                         # Color #1 pipeline & math core
+├── tests/                       # Color #1 unit tests (12 tests)
+├── data/processed/              # Color #1 final tables & cutflows
+├── figures/ & reports/          # Color #1 figures & Markdown reports
+├── zenodo_release/              # Color #1 README & audit metadata (ZIPs gitignored)
+├── color2_wd_ir/                # Color #2: 100 pc WD IR excess (8 tests)
+├── color3_gaia_eb_vetting/      # Color #3: d <= 200 pc Gaia DR3 EBs (10 tests)
+├── color4_debris_disk_vetting/  # Color #4: TW17 extreme mid-IR M-dwarfs (18 tests)
+├── color5_highlat_yso_vetting/  # Color #5: |b| > 35 deg Gaia DR3 ML YSOs (18 tests)
+├── color6_gaia_cv_vetting/      # Color #6: d <= 500 pc Gaia DR3 ML CVs (13 tests)
+├── pytest.ini                   # Discovers all 79 offline unit tests across 6 colors
+├── CITATION.cff                 # Standard software citation metadata
+├── LICENSE                      # MIT License (code)
+└── requirements.txt             # Pinned Windows environment snapshot
+```
+
+> **Note on data files:** Raw survey download caches (`data/raw/`), the large intermediate parent table `color2_wd_ir/data/processed/master_100pc_wds.csv` (~23 MB), and release `.zip` archives are excluded from Git via [`.gitignore`](.gitignore). Every processed summary catalog, figure, report, and reproducible pipeline script is included here; full archival snapshots are hosted on Zenodo.
+
+---
+
+## Quickstart & Running Unit Tests
+
+All **79 mathematical and classification unit tests** across all 6 catalogs run completely offline:
+
+```bash
+python -m venv .venv
+# Linux/macOS: source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+
+pip install pytest numpy scipy pandas astropy
+pytest -q
+```
+
+To re-run a catalog's data-fetching or figure-generation pipeline (`step1`–`step4`), also install `astroquery`, `pyvo`, `matplotlib`, `requests`, and `pillow`. Each `upload_to_zenodo.py` script expects a temporary `ZENODO_TOKEN` environment variable and is never invoked with stored credentials.
+
+---
+
+## Licensing
+
+- **Source code** (`src/`, `tests/`, scripts): [MIT License](LICENSE) — © 2026 Luis Bustabad Alonso.
+- **Published catalogs, tables, reports, and figures** (also archived on Zenodo): **CC-BY 4.0**.
+
+---
+
+## Citation
+
+See [`CITATION.cff`](CITATION.cff) for software citation metadata, or cite the individual Zenodo dataset DOI from the table above.
+
+---
+
+## Resumen en Español
+
+Este repositorio reúne una serie de **6 catálogos abiertos, independientes y reproducibles** que revisan **estrella por estrella** listados públicos o automáticos de **Gaia DR3** y otros sondeos (**ZTF DR**, **DESI Legacy Survey**, **WISE / unWISE / NEOWISE-R**, **GALEX**, **AAVSO VSX** y **Ritter & Kolb**), ordenándolos en etiquetas claras y fáciles de reutilizar por otros investigadores y aficionados.
+
+- El código está bajo licencia **MIT** y las tablas, informes y figuras bajo **CC-BY 4.0**.
+- Las **79 pruebas unitarias** se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
+- Las cachés crudas (`data/raw/`) y los `.zip` de Zenodo no se suben a Git para mantener el repositorio ligero; las versiones definitivas con DOI están archivadas en Zenodo.

@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+title: "Gaia DR3 Open-Data Multi-Survey Vetting Catalogs"
+message: "If you use this software or these vetting catalogs, please cite the relevant Zenodo dataset DOI and/or this repository."
+authors:
+  - family-names: "Bustabad Alonso"
+    given-names: "Luis"
+    orcid: "https://orcid.org/0009-0007-7015-0353"
+repository-code: "https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs"
+license: MIT
+keywords:
+  - astronomy
+  - "Gaia DR3"
+  - ZTF
+  - "DESI Legacy Survey"
+  - WISE
+  - NEOWISE-R
+  - open-data
+  - reproducible-science
+  - catalog-vetting

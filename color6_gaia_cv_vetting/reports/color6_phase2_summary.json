@@ -1,0 +1,105 @@
+{
+  "n_total": 437,
+  "phase1_summary": {
+    "n_total": 437,
+    "in_vsx": 373,
+    "vsx_gaia_auto": 44,
+    "vsx_gaia_auto_pct_of_vsx": 11.8,
+    "vsx_cv_group_counts": {
+      "VSX_KNOWN_CV": 311,
+      "NOT_IN_VSX": 64,
+      "VSX_OTHER_OR_GAIA_AUTO": 52,
+      "VSX_KNOWN_NON_CV": 10
+    },
+    "in_rkcat": 195,
+    "in_galex": 219,
+    "has_uv_excess": 216,
+    "has_ls": 259,
+    "ls_survey_counts": {
+      "dr10_south": 197,
+      "NONE": 178,
+      "dr9_north": 62
+    },
+    "ls_type_counts": {
+      "PSF": 255,
+      "NONE": 178,
+      "DEV": 2,
+      "REX": 1,
+      "SER": 1
+    },
+    "in_qso_candidates": 192,
+    "in_galaxy_candidates": 34,
+    "n_gaia_nb_2p5": 23
+  },
+  "ztf_download_errors": 0,
+  "ztf_ep_ge_30": 409,
+  "ztf_var_class_counts": {
+    "STATE_CHANGER_HIGH_AMP": 144,
+    "DWARF_NOVA_OUTBURST": 138,
+    "FLICKERING_OR_IRREGULAR": 75,
+    "INSUFFICIENT_ZTF": 28,
+    "FLAT_CONSTANT": 28,
+    "PERIODIC_EB": 11,
+    "PERIODIC_ROTATOR": 11,
+    "BRIEF_FLARE_ONLY": 2
+  },
+  "final_bucket_counts": {
+    "CONFIRMED_CV_ERUPTIVE_OR_STATE_CHANGER": 292,
+    "CANDIDATE_CV_VALLEY_VARIABLE": 87,
+    "NON_CV_MS_EB_ROTATOR_OR_FLARE": 2,
+    "FALSE_POSITIVE_FLAT_BLENDED_OR_EXTENDED": 28,
+    "INSUFFICIENT_ZTF_DATA": 28
+  },
+  "final_bucket_pcts": {
+    "CONFIRMED_CV_ERUPTIVE_OR_STATE_CHANGER": 66.82,
+    "CANDIDATE_CV_VALLEY_VARIABLE": 19.91,
+    "NON_CV_MS_EB_ROTATOR_OR_FLARE": 0.46,
+    "FALSE_POSITIVE_FLAT_BLENDED_OR_EXTENDED": 6.41,
+    "INSUFFICIENT_ZTF_DATA": 6.41
+  },
+  "sub_label_counts": {
+    "CANDIDATE_CV_VALLEY_VARIABLE::VALLEY_FLICKERING_OR_QUIESCENT_CV": 79,
+    "CANDIDATE_CV_VALLEY_VARIABLE::VALLEY_SHORT_PERIOD_CV": 8,
+    "CONFIRMED_CV_ERUPTIVE_OR_STATE_CHANGER::STATE_CHANGER_NL_OR_POLAR": 144,
+    "CONFIRMED_CV_ERUPTIVE_OR_STATE_CHANGER::DWARF_NOVA_OUTBURST": 138,
+    "CONFIRMED_CV_ERUPTIVE_OR_STATE_CHANGER::SHORT_PERIOD_ECLIPSING_CV": 10,
+    "FALSE_POSITIVE_FLAT_BLENDED_OR_EXTENDED::FLAT_ZTF_WITH_NEIGHBOR_OR_SCAN_FLAG": 27,
+    "FALSE_POSITIVE_FLAT_BLENDED_OR_EXTENDED::EXTENDED_GALAXY_LOW_PM": 1,
+    "INSUFFICIENT_ZTF_DATA::UNVETTED_IN_CV_VALLEY": 28,
+    "NON_CV_MS_EB_ROTATOR_OR_FLARE::MS_PERIODIC_ROTATOR": 2
+  },
+  "ground_truth_validation": {
+    "rk_total": 195,
+    "rk_ztf_ge30": 189,
+    "rk_bucket_counts": {
+      "CONFIRMED_CV_ERUPTIVE_OR_STATE_CHANGER": 168,
+      "CANDIDATE_CV_VALLEY_VARIABLE": 20,
+      "NON_CV_MS_EB_ROTATOR_OR_FLARE": 1
+    },
+    "known_cv_ztf_ge30": 300,
+    "known_cv_confirmed_or_valley": 299,
+    "known_cv_confirmed_eruptive_state_eb": 264,
+    "known_cv_recovery_pct": 99.7,
+    "known_cv_bucket_counts": {
+      "CONFIRMED_CV_ERUPTIVE_OR_STATE_CHANGER": 264,
+      "CANDIDATE_CV_VALLEY_VARIABLE": 35,
+      "NON_CV_MS_EB_ROTATOR_OR_FLARE": 1
+    },
+    "known_cv_qso_flag_n": 162,
+    "known_non_cv_ztf_ge30": 7,
+    "known_non_cv_rejected_as_non_cv": 0,
+    "known_non_cv_rejection_pct": 0.0,
+    "known_non_cv_bucket_counts": {
+      "CONFIRMED_CV_ERUPTIVE_OR_STATE_CHANGER": 6,
+      "CANDIDATE_CV_VALLEY_VARIABLE": 1
+    }
+  },
+  "newly_vetted_unvetted_confirmed_n": 17,
+  "qso_flag_by_bucket": {
+    "CANDIDATE_CV_VALLEY_VARIABLE": 29,
+    "CONFIRMED_CV_ERUPTIVE_OR_STATE_CHANGER": 155,
+    "FALSE_POSITIVE_FLAT_BLENDED_OR_EXTENDED": 0,
+    "INSUFFICIENT_ZTF_DATA": 8,
+    "NON_CV_MS_EB_ROTATOR_OR_FLARE": 0
+  }
+}

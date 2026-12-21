@@ -1,0 +1,25 @@
+{
+  "phase2_cohort_total": 138,
+  "controls_checked": 5,
+  "controls_neo_ir_variable": {
+    "WD 0145+234": true,
+    "LSPM J0207+3331": false,
+    "G29-38": true,
+    "GD 56": true,
+    "WD 1145+017": false
+  },
+  "controls_ztf_opt_variable": {
+    "WD 0145+234": false,
+    "LSPM J0207+3331": true,
+    "G29-38": true,
+    "GD 56": true,
+    "WD 1145+017": true
+  },
+  "block2a_total_checked": 29,
+  "block2a_neo_ir_variable": 0,
+  "block2a_ztf_opt_variable": 3,
+  "block1_confirmed_checked": 104,
+  "block1_neo_ir_variable": 2,
+  "block1_ztf_opt_variable": 23,
+  "cutouts_generated": 39
+}

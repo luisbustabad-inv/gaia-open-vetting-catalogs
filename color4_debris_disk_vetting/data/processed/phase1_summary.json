@@ -1,0 +1,60 @@
+{
+  "n_tw17": 584,
+  "gaia_matched": 584,
+  "gaia_matched_pct": 100.0,
+  "ls_matched": 568,
+  "ls_matched_pct": 97.26,
+  "cw_matched": 584,
+  "cw_matched_pct": 100.0,
+  "ls_survey_counts": {
+    "dr10_south": 335,
+    "dr9_north": 233,
+    "NONE": 16
+  },
+  "bucket_counts": {
+    "CLEAN_WARM_IR_EXCESS_CANDIDATE": 207,
+    "FALSE_POSITIVE_GALAXY_OR_BLEND": 352,
+    "FALSE_POSITIVE_W3_VANISHES_OR_ARTIFACT": 8,
+    "NON_MDWARF_GIANT_OR_EXTRAGALACTIC": 1,
+    "OUTSIDE_LS_OR_INSUFFICIENT_DATA": 16
+  },
+  "bucket_pcts": {
+    "CLEAN_WARM_IR_EXCESS_CANDIDATE": 35.45,
+    "FALSE_POSITIVE_GALAXY_OR_BLEND": 60.27,
+    "FALSE_POSITIVE_W3_VANISHES_OR_ARTIFACT": 1.37,
+    "NON_MDWARF_GIANT_OR_EXTRAGALACTIC": 0.17,
+    "OUTSIDE_LS_OR_INSUFFICIENT_DATA": 2.74
+  },
+  "flag_counts": {
+    "flag_no_ls": 16,
+    "flag_no_gaia": 0,
+    "flag_non_mdwarf": 1,
+    "flag_target_extended": 0,
+    "flag_ls_w3_blend": 337,
+    "flag_ls_ext_nb_weak_w3": 288,
+    "flag_galaxy_or_blend": 352,
+    "flag_w3_vanishes": 207,
+    "flag_artifact": 2,
+    "flag_wisemask_w1w2": 5,
+    "flag_stationary_ir": 2,
+    "flag_elevated_binary_or_pms": 104
+  },
+  "clean_with_binary_or_pms_flag": 44,
+  "tw14_overlap_n": 8,
+  "tw14_bucket_counts": {
+    "CLEAN_WARM_IR_EXCESS_CANDIDATE": 3,
+    "FALSE_POSITIVE_GALAXY_OR_BLEND": 4,
+    "FALSE_POSITIVE_W3_VANISHES_OR_ARTIFACT": 1,
+    "NON_MDWARF_GIANT_OR_EXTRAGALACTIC": 0,
+    "OUTSIDE_LS_OR_INSUFFICIENT_DATA": 0
+  },
+  "controls_n": 15,
+  "controls_ls_covered": 11,
+  "controls_w3_excess_survive": 10,
+  "controls_w3_excess_survive_pct": 90.91,
+  "controls_bucket_counts": {
+    "CLEAN_WARM_IR_EXCESS_CANDIDATE": 7,
+    "OUTSIDE_LS_OR_INSUFFICIENT_DATA": 4,
+    "FALSE_POSITIVE_GALAXY_OR_BLEND": 4
+  }
+}

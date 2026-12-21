@@ -1,0 +1,44 @@
+{
+  "query": {
+    "cached": true,
+    "rows": 7227,
+    "phase": "CACHED",
+    "jobid": "63a0abf6-f9fc-11f1-851e-bc97e148b76b-O",
+    "server_count": 7227
+  },
+  "color_domain": {
+    "c_min": 0.225,
+    "c_max": 1.575
+  },
+  "cutflow": [
+    {
+      "step": "N0",
+      "description": "ADQL two-segment linear envelope (d<=250 pc, plx/err>=15, dec>-28, |b|>20, 0.225<=BP-RP<=1.575; >=0.38 mag MS & >=0.68 mag WD margins)",
+      "count": 7227
+    },
+    {
+      "step": "N1",
+      "description": "Inside empirical valley (3*sigma_M_G margin from MS_p995+0.50 and WD_upper-0.30)",
+      "count": 1235
+    },
+    {
+      "step": "N2",
+      "description": "Riello et al. (2021) photometric excess |C*| <= 3*sigma_C*(G)",
+      "count": 391
+    },
+    {
+      "step": "N3",
+      "description": "BP and RP blended transit fraction < 0.10",
+      "count": 339
+    },
+    {
+      "step": "N4",
+      "description": "Gold Valley: ipd_frac_multi_peak <= 2",
+      "count": 312
+    }
+  ],
+  "ruwe_breakdown_on_N4": {
+    "ruwe_le_1p4": 280,
+    "ruwe_gt_1p4": 32
+  }
+}

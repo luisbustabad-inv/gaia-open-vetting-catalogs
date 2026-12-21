@@ -1,0 +1,11 @@
+{
+  "total_phase2_targets": 165,
+  "epochs_0": 6,
+  "epochs_1_to_29": 2,
+  "epochs_ge_30_analyzed": 157,
+  "class_A_periodic_ls": 10,
+  "class_B_eclipsing_bls": 63,
+  "class_C_eruptive_or_fades": 35,
+  "total_strong_candidates_union": 74,
+  "strong_of_which_high_priority_phase2": 10
+}

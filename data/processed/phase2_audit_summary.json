@@ -1,0 +1,18 @@
+{
+  "total_strong_candidates": 74,
+  "simbad_available": true,
+  "simbad_note": "SIMBAD TAP operational at https://simbad.cfa.harvard.edu/simbad/sim-tap/sync",
+  "in_chen20_ztf": 1,
+  "in_asassn_5arcsec": 0,
+  "in_atlas_3arcsec": 0,
+  "in_vsx_5arcsec": 0,
+  "novelty_counts": {
+    "GENUINELY_UNCATALOGUED_CANDIDATE": 73,
+    "IN_OTHER_SURVEY_NOT_VSX": 1
+  },
+  "clean_signal_counts": {
+    "clean_ls": 3,
+    "clean_bls_duty_le_0p25": 0,
+    "clean_fades_or_bright": 35
+  }
+}
