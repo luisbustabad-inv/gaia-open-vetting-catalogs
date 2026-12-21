@@ -27,6 +27,13 @@ color1_hr_valley_eclipsers/zenodo_release/figures/
 # Local-only scratch & upload notes
 color3_ultracool_wd/
 color1_hr_valley_eclipsers/reports/ZENODO_UPLOAD_GUIDE.md
+color8_100pc_wd_eclipse_sweep/logs/
+color8_100pc_wd_eclipse_sweep/data/processed/sweep_checkpoints/
+color8_100pc_wd_eclipse_sweep/data/processed/pilot_run.csv
+color8_100pc_wd_eclipse_sweep/data/processed/wd_100pc_sample_11391.csv
+color8_100pc_wd_eclipse_sweep/data/processed/color8_wd_sweep_master.csv
+color8_100pc_wd_eclipse_sweep/data/processed/color8_strong_eclipsers_verified.csv
+color8_100pc_wd_eclipse_sweep/data/processed/phase3_oid_audit_1619.csv
 
 # OS / IDE artifacts
 .DS_Store
