@@ -12,9 +12,9 @@ Independent, reproducible, unit-tested open-data astronomy catalogs built with a
 
 | # | Directory | Catalog & Sample | Key Highlights | Zenodo DOI / Status |
 |---|---|---|---|---|
-| **1** | Root (`src/`, `reports/`, `figures/`) | **Gaia DR3 H-R Valley Eclipsers** (`v1.1`, `N = 312` clean valley stars) | Isolates 312 photometrically & astrometrically clean stars between the Main Sequence and WD cooling track; **6 confirmed deep-valley eclipsing binaries** with unclipped ZTF DR ephemerides | Published: [10.5281/zenodo.25329698](https://doi.org/10.5281/zenodo.25329698) (concept: `10.5281/zenodo.25327086`) |
+| **1** | [`color1_hr_valley_eclipsers/`](color1_hr_valley_eclipsers/) | **Gaia DR3 H-R Valley Eclipsers** (`v1.1`, `N = 312` clean valley stars) | Isolates 312 photometrically & astrometrically clean stars between the Main Sequence and WD cooling track; **6 confirmed deep-valley eclipsing binaries** with unclipped ZTF DR ephemerides | Published: [10.5281/zenodo.25329698](https://doi.org/10.5281/zenodo.25329698) (concept: `10.5281/zenodo.25327086`) |
 | **2** | [`color2_wd_ir/`](color2_wd_ir/) | **100 pc White Dwarf IR Excess Companion Catalog & Cool-Regime Census** (`v1.0`, `N = 456` audited + `3,289` cool WDs) | Adds LS-DR10 Tractor deblending, Gaia vs. CatWISE2020 proper-motion checks, 10.5-year NEOWISE-R centroid-drift tests, and ZTF optical variability on top of Murillo-Ojeda et al. (2026) | Published: [10.5281/zenodo.25382203](https://doi.org/10.5281/zenodo.25382203) |
-| **3** | [`color3_gaia_eb_vetting/`](color3_gaia_eb_vetting/) | **Nearby (`d ≤ 200 pc`) Gaia DR3 Eclipsing Binary Candidates** (`v1.0`, `N = 456`) | **106** exact-period & **78** period-corrected EBs, **29** non-EB/ambiguous variables, **145** flat/blended false positives, and **98** `<30` ZTF epochs; validated against AAVSO VSX & Chen et al. (2020) | Draft uploaded: `10.5281/zenodo.25458152` |
+| **3** | [`color3_gaia_eb_vetting/`](color3_gaia_eb_vetting/) | **Nearby (`d ≤ 200 pc`) Gaia DR3 Eclipsing Binary Candidates** (`v1.0`, `N = 456`) | **106** exact-period & **78** period-corrected EBs, **29** non-EB/ambiguous variables, **145** flat/blended false positives, and **98** `<30` ZTF epochs; validated against AAVSO VSX & Chen et al. (2020) | Published: [10.5281/zenodo.25458152](https://doi.org/10.5281/zenodo.25458152) |
 | **4** | [`color4_debris_disk_vetting/`](color4_debris_disk_vetting/) | **Theissen & West (2017) Extreme Mid-IR Excess M-Dwarfs** (`v1.0`, `N = 584`) | **184** clean gold warm-IR candidates, **352** optical/Tractor galaxy or neighbor blends, **23** shifted unWISE *W3* centroids, **8** vanished *W3*/artifacts, **17** giants/outside footprint | Draft uploaded: `10.5281/zenodo.25482491` |
 | **5** | [`color5_highlat_yso_vetting/`](color5_highlat_yso_vetting/) | **High-Galactic-Latitude (`|b| > 35°`) Gaia DR3 ML YSO Candidates** (`v1.0`, `N = 533`) | **11** confirmed disk YSO candidates, **31** periodic rotators/EBs, **233** disk-free elevated irregular/unvetted stars, **206** disk-free multiples/field stars, **52** flat/blended/offset-*W3* FPs | Draft uploaded: `10.5281/zenodo.25485637` |
 | **6** | [`color6_gaia_cv_vetting/`](color6_gaia_cv_vetting/) | **Nearby (`d ≤ 500 pc`) Gaia DR3 ML Cataclysmic Variable Candidates** (`v1.0`, `N = 437`) | **292** confirmed eruptive/state-changing/short-period eclipsing CVs, **87** valley candidates, **99.7%** (`299/300`) ground-truth recovery, proves **`in_qso_candidates`** blue-CV mimic trap (`162/300` confirmed CVs flagged!) | Draft uploaded: `10.5281/zenodo.25495738` |
@@ -25,11 +25,7 @@ Independent, reproducible, unit-tested open-data astronomy catalogs built with a
 
 ```text
 .
-├── src/                         # Color #1 pipeline & math core
-├── tests/                       # Color #1 unit tests (12 tests)
-├── data/processed/              # Color #1 final tables & cutflows
-├── figures/ & reports/          # Color #1 figures & Markdown reports
-├── zenodo_release/              # Color #1 README & audit metadata (ZIPs gitignored)
+├── color1_hr_valley_eclipsers/  # Color #1: Gaia DR3 H-R valley eclipsers (12 tests)
 ├── color2_wd_ir/                # Color #2: 100 pc WD IR excess (8 tests)
 ├── color3_gaia_eb_vetting/      # Color #3: d <= 200 pc Gaia DR3 EBs (10 tests)
 ├── color4_debris_disk_vetting/  # Color #4: TW17 extreme mid-IR M-dwarfs (18 tests)

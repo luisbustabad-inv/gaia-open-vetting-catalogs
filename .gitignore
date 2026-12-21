@@ -20,13 +20,13 @@ color2_wd_ir/data/processed/master_100pc_wds.csv
 
 # Zenodo release ZIP archives & Color #1 duplicated staging folders
 *.zip
-zenodo_release/code/
-zenodo_release/data/
-zenodo_release/figures/
+color1_hr_valley_eclipsers/zenodo_release/code/
+color1_hr_valley_eclipsers/zenodo_release/data/
+color1_hr_valley_eclipsers/zenodo_release/figures/
 
 # Local-only scratch & upload notes
 color3_ultracool_wd/
-reports/ZENODO_UPLOAD_GUIDE.md
+color1_hr_valley_eclipsers/reports/ZENODO_UPLOAD_GUIDE.md
 
 # OS / IDE artifacts
 .DS_Store
