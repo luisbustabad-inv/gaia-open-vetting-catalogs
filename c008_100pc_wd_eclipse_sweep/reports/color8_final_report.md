@@ -40,7 +40,7 @@ La primera pasada automática encontró **`1,619` enanas blancas «raras»** (co
 | `LOW_SIGNIFICANCE_RESIDUAL` | **298** | Variación demasiado pequeña tras limpiar la curva |
 | `HETEROSCEDASTIC_LIMIT_BIAS` | **231** | **Trampa del límite de ZTF:** en estrellas `G ≥ 19`, un golpe de ruido hacia arriba encoge su barra de error (`magerr`), simulando un «estallido >5σ» con `χ²ᵣ` casi plano |
 | `BRIGHT_STAR_HALO_GLARE_30ARC` | **86** | **Deslumbramiento tipo Sirio (`6″–30″`):** **`61`** son **binarias anchas reales** (misma paralaje en Gaia) donde una estrella brillante (`G = 7–12`) mete su halo en la medida de la enana blanca |
-| `GAIA_NEIGHBOR_BLEND_2P5ARC` | **73** | Estrella pegada a menos de `2.5″` (incluye `6888046005595865472`, contaminada por la pulsante `DSCT|GDOR|SXPHE` `6888046005594685312`!) |
+| `GAIA_NEIGHBOR_BLEND_2P5ARC` | **73** | Estrella pegada a menos de `2.5″` (incluye `6888046005595865472`, contaminada por la pulsante `DSCT/GDOR/SXPHE` `6888046005594685312`!) |
 | `LOW_R2_OR_ALIAS_RESIDUAL` | **55** | Ajuste periódico débil (`R²` bajo) o alias residual |
 | `OID_ZERO_POINT_OFFSET` | **43** | **Salto entre campos (`OID`) de ZTF:** la misma estrella tiene distinta calibración base (`0.15–0.82 mag`) en dos identificadores distintos |
 | `GAIA_WING_BLEND_6ARC` | **34** | Estrella cercana en el ala de la PSF (`2.5″–6″`) |

@@ -11,7 +11,7 @@
 ---
 
 ## 2. Formulaciones matemáticas exactas y referencias
-Todas las magnitudes derivadas se calculan en [gaia_math.py](file:///d:/Scripts/Astronomia-antigravity/src/gaia_math.py) y se verifican mediante pruebas unitarias en [test_gaia_math.py](file:///d:/Scripts/Astronomia-antigravity/tests/test_gaia_math.py):
+Todas las magnitudes derivadas se calculan en [gaia_math.py](../src/gaia_math.py) y se verifican mediante pruebas unitarias en [test_gaia_math.py](../tests/test_gaia_math.py):
 
 1. **Factor de exceso BP/RP corregido $C^*$ y envolvente $\sigma_{C^*}(G)$** — Riello et al. (2021, *A&A* 649, A3, Tabla 2 y Ec. 18):
    $$C^* = \text{phot\_bp\_rp\_excess\_factor} - f(G_{\mathrm{BP}} - G_{\mathrm{RP}})$$
@@ -31,7 +31,7 @@ Todas las magnitudes derivadas se calculan en [gaia_math.py](file:///d:/Scripts/
 - **Referencia Secuencia Principal ($d \le 50\text{ pc}$, $\varpi/\sigma_\varpi \ge 20$):** 27243 descargadas $\rightarrow$ 26597 tras $|C^*| \le 3\sigma_{C^*}$ $\rightarrow$ **22598** limpias (rama MS: **20909**).
 - **Referencia Enanas Blancas ($d \le 100\text{ pc}$, $\varpi/\sigma_\varpi \ge 20$):** 14601 descargadas $\rightarrow$ 14199 tras $|C^*| \le 3\sigma_{C^*}$ $\rightarrow$ **12496** limpias (rama WD: **11085**).
 - **Bimodalidad verificada ($C < 2.0$ en $50\text{ pc}$):** El hueco central en $D = M_G - (4.0\,C + 7.5) \in [-3.5, +0.5]$ contiene exactamente **0 estrellas**.
-- **Dominio de color común bien poblado ($N \ge 20$ por bin en ambas ramas):** $C \in [0.225, 1.575]$, con una brecha mínima de **6.586 mag** entre $M_{G,\mathrm{MS,99.5}}(C)$ y $\min(M_{G,\mathrm{WD,0.5}}, M_{G,\mathrm{WD,50}} - 2.5\log_{10} 2)$. Véase [01_reference_cmd_valley.png](file:///d:/Scripts/Astronomia-antigravity/figures/01_reference_cmd_valley.png).
+- **Dominio de color común bien poblado ($N \ge 20$ por bin en ambas ramas):** $C \in [0.225, 1.575]$, con una brecha mínima de **6.586 mag** entre $M_{G,\mathrm{MS,99.5}}(C)$ y $\min(M_{G,\mathrm{WD,0.5}}, M_{G,\mathrm{WD,50}} - 2.5\log_{10} 2)$. Véase [01_reference_cmd_valley.png](../figures/01_reference_cmd_valley.png).
 
 ---
 
@@ -39,9 +39,9 @@ Todas las magnitudes derivadas se calculan en [gaia_math.py](file:///d:/Scripts/
 
 | Paso | Criterio aplicado | Estrellas restantes |
 | :--- | :--- | ---: |
-| **N0** | ADQL two-segment linear envelope (d<=250 pc, plx/err>=15, dec>-28, |b|>20, 0.225<=BP-RP<=1.575; >=0.38 mag MS & >=0.68 mag WD margins) | **7227** |
+| **N0** | ADQL two-segment linear envelope (d<=250 pc, plx/err>=15, dec>-28, \|b\|>20, 0.225<=BP-RP<=1.575; >=0.38 mag MS & >=0.68 mag WD margins) | **7227** |
 | **N1** | Inside empirical valley (3*sigma_M_G margin from MS_p995+0.50 and WD_upper-0.30) | **1235** |
-| **N2** | Riello et al. (2021) photometric excess |C*| <= 3*sigma_C*(G) | **391** |
+| **N2** | Riello et al. (2021) photometric excess \|C*\| <= 3*sigma_C*(G) | **391** |
 | **N3** | BP and RP blended transit fraction < 0.10 | **339** |
 | **N4** | Gold Valley: ipd_frac_multi_peak <= 2 | **312** |
 
@@ -66,14 +66,14 @@ Todas las magnitudes derivadas se calculan en [gaia_math.py](file:///d:/Scripts/
 | Prioridad Fase 2 (`high_priority_phase2`) | **26** | Ausentes en VSX con señal de variabilidad, NSS o `RUWE > 1.4` |
 
 - **Validación física con las 33 piezas `KNOWN_VSX`:** `ROT` (7), `EA/WD` (6), `UGSU` (4), `UGSU+E` (3), `E` (2), `VAR` (2), `EW` (2), `AM` (1), `ELL` (1), `UGWZ/DQ+E+ZZ/GWLIB` (1), `WD` (1), `EA` (1), `ZZA` (1), `UG:` (1). El 100 % corresponde a sistemas exóticos reales del valle (novas enanas, binarias eclipsantes con enana blanca, polares, elipsoidales y rotadores activos).
-- **Distribución visual:** Véase [02_valley_candidates_cmd.png](file:///d:/Scripts/Astronomia-antigravity/figures/02_valley_candidates_cmd.png).
+- **Distribución visual:** Véase [02_valley_candidates_cmd.png](../figures/02_valley_candidates_cmd.png).
 
 ---
 
 ## 6. Top 20 piezas prioritarias para Fase 2 (`high_priority_phase2`, fuera de VSX)
 Ordenadas por presencia de variabilidad/órbita en Gaia (`vari_summary` o `nss_two_body_orbit`), amplitud `range_mag_g_fov` y profundidad bajo el borde de la secuencia principal:
 
-| `source_id` (Gaia DR3) | RA J2000 (°) | Dec J2000 (°) | $G$ | $C$ | $M_G \pm \sigma_{M_G}$ | $|C^*|/\sigma_{C^*}$ | `RUWE` | $v_{\mathrm{tan}}$ (km/s) | `ag_gspphot` | Indicador Gaia / Catálogo |
+| `source_id` (Gaia DR3) | RA J2000 (°) | Dec J2000 (°) | $G$ | $C$ | $M_G \pm \sigma_{M_G}$ | $\lvert C^*\rvert/\sigma_{C^*}$ | `RUWE` | $v_{\mathrm{tan}}$ (km/s) | `ag_gspphot` | Indicador Gaia / Catálogo |
 | :--- | ---: | ---: | ---: | ---: | :---: | ---: | ---: | ---: | ---: | :--- |
 | `369003493921600128` | 11.834091 | 40.727215 | 15.811 | 1.565 | 9.211 ± 0.020 | 0.41 | 1.07 | 323.7 | — | vari_summary (dG=0.122) |
 | `379359102453525376` | 6.637961 | 39.151213 | 15.789 | 0.630 | 11.774 ± 0.007 | 2.31 | 1.07 | 58.1 | — | vari_summary (dG=0.040), GF21(Pwd=0.26) |

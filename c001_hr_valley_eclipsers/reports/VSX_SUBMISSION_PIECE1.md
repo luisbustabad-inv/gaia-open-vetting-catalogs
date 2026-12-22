@@ -20,5 +20,5 @@ Detached WD+M eclipsing binary identified in the Gaia DR3 H-R diagram valley (M_
 ```
 
 ## Imágenes de respaldo que puedes adjuntar
-- Curva de luz y zoom del eclipse: [refined_2370288276231298432.png](file:///d:/Scripts/Astronomia-antigravity/figures/candidates/refined_2370288276231298432.png)
-- Recorte óptico limpio (sin vecinos en $10''$): [03_eclipsers_optical_vetting.png](file:///d:/Scripts/Astronomia-antigravity/figures/03_eclipsers_optical_vetting.png)
+- Curva de luz y zoom del eclipse: [refined_2370288276231298432.png](../figures/candidates/refined_2370288276231298432.png)
+- Recorte óptico limpio (sin vecinos en $10''$): [03_eclipsers_optical_vetting.png](../figures/03_eclipsers_optical_vetting.png)
