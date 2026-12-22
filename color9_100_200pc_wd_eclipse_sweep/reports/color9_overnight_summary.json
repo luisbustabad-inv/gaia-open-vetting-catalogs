@@ -1,0 +1,38 @@
+{
+  "n_total": 42231,
+  "download_errors": 0,
+  "ztf_ep_ge_40": 39041,
+  "phot_class_counts": {
+    "FP_OID_OR_NOISE": 37247,
+    "QUIET_OR_INSUFF": 4194,
+    "ERUPTIVE_OR_IRREG": 516,
+    "DEEP_DIPPER": 268,
+    "PERIODIC": 5,
+    "ECLIPSE_STRONG": 1
+  },
+  "final_bucket_counts": {
+    "FALSE_POSITIVE_OID_BLEND_OR_FAINT_NOISE": 37797,
+    "QUIET_OR_INSUFFICIENT_ZTF_WD": 4194,
+    "CONFIRMED_ERUPTIVE_OR_IRREGULAR_WD": 150,
+    "CONFIRMED_ECLIPSING_OR_DEEP_DIPPER_WD": 89,
+    "CONFIRMED_PERIODIC_VARIABLE_WD": 1
+  },
+  "final_reason_counts": {
+    "LOW_SIGNIFICANCE_RESIDUAL": 15212,
+    "FAINT_NOISE_NOT_5SIG": 14134,
+    "HETEROSCEDASTIC_LIMIT_BIAS": 4318,
+    "SINGLE_BAND_ARTIFACT": 3214,
+    "INSUFFICIENT_ZTF": 3190,
+    "FLAT_CONSTANT_WD": 1004,
+    "BRIGHT_STAR_HALO_GLARE_30ARC": 246,
+    "NONE": 240,
+    "LOW_R2_OR_ALIAS_RESIDUAL": 195,
+    "OID_ZERO_POINT_OFFSET": 174,
+    "GAIA_NEIGHBOR_BLEND_2P5ARC": 170,
+    "GAIA_WING_BLEND_6ARC": 134
+  },
+  "n_confirmed_total": 240,
+  "n_confirmed_ecl_strong": 0,
+  "n_sirius_wide_binaries_killed": 159,
+  "runtime_hours_last_session": 6.68
+}

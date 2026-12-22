@@ -34,6 +34,12 @@ color8_100pc_wd_eclipse_sweep/data/processed/wd_100pc_sample_11391.csv
 color8_100pc_wd_eclipse_sweep/data/processed/color8_wd_sweep_master.csv
 color8_100pc_wd_eclipse_sweep/data/processed/color8_strong_eclipsers_verified.csv
 color8_100pc_wd_eclipse_sweep/data/processed/phase3_oid_audit_1619.csv
+color9_100_200pc_wd_eclipse_sweep/logs/
+color9_100_200pc_wd_eclipse_sweep/data/processed/sweep_checkpoints/
+color9_100_200pc_wd_eclipse_sweep/data/processed/pilot_run.csv
+color9_100_200pc_wd_eclipse_sweep/data/processed/wd_100_200pc_sample.csv
+color9_100_200pc_wd_eclipse_sweep/data/processed/color9_wd_sweep_all.csv
+color9_100_200pc_wd_eclipse_sweep/data/processed/color9_100_200pc_wd_master.csv
 
 # OS / IDE artifacts
 .DS_Store

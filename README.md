@@ -20,6 +20,7 @@ Independent, reproducible, unit-tested open-data astronomy catalogs built with a
 | **6** | [`color6_gaia_cv_vetting/`](color6_gaia_cv_vetting/) | **Nearby (`d ≤ 500 pc`) Gaia DR3 ML Cataclysmic Variable Candidates** (`v1.0`, `N = 437`) | **292** confirmed eruptive/state-changing/short-period eclipsing CVs, **87** valley candidates, **99.7%** (`299/300`) ground-truth recovery, proves **`in_qso_candidates`** blue-CV mimic trap (`162/300` confirmed CVs flagged!) | Draft uploaded: `10.5281/zenodo.25495738` |
 | **7** | [`color7_gaia_syst_vetting/`](color7_gaia_syst_vetting/) | **Gaia DR3 ML Symbiotic Star Candidates** (`v1.0`, `N = 302`, `dec > -28°`) | **155** confirmed/strong symbiotics (`137` known + `15` unvetted outburst giants + `3` VSX LPVs w/ outbursts), **63** needing spectroscopy, **55** likely Mira/SR contaminants, **26** flat/blended/insufficient, **3** short-P/hot non-symbiotics | Release packaged (`v1.0`) |
 | **8** | [`color8_100pc_wd_eclipse_sweep/`](color8_100pc_wd_eclipse_sweep/) | **100 pc Gaia DR3 White Dwarf Unclipped ZTF DR Sweep** (`v1.0`, `N = 11,391`) | **0** download errors; kills **97.3%** (`1,575/1,619`) of raw alerts via 5 ZTF traps (incl. heteroscedastic limit bias & **61 Sirius-like wide-binary halos ≤30″**); isolates **26** deep-dippers, **10** eruptive/CV (`NSV 25966`, `5135133886317601280`), **8** periodic WDs (`GH Leo`, `BV Cet`, `MS Peg`) | Release packaged (`v1.0`) |
+| **9** | [`color9_100_200pc_wd_eclipse_sweep/`](color9_100_200pc_wd_eclipse_sweep/) | **100–200 pc Gaia DR3 White Dwarf Unclipped ZTF DR Sweep** (`v1.0`, `N = 42,231`; **`53,622` w/ Color #8**) | **0** download errors; kills **98.6%** (`9,488/9,620`) of raw alerts via **6 ZTF traps** (adds `χ²ₜᵣᵢₘ` vs. **187** 1-frame glints/asteroids + **152** Sirius-like wide-binary halos); isolates **132** clean WDs (**100 absent from VSX!**): `IY UMa`, `NZ Boo`, `EF Eri`, `SW UMa`, `VY Aqr`, `3819282286235442688`, `1656577205419191808`, & 5 periodic WDs | Release packaged (`v1.0`) |
 
 ---
 
@@ -34,20 +35,21 @@ Independent, reproducible, unit-tested open-data astronomy catalogs built with a
 ├── color5_highlat_yso_vetting/  # Color #5: |b| > 35 deg Gaia DR3 ML YSOs (18 tests)
 ├── color6_gaia_cv_vetting/      # Color #6: d <= 500 pc Gaia DR3 ML CVs (13 tests)
 ├── color7_gaia_syst_vetting/    # Color #7: Gaia DR3 ML symbiotic stars (10 tests)
-├── color8_100pc_wd_eclipse_sweep/ # Color #8: 100 pc WD ZTF eclipse sweep (14 tests)
-├── pytest.ini                   # Discovers all 103 offline unit tests across 8 colors
+├── color8_100pc_wd_eclipse_sweep/     # Color #8: 0-100 pc WD ZTF sweep (14 tests)
+├── color9_100_200pc_wd_eclipse_sweep/ # Color #9: 100-200 pc WD ZTF sweep (10 tests)
+├── pytest.ini                         # Discovers all 113 offline unit tests across 9 colors
 ├── CITATION.cff                 # Standard software citation metadata
 ├── LICENSE                      # MIT License (code)
 └── requirements.txt             # Pinned Windows environment snapshot
 ```
 
-> **Note on data files:** Raw survey download caches (`data/raw/`), the large intermediate parent table `color2_wd_ir/data/processed/master_100pc_wds.csv` (~23 MB), and release `.zip` archives are excluded from Git via [`.gitignore`](.gitignore). Every processed summary catalog, figure, report, and reproducible pipeline script is included here; full archival snapshots are hosted on Zenodo.
+> **Note on data files:** Raw survey download caches (`data/raw/`), large intermediate/full parent tables (`color2_wd_ir/data/processed/master_100pc_wds.csv`, `color9_100_200pc_wd_eclipse_sweep/data/processed/color9_100_200pc_wd_master.csv`), and release `.zip` archives are excluded from Git via [`.gitignore`](.gitignore). Every processed summary catalog, figure, report, and reproducible pipeline script is included here; full archival snapshots are hosted on Zenodo.
 
 ---
 
 ## Quickstart & Running Unit Tests
 
-All **103 mathematical and classification unit tests** across all 8 catalogs run completely offline:
+All **113 mathematical and classification unit tests** across all 9 catalogs run completely offline:
 
 ```bash
 python -m venv .venv
@@ -83,8 +85,8 @@ Have a noisy catalog you'd like vetted next, or spectroscopic follow-up on one o
 
 ## Resumen en Español
 
-Este repositorio reúne una serie de **8 catálogos abiertos, independientes y reproducibles** que revisan **estrella por estrella** listados públicos o automáticos de **Gaia DR3** y otros sondeos (**ZTF DR**, **DESI Legacy Survey**, **WISE / unWISE / NEOWISE-R**, **GALEX**, **AAVSO VSX**, **Akras+19**, **Belczynski+00** y **Ritter & Kolb**), ordenándolos en etiquetas claras y fáciles de reutilizar por otros investigadores y aficionados.
+Este repositorio reúne una serie de **9 catálogos abiertos, independientes y reproducibles** que revisan **estrella por estrella** listados públicos o automáticos de **Gaia DR3** y otros sondeos (**ZTF DR**, **DESI Legacy Survey**, **WISE / unWISE / NEOWISE-R**, **GALEX**, **AAVSO VSX**, **Akras+19**, **Belczynski+00** y **Ritter & Kolb**), ordenándolos en etiquetas claras y fáciles de reutilizar por otros investigadores y aficionados.
 
 - El código está bajo licencia **MIT** y las tablas, informes y figuras bajo **CC-BY 4.0**.
-- Las **103 pruebas unitarias** se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
+- Las **113 pruebas unitarias** se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
 - Las cachés crudas (`data/raw/`) y los `.zip` de Zenodo no se suben a Git para mantener el repositorio ligero; las versiones definitivas con DOI están archivadas en Zenodo.
