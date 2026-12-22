@@ -155,6 +155,13 @@ def build_metadata(summary: dict) -> dict:
                 "anti-artifact vetting",
                 "wide binaries",
                 "open data",
+                "ZTF systematics",
+                "heteroscedastic bias",
+                "OID zero-point offset",
+                "trimmed chi-squared",
+                "Sirius-like wide binaries",
+                "data vetting",
+                "AAVSO VSX",
             ],
             "related_identifiers": [
                 {"identifier": "10.1051/0004-6361/202243940", "relation": "isDerivedFrom", "resource_type": "publication-article", "scheme": "doi"},

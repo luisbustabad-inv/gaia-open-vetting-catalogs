@@ -24,11 +24,30 @@ Independent, reproducible, unit-tested open-data astronomy catalogs built with a
 
 ---
 
+## Empirical Survey Traps & Anti-Artifact Recipes
+
+Across all **59,991 audited stars**, we documented and unit-tested **9 recurring systematic traps** that silently inject 20%–98.6% false positives into public **Gaia DR3**, **ZTF DR**, **WISE**, and **AAVSO VSX** pipelines. **Full guide with formulas, Python/SQL snippets, and forensic figures:** [**`SURVEY_TRAPS_GUIDE.md`**](SURVEY_TRAPS_GUIDE.md).
+
+| Trap | Survey(s) | Measured Impact | Quick Fix |
+|---|---|---|---|
+| **Heteroscedastic faint-limit bias (`G ≥ 19`)** | ZTF DR | **4,549** fake bright alerts (`231` C8 + `4,318` C9) | Floor bright-side error with `max(raw_err, med_err)` + `χ²ᵣ ≥ 3.0` |
+| **1-frame glints / asteroids / cosmic rays** | ZTF DR | **187** fake outbursts in C9 (`3414633145035091072`: `98.6 → 1.94`) | Gate on trimmed `χ²ₜᵣᵢₘ ≥ 3.0` (`n_trim = 2`) |
+| **Multi-`OID` zero-point offsets (`0.15–0.82 mag`)** | ZTF DR | **217** false alerts (`43` C8 + `174` C9) | Per-`(filtercode, oid)` quiescent median alignment |
+| **Single-band glitches & 1/2-d beat aliases** | ZTF DR | **3,668** mismatch alerts (`455` C8 + `3,213` C9) | Dual-band check allowing `1/2 d` sidereal beat aliases + tighter `k ≥ 5` mask |
+| **PSF blends (`≤ 6″`) & Sirius-like halos (`6″–30″`)** | Gaia DR3 + ZTF DR | **671** alerts killed (**213** physical wide binaries!) | Query Gaia DR3 neighbors to `30″` (`sep`, `ΔG`, parallax match) |
+| **Unclipped photometry vs. `< 5σ` noise** | ZTF DR | **956** `< 5σ` noise + **566** low-sig alerts (C8 + C9) | Never sigma-clip `catflags == 0`; enforce explicit dual-band `5σ` |
+| **`in_qso_candidates` blue-CV mimic trap** | Gaia DR3 | **162 / 300 (54.0%)** of confirmed CVs flagged as QSOs! | Never drop CVs/WDs solely on `in_qso_candidates` |
+| **Silent TAP truncation (`8,193` rows) & VSX auto-copies** | Gaia TAP + VSX | `34,250` vs. `42,231` rows (C9); **97.0%** VSX YSO auto-copies (C5) | Slice TAP + assert `len(df) == COUNT(*)`; split `"Gaia DR3 ..."` VSX rows |
+| **`WISE W3` (`12 µm`) blends & shifted centroids** | WISE / Legacy | **352 / 584 (60.3%)** TW17 blends + **23 (3.9%)** shifted `W3` | LS Tractor deblending + epoch-2010.4 `unWISE W3` centroid (`> 2.0″`, `> 4σ`) |
+
+---
+
 ## Repository Structure
 
 ```text
 .
-├── color1_hr_valley_eclipsers/  # Color #1: Gaia DR3 H-R valley eclipsers (12 tests)
+├── SURVEY_TRAPS_GUIDE.md              # Standalone guide to all 9 empirical cross-survey traps
+├── color1_hr_valley_eclipsers/        # Color #1: Gaia DR3 H-R valley eclipsers (12 tests)
 ├── color2_wd_ir/                # Color #2: 100 pc WD IR excess (8 tests)
 ├── color3_gaia_eb_vetting/      # Color #3: d <= 200 pc Gaia DR3 EBs (10 tests)
 ├── color4_debris_disk_vetting/  # Color #4: TW17 extreme mid-IR M-dwarfs (18 tests)
@@ -87,6 +106,7 @@ Have a noisy catalog you'd like vetted next, or spectroscopic follow-up on one o
 
 Este repositorio reúne una serie de **9 catálogos abiertos, independientes y reproducibles** que revisan **estrella por estrella** listados públicos o automáticos de **Gaia DR3** y otros sondeos (**ZTF DR**, **DESI Legacy Survey**, **WISE / unWISE / NEOWISE-R**, **GALEX**, **AAVSO VSX**, **Akras+19**, **Belczynski+00** y **Ritter & Kolb**), ordenándolos en etiquetas claras y fáciles de reutilizar por otros investigadores y aficionados.
 
+- **Guía de trampas sistemáticas:** [`SURVEY_TRAPS_GUIDE.md`](SURVEY_TRAPS_GUIDE.md) recopila y cuantifica las **9 trampas reales** detectadas en **Gaia DR3**, **ZTF DR**, **WISE / Legacy Survey** y **AAVSO VSX** (con fórmulas, fragmentos de código y figuras forenses).
 - El código está bajo licencia **MIT** y las tablas, informes y figuras bajo **CC-BY 4.0**.
 - Las **113 pruebas unitarias** se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
 - Las cachés crudas (`data/raw/`) y los `.zip` de Zenodo no se suben a Git para mantener el repositorio ligero; las versiones definitivas con DOI están archivadas en Zenodo.

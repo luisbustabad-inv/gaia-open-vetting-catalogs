@@ -125,6 +125,10 @@ Catálogo abierto y reproducible que revisa una por una las **302 candidatas vis
                 "AAVSO VSX",
                 "open data",
                 "reproducible catalog",
+                "data vetting",
+                "time-domain astronomy",
+                "Gaia ML vetting",
+                "contaminant rejection",
             ],
             "related_identifiers": [
                 {"identifier": "10.1051/0004-6361/202245591", "relation": "isSupplementTo", "scheme": "doi"},

@@ -23,7 +23,14 @@
       "time-domain astronomy",
       "anti-artifact vetting",
       "wide binaries",
-      "open data"
+      "open data",
+      "ZTF systematics",
+      "heteroscedastic bias",
+      "OID zero-point offset",
+      "trimmed chi-squared",
+      "Sirius-like wide binaries",
+      "data vetting",
+      "AAVSO VSX"
     ],
     "related_identifiers": [
       {

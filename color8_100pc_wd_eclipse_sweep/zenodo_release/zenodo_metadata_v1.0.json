@@ -23,7 +23,12 @@
       "anti-artifact vetting",
       "wide binaries",
       "open data",
-      "AAVSO VSX"
+      "AAVSO VSX",
+      "ZTF systematics",
+      "heteroscedastic bias",
+      "OID zero-point offset",
+      "Sirius-like wide binaries",
+      "data vetting"
     ],
     "related_identifiers": [
       {
