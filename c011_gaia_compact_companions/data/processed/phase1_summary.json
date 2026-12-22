@@ -1,0 +1,33 @@
+{
+  "n_vcc_all_sky": 6306,
+  "n_vcc_matched_vizier": -1,
+  "n_total": 3178,
+  "noirlab_available": false,
+  "n_with_rvs_rv_amp": 0,
+  "n_mratio_ge_0p5": 3178,
+  "n_mratio_ge_1p0": 532,
+  "n_desi_dr1": 0,
+  "n_allwise": 1309,
+  "n_ls_dr10": 0,
+  "n_galex_nuv": 30,
+  "halo_reason_counts": {
+    "CLEAN": 1777,
+    "GAIA_NEIGHBOR_BLEND_2P5ARC": 757,
+    "GAIA_WING_BLEND_6ARC": 576,
+    "BRIGHT_STAR_HALO_GLARE_30ARC": 68
+  },
+  "vsx_provenance_counts": {
+    "VSX_INDEP": 1754,
+    "VSX_GAIA_AUTO": 1421,
+    "NOT_IN_VSX": 3
+  },
+  "vsx_class_group_counts": {
+    "VSX_INDEP_EW_EA_EB": 1547,
+    "VSX_GAIA_AUTO": 1421,
+    "VSX_INDEP_ROTATOR": 151,
+    "VSX_INDEP_ELL": 27,
+    "VSX_INDEP_OTHER": 25,
+    "VSX_INDEP_PULSATOR": 4,
+    "NOT_IN_VSX": 3
+  }
+}

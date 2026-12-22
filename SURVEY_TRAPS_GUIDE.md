@@ -2,9 +2,9 @@
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353)) · **GitHub:** [@luisbustabad-inv](https://github.com/luisbustabad-inv)  
 **License:** CC-BY 4.0 (documentation & figures) · MIT (linked code & tests)  
-**Empirical basis:** **62,270 audited stars** across [Colors #1–#10](README.md) (**53,622** Gaia DR3 white dwarfs out to `200 pc` + **2,279** `vari_agn` astrometric interlopers + **6,369** targeted/ML catalog sources; `0` SNAD ZTF DR download errors across Colors #8–#10).
+**Empirical basis:** **65,448 audited stars** across [Colors #1–#11](README.md) (**53,622** Gaia DR3 white dwarfs out to `200 pc` + **3,178** `I/358/vcc` compact-companion candidates + **2,279** `vari_agn` astrometric interlopers + **6,369** targeted/ML catalog sources; `0` SNAD ZTF DR download errors across Colors #8–#11).
 
-Large public and machine-learning astronomy catalogs maximize recall at the expense of **20%–98.6% false positives**. This standalone guide collects **10 recurring, empirically quantified systematic traps** uncovered while vetting stars one by one across **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **GALEX**, and **AAVSO VSX**—together with the exact, unit-tested recipes that neutralize each trap.
+Large public and machine-learning astronomy catalogs maximize recall at the expense of **20%–98.6% false positives**. This standalone guide collects **11 recurring, empirically quantified systematic traps** uncovered while vetting stars one by one across **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **GALEX**, **AAVSO VSX**, and Python/pandas 64-bit ID handling—together with the exact, unit-tested recipes that neutralize each trap.
 
 ---
 
@@ -22,6 +22,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
 | **8** | Silent TAP sync truncation (`8,193` rows) & VSX auto-copies | Gaia DR3 TAP + AAVSO VSX | `34,250` vs. `42,231` rows before slicing (C9); **97.0%** VSX YSO auto-copies (C5) | Slice TAP queries and assert `len(df) == COUNT(*)`; separate `"Gaia DR3 ..."` VSX imports | [C5 report](c005_highlat_yso_vetting/reports/color5_final_report.md), [C9 report](c009_100_200pc_wd_eclipse_sweep/reports/color9_final_report.md) |
 | **9** | WISE `W3` (`12 µm`) beam blends & unseen centroid shifts | AllWISE / unWISE + Legacy Survey | **352 / 584 (60.3%)** TW17 blends + **23 / 584 (3.9%)** shifted `W3` centroids | LS-DR10/DR9 Tractor deblending + epoch-2010.4 `unWISE W3` sub-pixel centroiding (`> 2.0″`, `> 4σ`) | [C4 fig2](c004_debris_disk_vetting/figures/fig2_w3_centroid_calibration.png), [C4 fig4](c004_debris_disk_vetting/figures/fig4_cutout_gallery.png) |
 | **10** | PostgreSQL `NaN >= 3.0`, blazar PM & `redrock` QSO mislabels | NOIRLab TAP + Gaia + DESI DR1 | **224** `NaN` rows (C10); **`MRK 501` `13.2σ` PM**; **141 pc WD** as `z=1.57` QSO | Bound SQL `< 1e9`, require `RUWE < 1.4` for PM stars, sanity-check `M_G` & `plx/pm` vs. `redrock` | [C10 fig4](c010_gaia_agn_interlopers/figures/fig4_desi_blind_benchmark_and_traps.png), [C10 report](c010_gaia_agn_interlopers/reports/color10_final_report.md) |
+| **11** | `iterrows()` / `pd.to_numeric` rounding of 19-digit `source_id` | Python / pandas (Gaia DR3) | Pre-run C11: **54%** missed joins & **1,664** self-matches (`sep = 0.0″`); **0** affected in C1–C10 | Parse `source_id` strictly via Python `int`; assert `0` self-matches; avoid `iterrows()` on numeric frames | [C11 step1](c011_gaia_compact_companions/src/step1_fetch_catalogs.py), [C11 report](c011_gaia_compact_companions/reports/c011_final_report.md) |
 
 ---
 
@@ -189,11 +190,30 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
   3. **Featureless WD labeled `z = 1.569` QSO by *both* Gaia DR3 & DESI `redrock`:** **`Gaia DR3 2534988314843345536`** (`141 pc`, `plx = 22.83σ`, `pm = 135.40σ`, `RUWE = 1.005`, `M_G = 13.37`, `863` flat ZTF epochs) sits cleanly inside the WD cooling sequence yet carries `desi_spectype = 'QSO'`, `z = 1.569`, `zwarn = 0`. Always cross-check `redrock` QSOs against clean-`RUWE` high-significance parallax/PM + absolute magnitude `M_G`!
 - **Evidence & tests:** [`fig4_desi_blind_benchmark_and_traps.png`](c010_gaia_agn_interlopers/figures/fig4_desi_blind_benchmark_and_traps.png), [`color10_final_report.md`](c010_gaia_agn_interlopers/reports/color10_final_report.md), [`test_agn_interloper_math.py`](c010_gaia_agn_interlopers/tests/test_agn_interloper_math.py).
 
+### 11. `pd.DataFrame.iterrows()` / `pd.to_numeric` Silent `float64` Rounding of 19-Digit Gaia DR3 `source_id`s
+- **What it looks like:** Exact joins on Gaia DR3 `source_id` silently drop ~50% of matches, and neighbor-cone self-exclusion (`nb_sid != sid0`) fails so stars flag **themselves** as `≤ 2.5″` blends at `sep = 0.00″`.
+- **Root cause:** IEEE-754 `float64` has only 53 bits of significand (~15–17 decimal digits), while Gaia DR3 `source_id` values have 19 decimal digits. On any **all-numeric** DataFrame, `pd.DataFrame.iterrows()` upcasts every row Series to `dtype=float64`, silently rounding `1840121906966587520 → 1840121906966587392`. Likewise, `pd.to_numeric(str_series, errors="coerce")` passes strings through `float64` whenever any entry is blank/`NaN`.
+- **Measured impact:** Caught pre-run in Color #11 (`VizieR I/355/gaiadr3` dropped from `3,198/3,199` down to `1,458/3,199`, and `1,664` stars self-matched at `sep = 0.0″`). An exhaustive audit of all 43 processed CSVs across published **Colors #1–#10** confirmed **`0` affected published catalogs** (`45.8%–70.5%` of `source_id > 2^53` remained unrounded, and `0` self-matches in `c008`–`c010`).
+- **Recipe** (`_parse_source_id_series` in [`step1_fetch_catalogs.py`](c011_gaia_compact_companions/src/step1_fetch_catalogs.py)):
+  ```python
+  def _parse_source_id_series(series: pd.Series) -> pd.Series:
+      out = []
+      for v in series.tolist():
+          if isinstance(v, (int, np.integer)):
+              out.append(int(v))
+          else:
+              s = "" if v is None else str(v).strip()
+              out.append(int(s) if s and s.lstrip("-").isdigit() else -1)
+      return pd.Series(out, index=series.index, dtype=np.int64)
+  # Always read CSVs with dtype={"source_id": str} and iterate with zip()/itertuples(), never iterrows().
+  # In neighbor/halo joins, assert int((out["halo_nb_sep_arcsec"] < 0.02).sum()) == 0.
+  ```
+
 ---
 
 ## Reproducing the Tests
 
-Every mathematical gate above is covered by **129 offline unit tests** across all 10 catalogs:
+Every mathematical gate above is covered by **145 offline unit tests** across all 11 catalogs:
 
 ```bash
 pip install pytest numpy scipy pandas astropy
@@ -204,7 +224,7 @@ pytest -q
 
 ## Resumen en Español
 
-Esta guía reúne las **9 trampas sistemáticas reales** descubiertas y cuantificadas al revisar **59.991 estrellas una por una** entre **Gaia DR3**, **ZTF DR**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R** y **AAVSO VSX**, junto con las recetas exactas (y probadas con **113 tests automáticos**) para neutralizarlas:
+Esta guía reúne las **11 trampas sistemáticas reales** descubiertas y cuantificadas al revisar **65.448 estrellas una por una** entre **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **AAVSO VSX** y el manejo de IDs de 64 bits en `pandas`, junto con las recetas exactas (y probadas con **145 tests automáticos**) para neutralizarlas:
 
 1. **Sesgo heterocedástico en el límite de ZTF (`G ≥ 19`):** `4.549` falsas erupciones eliminadas acotando el error de brillo con `max(raw_err, med_err)` y exigiendo `χ²ᵣ ≥ 3.0`.
 2. **Destellos de 1 solo fotograma (asteroides, satélites, rayos cósmicos):** `187` falsos estallidos eliminados en Color #9 con `χ²ₜᵣᵢₘ` (quitando los 2 puntos más extremos).
@@ -216,3 +236,4 @@ Esta guía reúne las **9 trampas sistemáticas reales** descubiertas y cuantifi
 8. **Truncado silencioso del TAP de Gaia DR3 (`8.193` filas) y autocopias en VSX:** dividir las consultas por declinación verificando `len(df) == COUNT(*)` y separar las entradas `"Gaia DR3 ..."` sin revisar en VSX.
 9. **Mezclas y desplazamientos de centroide en `WISE W3` (`12 µm`):** el **60,3%** de las enanas M con exceso extremo en TW17 son galaxias/vecinos mezclados y otro **3,9%** muestran centroides `unWISE W3` desplazados (`> 2,0″`, `> 4σ`), frente a `11/11` discos reales de Upper Sco dentro de `≤ 1,4″`.
 10. **Trampa PostgreSQL `NaN >= 3.0`, blazares con movimiento propio fantasma y enana blanca etiquetada como cuásar por DESI `redrock`:** Color #10 filtró `224` filas `NaN` de PostgreSQL, demostró que blazares reales como `MRK 501` (`13,2σ`) tienen `PM` espurio con `RUWE ≥ 1,4`, y detectó la enana blanca a `141 pc` **`2534988314843345536`** etiquetada como `QSO z = 1,57` tanto por Gaia DR3 como por DESI DR1.
+11. **Redondeo silencioso a `float64` de `source_id` (19 dígitos) con `pandas.DataFrame.iterrows()` / `pd.to_numeric`:** en DataFrames puramente numéricos, `iterrows()` convierte `int64` a `float64` (53 bits), perdiendo el ~54 % de los cruces exactos y provocando auto-emparejamientos (`sep = 0,0″`). Se detectó y corrigió antes de calcular `c011` (`3.198/3.199` por VizieR y `0` auto-emparejamientos), y una auditoría confirmó **0 catálogos afectados** en `c001`–`c010`.

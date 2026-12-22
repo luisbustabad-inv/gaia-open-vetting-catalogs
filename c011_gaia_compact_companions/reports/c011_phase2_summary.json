@@ -1,0 +1,88 @@
+{
+  "n_total": 3178,
+  "snad_download_counts": {
+    "OK": 3050,
+    "EMPTY": 128,
+    "CACHED": 0,
+    "ERROR": 0
+  },
+  "n_ztf_ge_30": 2971,
+  "ztf_morph_class_counts": {
+    "ECLIPSING_SHARP_MINIMA": 1478,
+    "CLEAN_ELLIPSOIDAL": 789,
+    "IRREGULAR_OR_UNCONFIRMED": 392,
+    "INSUFFICIENT_ZTF": 207,
+    "DRIFTING_SPOTTED_ROTATOR": 163,
+    "CHROMATIC_PULSATOR_OR_SINGLE_HUMP": 106,
+    "FLAT_QUIET": 34,
+    "SINGLE_FRAME_GLINT": 5,
+    "OID_OFFSET_ARTIFACT": 4
+  },
+  "final_bucket_counts": {
+    "STRONG_COMPACT_COMPANION_CANDIDATE": 166,
+    "LIKELY_ECLIPSING_BINARY_EW_EA_EB": 1266,
+    "LIKELY_PULSATOR_OR_SPOTTED_ROTATOR": 167,
+    "FALSE_POSITIVE_FLAT_BLEND_OR_ARTIFACT": 1414,
+    "INSUFFICIENT_ZTF_OR_UNRESOLVED": 165
+  },
+  "decision_reason_counts": {
+    "VSX_INDEP_EW_EA_EB": 922,
+    "GAIA_NEIGHBOR_BLEND_2P5ARC": 757,
+    "GAIA_WING_BLEND_6ARC": 576,
+    "ZTF_ECLIPSING_SHARP_MINIMA": 344,
+    "ZTF_CLEAN_ELLIPSOIDAL": 166,
+    "ZTF_IRREGULAR_OR_UNCONFIRMED": 96,
+    "VSX_INDEP_ROTATOR": 82,
+    "ZTF_INSUFFICIENT_ZTF": 69,
+    "BRIGHT_STAR_HALO_GLARE_30ARC": 68,
+    "ZTF_CHROMATIC_PULSATOR_OR_SINGLE_HUMP": 48,
+    "ZTF_DRIFTING_SPOTTED_ROTATOR": 35,
+    "FLAT_QUIET": 10,
+    "OID_OFFSET_ARTIFACT": 2,
+    "VSX_INDEP_PULSATOR": 2,
+    "SINGLE_FRAME_GLINT": 1
+  },
+  "blind_vsx_benchmark": {
+    "n_eval": 1681,
+    "n_vsx_ell": 24,
+    "n_vsx_ell_kept_strong": 1,
+    "n_contaminants_eval": 1657,
+    "n_contaminants_rejected_from_strong": 1308,
+    "contaminant_rejection_pct": 78.94,
+    "confusion_matrix_by_pred": {
+      "FALSE_POSITIVE_FLAT_BLEND_OR_ARTIFACT": {
+        "VSX_INDEP_ELL": 19,
+        "VSX_INDEP_EW_EA_EB": 592,
+        "VSX_INDEP_PULSATOR": 2,
+        "VSX_INDEP_ROTATOR": 69
+      },
+      "INSUFFICIENT_ZTF_OR_UNRESOLVED": {
+        "VSX_INDEP_ELL": 1,
+        "VSX_INDEP_EW_EA_EB": 40,
+        "VSX_INDEP_PULSATOR": 0,
+        "VSX_INDEP_ROTATOR": 9
+      },
+      "LIKELY_ECLIPSING_BINARY_EW_EA_EB": {
+        "VSX_INDEP_ELL": 3,
+        "VSX_INDEP_EW_EA_EB": 480,
+        "VSX_INDEP_PULSATOR": 0,
+        "VSX_INDEP_ROTATOR": 39
+      },
+      "LIKELY_PULSATOR_OR_SPOTTED_ROTATOR": {
+        "VSX_INDEP_ELL": 0,
+        "VSX_INDEP_EW_EA_EB": 70,
+        "VSX_INDEP_PULSATOR": 1,
+        "VSX_INDEP_ROTATOR": 6
+      },
+      "STRONG_COMPACT_COMPANION_CANDIDATE": {
+        "VSX_INDEP_ELL": 1,
+        "VSX_INDEP_EW_EA_EB": 321,
+        "VSX_INDEP_PULSATOR": 1,
+        "VSX_INDEP_ROTATOR": 27
+      }
+    }
+  },
+  "n_strong_mratio_ge_0p5": 166,
+  "n_strong_with_rvs": 0,
+  "n_strong_vsx_absent": 157
+}
