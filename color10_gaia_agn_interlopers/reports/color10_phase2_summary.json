@@ -1,0 +1,83 @@
+{
+  "n_total": 2279,
+  "snad_download_counts": {
+    "OK": 1852,
+    "EMPTY": 651,
+    "CACHED": 0,
+    "ERROR": 0
+  },
+  "n_ztf_ge_30": 1498,
+  "ztf_class_counts": {
+    "FLAT_QUIET": 969,
+    "INSUFFICIENT_ZTF": 781,
+    "STOCHASTIC_IRREGULAR_VAR": 359,
+    "OID_OFFSET_ARTIFACT": 52,
+    "SINGLE_FRAME_GLINT": 50,
+    "ERUPTIVE_OR_HIGH_AMP_BURSTER": 47,
+    "DEEP_DIPPER_OR_ECLIPSING": 18,
+    "PERIODIC_SHORT_OR_EB": 2,
+    "PERIODIC_LONG_ROTATOR_OR_LPV": 1
+  },
+  "final_bucket_counts": {
+    "CONFIRMED_GALACTIC_EXOTIC_OR_CV_INTERLOPER": 13,
+    "CONFIRMED_GALACTIC_FIELD_OR_PERIODIC_STAR": 28,
+    "GENUINE_AGN_OR_QSO_WITH_ASTROMETRIC_NOISE": 96,
+    "BLENDED_STAR_PLUS_QSO_OR_CROWDED_FIELD": 1181,
+    "AMBIGUOUS_OR_INSUFFICIENT_DATA": 961
+  },
+  "decision_reason_counts": {
+    "BORDERLINE_3SIG_INSUFF_EVIDENCE": 961,
+    "GAIA_WING_BLEND_6ARC": 648,
+    "GAIA_NEIGHBOR_BLEND_2P5ARC": 416,
+    "BRIGHT_STAR_HALO_GLARE_30ARC": 113,
+    "PHOT_ASTRO_AGN_IR_OR_HOST": 77,
+    "PHOT_ASTRO_GALACTIC_FIELD": 15,
+    "DESI_DR1_STAR_FIELD": 9,
+    "PHOT_ASTRO_GALACTIC_EXOTIC": 8,
+    "VSX_INDEP_QSO_AGN": 8,
+    "DESI_DR1_QSO": 8,
+    "VSX_INDEP_PERIODIC": 4,
+    "LEGACY_SURVEY_HIGH_FRACFLUX": 4,
+    "DESI_DR1_STAR_EXOTIC_OR_CV": 3,
+    "DESI_DR1_GALAXY": 3,
+    "ASTRO_WD_OVERRIDES_DESI_REDROCK_QSO": 1,
+    "VSX_INDEP_CV_WD": 1
+  },
+  "blind_desi_benchmark": {
+    "n_desi_eval": 64,
+    "n_desi_star": 19,
+    "n_desi_extragal": 45,
+    "n_decided_binary": 11,
+    "confusion_matrix_by_pred": {
+      "AMBIGUOUS": {
+        "EXTRAGAL": 7,
+        "STAR": 6
+      },
+      "BLENDED": {
+        "EXTRAGAL": 33,
+        "STAR": 7
+      },
+      "EXTRAGAL": {
+        "EXTRAGAL": 4,
+        "STAR": 1
+      },
+      "STAR": {
+        "EXTRAGAL": 1,
+        "STAR": 5
+      }
+    },
+    "tp_star": 5,
+    "fp_star": 1,
+    "tn_extragal": 4,
+    "fn_star_missed": 1,
+    "accuracy_decided": 0.8182,
+    "star_precision_decided": 0.8333,
+    "star_recall_decided": 0.8333,
+    "extragal_precision_decided": 0.8,
+    "extragal_recall_decided": 0.8,
+    "n_desi_qso_high_ruwe_ge_1p4": 7
+  },
+  "n_exotic_galactic_bucket1": 13,
+  "n_high_ruwe_clean_agn_candidates": 5,
+  "n_vsx_absent_exotic_galactic": 12
+}

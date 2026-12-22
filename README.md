@@ -21,12 +21,13 @@ Independent, reproducible, unit-tested open-data astronomy catalogs built with a
 | **7** | [`color7_gaia_syst_vetting/`](color7_gaia_syst_vetting/) | **Gaia DR3 ML Symbiotic Star Candidates** (`v1.0`, `N = 302`, `dec > -28°`) | **155** confirmed/strong symbiotics (`137` known + `15` unvetted outburst giants + `3` VSX LPVs w/ outbursts), **63** needing spectroscopy, **55** likely Mira/SR contaminants, **26** flat/blended/insufficient, **3** short-P/hot non-symbiotics | Release packaged (`v1.0`) |
 | **8** | [`color8_100pc_wd_eclipse_sweep/`](color8_100pc_wd_eclipse_sweep/) | **100 pc Gaia DR3 White Dwarf Unclipped ZTF DR Sweep** (`v1.0`, `N = 11,391`) | **0** download errors; kills **97.3%** (`1,575/1,619`) of raw alerts via 5 ZTF traps (incl. heteroscedastic limit bias & **61 Sirius-like wide-binary halos ≤30″**); isolates **26** deep-dippers, **10** eruptive/CV (`NSV 25966`, `5135133886317601280`), **8** periodic WDs (`GH Leo`, `BV Cet`, `MS Peg`) | Release packaged (`v1.0`) |
 | **9** | [`color9_100_200pc_wd_eclipse_sweep/`](color9_100_200pc_wd_eclipse_sweep/) | **100–200 pc Gaia DR3 White Dwarf Unclipped ZTF DR Sweep** (`v1.0`, `N = 42,231`; **`53,622` w/ Color #8**) | **0** download errors; kills **98.6%** (`9,488/9,620`) of raw alerts via **6 ZTF traps** (adds `χ²ₜᵣᵢₘ` vs. **187** 1-frame glints/asteroids + **152** Sirius-like wide-binary halos); isolates **132** clean WDs (**100 absent from VSX!**): `IY UMa`, `NZ Boo`, `EF Eri`, `SW UMa`, `VY Aqr`, `3819282286235442688`, `1656577205419191808`, & 5 periodic WDs | Release packaged (`v1.0`) |
+| **10** | [`color10_gaia_agn_interlopers/`](color10_gaia_agn_interlopers/) | **Gaia DR3 Variable AGN Astrometric Interlopers** (`v1.0`, `N = 2,279` finite `≥3σ`) | **0** ZTF errors; drops **224** PostgreSQL `NaN >= 3.0` rows; finds **51.6%** (`1,177/2,279`) Gaia `≤30″` blends/halos; documents blazars w/ bogus PM (`MRK 501` `13.2σ`, `MRK 421`, `NGC 1275`); catches **141 pc WD `2534988314843345536`** labeled `z=1.57` QSO by *both* Gaia & DESI DR1! Blind DESI benchmark: `81.8%` acc, `83.3%` star prec | Release packaged (`v1.0`) |
 
 ---
 
 ## Empirical Survey Traps & Anti-Artifact Recipes
 
-Across all **59,991 audited stars**, we documented and unit-tested **9 recurring systematic traps** that silently inject 20%–98.6% false positives into public **Gaia DR3**, **ZTF DR**, **WISE**, and **AAVSO VSX** pipelines. **Full guide with formulas, Python/SQL snippets, and forensic figures:** [**`SURVEY_TRAPS_GUIDE.md`**](SURVEY_TRAPS_GUIDE.md).
+Across all **62,270 audited stars**, we documented and unit-tested **10 recurring systematic traps** that silently inject 20%–98.6% false positives into public **Gaia DR3**, **ZTF DR**, **DESI DR1**, **WISE**, and **AAVSO VSX** pipelines. **Full guide with formulas, Python/SQL snippets, and forensic figures:** [**`SURVEY_TRAPS_GUIDE.md`**](SURVEY_TRAPS_GUIDE.md).
 
 | Trap | Survey(s) | Measured Impact | Quick Fix |
 |---|---|---|---|
@@ -39,6 +40,7 @@ Across all **59,991 audited stars**, we documented and unit-tested **9 recurring
 | **`in_qso_candidates` blue-CV mimic trap** | Gaia DR3 | **162 / 300 (54.0%)** of confirmed CVs flagged as QSOs! | Never drop CVs/WDs solely on `in_qso_candidates` |
 | **Silent TAP truncation (`8,193` rows) & VSX auto-copies** | Gaia TAP + VSX | `34,250` vs. `42,231` rows (C9); **97.0%** VSX YSO auto-copies (C5) | Slice TAP + assert `len(df) == COUNT(*)`; split `"Gaia DR3 ..."` VSX rows |
 | **`WISE W3` (`12 µm`) blends & shifted centroids** | WISE / Legacy | **352 / 584 (60.3%)** TW17 blends + **23 (3.9%)** shifted `W3` | LS Tractor deblending + epoch-2010.4 `unWISE W3` centroid (`> 2.0″`, `> 4σ`) |
+| **PostgreSQL `NaN >= 3.0`, blazar PM & `redrock` QSO** | NOIRLab TAP + Gaia + DESI | **224** `NaN` rows (C10); **`MRK 501` `13.2σ` PM**; **141 pc WD** as `z=1.57` QSO | Bound SQL `< 1e9`, gate PM by `RUWE < 1.4`, cross-check `M_G` & `plx/pm` vs. `redrock` |
 
 ---
 
@@ -46,17 +48,18 @@ Across all **59,991 audited stars**, we documented and unit-tested **9 recurring
 
 ```text
 .
-├── SURVEY_TRAPS_GUIDE.md              # Standalone guide to all 9 empirical cross-survey traps
+├── SURVEY_TRAPS_GUIDE.md              # Standalone guide to all 10 empirical cross-survey traps
 ├── color1_hr_valley_eclipsers/        # Color #1: Gaia DR3 H-R valley eclipsers (12 tests)
-├── color2_wd_ir/                # Color #2: 100 pc WD IR excess (8 tests)
-├── color3_gaia_eb_vetting/      # Color #3: d <= 200 pc Gaia DR3 EBs (10 tests)
-├── color4_debris_disk_vetting/  # Color #4: TW17 extreme mid-IR M-dwarfs (18 tests)
-├── color5_highlat_yso_vetting/  # Color #5: |b| > 35 deg Gaia DR3 ML YSOs (18 tests)
-├── color6_gaia_cv_vetting/      # Color #6: d <= 500 pc Gaia DR3 ML CVs (13 tests)
-├── color7_gaia_syst_vetting/    # Color #7: Gaia DR3 ML symbiotic stars (10 tests)
+├── color2_wd_ir/                      # Color #2: 100 pc WD IR excess (8 tests)
+├── color3_gaia_eb_vetting/            # Color #3: d <= 200 pc Gaia DR3 EBs (10 tests)
+├── color4_debris_disk_vetting/        # Color #4: TW17 extreme mid-IR M-dwarfs (18 tests)
+├── color5_highlat_yso_vetting/        # Color #5: |b| > 35 deg Gaia DR3 ML YSOs (18 tests)
+├── color6_gaia_cv_vetting/            # Color #6: d <= 500 pc Gaia DR3 ML CVs (13 tests)
+├── color7_gaia_syst_vetting/          # Color #7: Gaia DR3 ML symbiotic stars (10 tests)
 ├── color8_100pc_wd_eclipse_sweep/     # Color #8: 0-100 pc WD ZTF sweep (14 tests)
 ├── color9_100_200pc_wd_eclipse_sweep/ # Color #9: 100-200 pc WD ZTF sweep (10 tests)
-├── pytest.ini                         # Discovers all 113 offline unit tests across 9 colors
+├── color10_gaia_agn_interlopers/      # Color #10: Gaia DR3 variable AGN interlopers (16 tests)
+├── pytest.ini                         # Discovers all 129 offline unit tests across 10 colors
 ├── CITATION.cff                 # Standard software citation metadata
 ├── LICENSE                      # MIT License (code)
 └── requirements.txt             # Pinned Windows environment snapshot
@@ -68,7 +71,7 @@ Across all **59,991 audited stars**, we documented and unit-tested **9 recurring
 
 ## Quickstart & Running Unit Tests
 
-All **113 mathematical and classification unit tests** across all 9 catalogs run completely offline:
+All **129 mathematical and classification unit tests** across all 10 catalogs run completely offline:
 
 ```bash
 python -m venv .venv
@@ -104,9 +107,9 @@ Have a noisy catalog you'd like vetted next, or spectroscopic follow-up on one o
 
 ## Resumen en Español
 
-Este repositorio reúne una serie de **9 catálogos abiertos, independientes y reproducibles** que revisan **estrella por estrella** listados públicos o automáticos de **Gaia DR3** y otros sondeos (**ZTF DR**, **DESI Legacy Survey**, **WISE / unWISE / NEOWISE-R**, **GALEX**, **AAVSO VSX**, **Akras+19**, **Belczynski+00** y **Ritter & Kolb**), ordenándolos en etiquetas claras y fáciles de reutilizar por otros investigadores y aficionados.
+Este repositorio reúne una serie de **10 catálogos abiertos, independientes y reproducibles** que revisan **estrella por estrella** listados públicos o automáticos de **Gaia DR3** y otros sondeos (**ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / NEOWISE-R**, **GALEX**, **AAVSO VSX**, **Akras+19**, **Belczynski+00** y **Ritter & Kolb**), ordenándolos en etiquetas claras y fáciles de reutilizar por otros investigadores y aficionados.
 
-- **Guía de trampas sistemáticas:** [`SURVEY_TRAPS_GUIDE.md`](SURVEY_TRAPS_GUIDE.md) recopila y cuantifica las **9 trampas reales** detectadas en **Gaia DR3**, **ZTF DR**, **WISE / Legacy Survey** y **AAVSO VSX** (con fórmulas, fragmentos de código y figuras forenses).
+- **Guía de trampas sistemáticas:** [`SURVEY_TRAPS_GUIDE.md`](SURVEY_TRAPS_GUIDE.md) recopila y cuantifica las **10 trampas reales** detectadas en **Gaia DR3**, **ZTF DR**, **DESI DR1**, **WISE / Legacy Survey** y **AAVSO VSX** (con fórmulas, fragmentos de código y figuras forenses).
 - El código está bajo licencia **MIT** y las tablas, informes y figuras bajo **CC-BY 4.0**.
-- Las **113 pruebas unitarias** se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
+- Las **129 pruebas unitarias** se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
 - Las cachés crudas (`data/raw/`) y los `.zip` de Zenodo no se suben a Git para mantener el repositorio ligero; las versiones definitivas con DOI están archivadas en Zenodo.

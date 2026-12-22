@@ -1,0 +1,83 @@
+{
+  "metadata": {
+    "title": "Independent Multi-Survey Audit of 2,279 Gaia DR3 Variable AGN Candidates with Apparent Galactic Astrometry (v1.0)",
+    "upload_type": "dataset",
+    "version": "1.0",
+    "publication_date": "2026-12-22",
+    "description": "English: Reproducible, unit-tested open-data audit of all 2,279 genuine finite >=3-sigma astrometric outliers inside Gaia DR3's official variable AGN catalog (gaia_dr3.qso_candidates, vari_best_class_name = 'AGN', dec > -28 deg, G >= 13.0; 224 PostgreSQL NaN >= 3.0 rows explicitly removed). Cross-matched against DESI DR1 spectroscopy (66 zwarn==0 spectra), AllWISE, DESI Legacy Survey DR10, Gaia DR3 <=30\" optical neighbors/halos, GALEX AIS UV, AAVSO VSX, and unclipped dual-band ZTF DR light curves (0 SNAD download errors; 1,498 with >=30 epochs). Key findings: 1,177/2,279 (51.6%) have Gaia DR3 blends/halos <=30\"; famous blazars carry bogus proper motions (MRK 501 pm=13.2s RUWE=2.94, MRK 421 pm=5.0s, NGC 1275 pm=4.5s); and Gaia DR3 2534988314843345536 (141 pc WD, plx=22.8s, pm=135.4s, M_G=13.37) is mislabeled as a z=1.569 QSO by BOTH Gaia DR3 vari_agn and DESI DR1 redrock! 5-bucket counts: 1,181 blended/crowded, 961 ambiguous/insufficient, 96 genuine AGN/QSO with astrometric noise, 28 Galactic field/periodic stars, and 13 exotic/WD/CV interlopers (12 absent from VSX). Blind DESI DR1 benchmark (decided N=11): accuracy=81.8%, star precision=83.3%. Español: Auditoría abierta, reproducible y con 16 pruebas unitarias de las 2,279 fuentes del catálogo oficial de AGN variables de Gaia DR3 con paralaje o movimiento propio >=3 sigma (0 errores de descarga en ZTF DR). Limpia 224 filas NaN de PostgreSQL, descubre un 51,6% de mezclas y halos en <=30\", documenta blazares con movimiento propio fantasma (MRK 501, MRK 421, NGC 1275) y detecta la enana blanca a 141 pc 2534988314843345536 etiquetada como cuásar z=1,57 por Gaia y DESI.",
+    "creators": [
+      {
+        "name": "Bustabad Alonso, Luis",
+        "orcid": "0009-0007-7015-0353"
+      }
+    ],
+    "access_right": "open",
+    "license": "cc-by-4.0",
+    "keywords": [
+      "active galactic nuclei",
+      "quasars",
+      "blazars",
+      "Gaia DR3",
+      "ZTF",
+      "DESI DR1",
+      "white dwarfs",
+      "cataclysmic variables",
+      "astrometric interlopers",
+      "data vetting",
+      "anti-artifact vetting",
+      "time-domain astronomy",
+      "open data",
+      "AAVSO VSX"
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "10.1051/0004-6361/202243940",
+        "relation": "isDerivedFrom",
+        "resource_type": "publication-article",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.1088/1538-3873/aaecbe",
+        "relation": "isDerivedFrom",
+        "resource_type": "publication-article",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25327086",
+        "relation": "isSupplementTo",
+        "resource_type": "dataset",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25382203",
+        "relation": "isSupplementTo",
+        "resource_type": "dataset",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25458152",
+        "relation": "isSupplementTo",
+        "resource_type": "dataset",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25482491",
+        "relation": "isSupplementTo",
+        "resource_type": "dataset",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25485637",
+        "relation": "isSupplementTo",
+        "resource_type": "dataset",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25495738",
+        "relation": "isSupplementTo",
+        "resource_type": "dataset",
+        "scheme": "doi"
+      }
+    ]
+  }
+}

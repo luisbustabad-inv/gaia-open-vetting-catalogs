@@ -2,9 +2,9 @@
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353)) · **GitHub:** [@luisbustabad-inv](https://github.com/luisbustabad-inv)  
 **License:** CC-BY 4.0 (documentation & figures) · MIT (linked code & tests)  
-**Empirical basis:** **59,991 audited stars** across [Colors #1–#9](README.md) (**53,622** Gaia DR3 white dwarfs out to `200 pc` with `0` SNAD ZTF DR download errors + **6,369** targeted/ML catalog sources).
+**Empirical basis:** **62,270 audited stars** across [Colors #1–#10](README.md) (**53,622** Gaia DR3 white dwarfs out to `200 pc` + **2,279** `vari_agn` astrometric interlopers + **6,369** targeted/ML catalog sources; `0` SNAD ZTF DR download errors across Colors #8–#10).
 
-Large public and machine-learning astronomy catalogs maximize recall at the expense of **20%–98.6% false positives**. This standalone guide collects **9 recurring, empirically quantified systematic traps** uncovered while vetting stars one by one across **Gaia DR3**, **ZTF DR**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **GALEX**, and **AAVSO VSX**—together with the exact, unit-tested recipes that neutralize each trap.
+Large public and machine-learning astronomy catalogs maximize recall at the expense of **20%–98.6% false positives**. This standalone guide collects **10 recurring, empirically quantified systematic traps** uncovered while vetting stars one by one across **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **GALEX**, and **AAVSO VSX**—together with the exact, unit-tested recipes that neutralize each trap.
 
 ---
 
@@ -21,6 +21,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
 | **7** | `in_qso_candidates` blue-CV mimic trap | Gaia DR3 | **162 / 300 (54.0%)** of confirmed CVs flagged as QSOs! (`192/437` overall) | **Never** drop CV/WD candidates solely on `in_qso_candidates`; gate on parallax/PM + ZTF | [C6 fig4](color6_gaia_cv_vetting/figures/fig4_contaminants_and_benchmark.png) |
 | **8** | Silent TAP sync truncation (`8,193` rows) & VSX auto-copies | Gaia DR3 TAP + AAVSO VSX | `34,250` vs. `42,231` rows before slicing (C9); **97.0%** VSX YSO auto-copies (C5) | Slice TAP queries and assert `len(df) == COUNT(*)`; separate `"Gaia DR3 ..."` VSX imports | [C5 report](color5_highlat_yso_vetting/reports/color5_final_report.md), [C9 report](color9_100_200pc_wd_eclipse_sweep/reports/color9_final_report.md) |
 | **9** | WISE `W3` (`12 µm`) beam blends & unseen centroid shifts | AllWISE / unWISE + Legacy Survey | **352 / 584 (60.3%)** TW17 blends + **23 / 584 (3.9%)** shifted `W3` centroids | LS-DR10/DR9 Tractor deblending + epoch-2010.4 `unWISE W3` sub-pixel centroiding (`> 2.0″`, `> 4σ`) | [C4 fig2](color4_debris_disk_vetting/figures/fig2_w3_centroid_calibration.png), [C4 fig4](color4_debris_disk_vetting/figures/fig4_cutout_gallery.png) |
+| **10** | PostgreSQL `NaN >= 3.0`, blazar PM & `redrock` QSO mislabels | NOIRLab TAP + Gaia + DESI DR1 | **224** `NaN` rows (C10); **`MRK 501` `13.2σ` PM**; **141 pc WD** as `z=1.57` QSO | Bound SQL `< 1e9`, require `RUWE < 1.4` for PM stars, sanity-check `M_G` & `plx/pm` vs. `redrock` | [C10 fig4](color10_gaia_agn_interlopers/figures/fig4_desi_blind_benchmark_and_traps.png), [C10 report](color10_gaia_agn_interlopers/reports/color10_final_report.md) |
 
 ---
 
@@ -181,9 +182,18 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
 
 ---
 
+### 10. PostgreSQL `NaN >= 3.0`, Blazar High-`RUWE` Proper Motions & `redrock` White-Dwarf Mislabels
+- **Three cross-survey surprises uncovered in Color #10 (`N = 2,279` Gaia DR3 `vari_agn` astrometric outliers):**
+  1. **PostgreSQL IEEE-754 `NaN >= 3.0 -> TRUE` trap:** Querying `parallax_over_error >= 3.0` on NOIRLab Astro Data Lab TAP returned **`224` extra 2-parameter Gaia rows** containing `NaN` (inflating `2,279 → 2,503`). Always add finite upper bounds (`< 1e9`) in SQL and re-filter with `np.isfinite(...)` in Python.
+  2. **Famous blazars with bogus Gaia DR3 proper motions & AGN outburst mimicry:** **`MRK 501`** (`pm = 13.17σ`, `RUWE = 2.94`), **`MRK 421`** (`pm = 5.00σ`), and **`NGC 1275`** (`pm = 4.50σ`, `RUWE = 1.64`) exhibit spurious proper motions from host-galaxy/jet centroid jitter, while normal `0.9–1.1 mag` AGN red-noise brightening mimics `ERUPTIVE_OR_HIGH_AMP_BURSTER` CV outbursts. Require `RUWE < 1.4` and never treat stochastic brightening alone as stellar proof inside an AGN catalog.
+  3. **Featureless WD labeled `z = 1.569` QSO by *both* Gaia DR3 & DESI `redrock`:** **`Gaia DR3 2534988314843345536`** (`141 pc`, `plx = 22.83σ`, `pm = 135.40σ`, `RUWE = 1.005`, `M_G = 13.37`, `863` flat ZTF epochs) sits cleanly inside the WD cooling sequence yet carries `desi_spectype = 'QSO'`, `z = 1.569`, `zwarn = 0`. Always cross-check `redrock` QSOs against clean-`RUWE` high-significance parallax/PM + absolute magnitude `M_G`!
+- **Evidence & tests:** [`fig4_desi_blind_benchmark_and_traps.png`](color10_gaia_agn_interlopers/figures/fig4_desi_blind_benchmark_and_traps.png), [`color10_final_report.md`](color10_gaia_agn_interlopers/reports/color10_final_report.md), [`test_agn_interloper_math.py`](color10_gaia_agn_interlopers/tests/test_agn_interloper_math.py).
+
+---
+
 ## Reproducing the Tests
 
-Every mathematical gate above is covered by **113 offline unit tests** across all 9 catalogs:
+Every mathematical gate above is covered by **129 offline unit tests** across all 10 catalogs:
 
 ```bash
 pip install pytest numpy scipy pandas astropy
@@ -205,3 +215,4 @@ Esta guía reúne las **9 trampas sistemáticas reales** descubiertas y cuantifi
 7. **Trampa `in_qso_candidates` de Gaia DR3:** marca por error como cuásares al **54,0% (`162/300`)** de las variables cataclísmicas azules reales; nunca filtrar por esa bandera en solitario.
 8. **Truncado silencioso del TAP de Gaia DR3 (`8.193` filas) y autocopias en VSX:** dividir las consultas por declinación verificando `len(df) == COUNT(*)` y separar las entradas `"Gaia DR3 ..."` sin revisar en VSX.
 9. **Mezclas y desplazamientos de centroide en `WISE W3` (`12 µm`):** el **60,3%** de las enanas M con exceso extremo en TW17 son galaxias/vecinos mezclados y otro **3,9%** muestran centroides `unWISE W3` desplazados (`> 2,0″`, `> 4σ`), frente a `11/11` discos reales de Upper Sco dentro de `≤ 1,4″`.
+10. **Trampa PostgreSQL `NaN >= 3.0`, blazares con movimiento propio fantasma y enana blanca etiquetada como cuásar por DESI `redrock`:** Color #10 filtró `224` filas `NaN` de PostgreSQL, demostró que blazares reales como `MRK 501` (`13,2σ`) tienen `PM` espurio con `RUWE ≥ 1,4`, y detectó la enana blanca a `141 pc` **`2534988314843345536`** etiquetada como `QSO z = 1,57` tanto por Gaia DR3 como por DESI DR1.

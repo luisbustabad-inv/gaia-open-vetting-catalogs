@@ -1,0 +1,45 @@
+{
+  "n_raw_tap_with_nan": 2503,
+  "n_postgres_nan_dropped": 224,
+  "n_total": 2279,
+  "n_ruwe_ge_1p4": 23,
+  "n_abs_b_gt_20": 856,
+  "n_plx_snr_ge_5": 13,
+  "n_pm_snr_ge_5": 72,
+  "n_in_cv_wd_valley": 983,
+  "n_desi_dr1_zwarn0": 66,
+  "desi_dr1_spectype_counts": {
+    "QSO": 39,
+    "STAR": 19,
+    "GALAXY": 8
+  },
+  "n_allwise_matched": 844,
+  "wise_regime_counts": {
+    "NO_RELIABLE_WISE": 1836,
+    "STELLAR_PHOTOSPHERE_W1W2": 337,
+    "STRONG_AGN_W1W2": 61,
+    "WARM_TRANSITIONAL_W1W2": 45
+  },
+  "n_ls_matched": 982,
+  "ls_type_counts": {
+    "NONE": 1297,
+    "PSF": 857,
+    "SER": 51,
+    "DEV": 33,
+    "REX": 20,
+    "EXP": 12,
+    "DUP": 9
+  },
+  "halo_reason_counts": {
+    "CLEAN": 1102,
+    "GAIA_WING_BLEND_6ARC": 648,
+    "GAIA_NEIGHBOR_BLEND_2P5ARC": 416,
+    "BRIGHT_STAR_HALO_GLARE_30ARC": 113
+  },
+  "vsx_provenance_counts": {
+    "NOT_IN_VSX": 2247,
+    "VSX_GAIA_AUTO": 16,
+    "VSX_INDEP": 16
+  },
+  "n_galex_nuv": 227
+}
