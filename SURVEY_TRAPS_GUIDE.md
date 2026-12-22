@@ -12,16 +12,16 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
 
 | # | Trap | Survey(s) | Measured Impact | Core Fix | Forensic Evidence |
 |---|---|---|---|---|---|
-| **1** | Heteroscedastic faint-limit bias (`G ≥ 19`) | ZTF DR | **4,549** fake bright alerts (`231` in C8 + `4,318` in C9) | Floor bright-side error with `max(raw_err, med_err)` + `χ²ᵣ ≥ 3.0` | [C8 fig4](color8_100pc_wd_eclipse_sweep/figures/fig4_artifact_traps_and_vsx_benchmark.png), [C9 fig4](color9_100_200pc_wd_eclipse_sweep/figures/fig4_six_artifact_traps_forensics.png) |
-| **2** | Single-frame bright glints / asteroids / cosmic rays | ZTF DR | **187** fake outbursts in C9 (e.g., `3414633145035091072`: `98.6 → 1.94`) | Require trimmed reduced chi-squared `χ²ₜᵣᵢₘ ≥ 3.0` (`n_trim = 2`) | [C9 fig4](color9_100_200pc_wd_eclipse_sweep/figures/fig4_six_artifact_traps_forensics.png) |
-| **3** | Multi-`OID` zero-point offsets (`0.15–0.82 mag`) | ZTF DR | **217** false alerts (`43` in C8 + `174` in C9) | Per-`(filtercode, oid)` quiescent median subtraction + `offset ≥ 0.15 mag` flag | [C8 fig4](color8_100pc_wd_eclipse_sweep/figures/fig4_artifact_traps_and_vsx_benchmark.png), [C9 fig4](color9_100_200pc_wd_eclipse_sweep/figures/fig4_six_artifact_traps_forensics.png) |
-| **4** | Single-band glitches & sidereal 1/2-day beat aliases | ZTF DR | **3,668** single-band / period-mismatch alerts (`455` C8 + `3,213` C9) | Dual-band confirmation allowing `|f₁−f₂| ≈ k` / `k·1.002738` (`k=1,2`) + tighter `k ≥ 5` alias mask | [C8 math](color8_100pc_wd_eclipse_sweep/src/wd_eclipse_math.py), [C9 math](color9_100_200pc_wd_eclipse_sweep/src/wd200_math.py) |
-| **5** | Close PSF blends (`≤ 6″`) & bright-star halo glare (`6″–30″`) | Gaia DR3 + ZTF DR | **671** blended/glared alerts (**213** physical Sirius-like wide binaries!) | Query Gaia DR3 out to `30″` with separation + `ΔG` + parallax-match check | [C8 fig4](color8_100pc_wd_eclipse_sweep/figures/fig4_artifact_traps_and_vsx_benchmark.png), [C9 fig4](color9_100_200pc_wd_eclipse_sweep/figures/fig4_six_artifact_traps_forensics.png) |
-| **6** | Sigma-clipping loss vs. faint Gaussian noise (`< 5σ`) | ZTF DR | **956** `< 5σ` noise + **566** low-significance alerts (C8 + C9) | Keep `catflags == 0` **unclipped**; reject faint noise explicitly at `5σ` in `zg` + `zr` | [C1 report](color1_hr_valley_eclipsers/reports/phase2_report.md), [C8 report](color8_100pc_wd_eclipse_sweep/reports/color8_final_report.md) |
-| **7** | `in_qso_candidates` blue-CV mimic trap | Gaia DR3 | **162 / 300 (54.0%)** of confirmed CVs flagged as QSOs! (`192/437` overall) | **Never** drop CV/WD candidates solely on `in_qso_candidates`; gate on parallax/PM + ZTF | [C6 fig4](color6_gaia_cv_vetting/figures/fig4_contaminants_and_benchmark.png) |
-| **8** | Silent TAP sync truncation (`8,193` rows) & VSX auto-copies | Gaia DR3 TAP + AAVSO VSX | `34,250` vs. `42,231` rows before slicing (C9); **97.0%** VSX YSO auto-copies (C5) | Slice TAP queries and assert `len(df) == COUNT(*)`; separate `"Gaia DR3 ..."` VSX imports | [C5 report](color5_highlat_yso_vetting/reports/color5_final_report.md), [C9 report](color9_100_200pc_wd_eclipse_sweep/reports/color9_final_report.md) |
-| **9** | WISE `W3` (`12 µm`) beam blends & unseen centroid shifts | AllWISE / unWISE + Legacy Survey | **352 / 584 (60.3%)** TW17 blends + **23 / 584 (3.9%)** shifted `W3` centroids | LS-DR10/DR9 Tractor deblending + epoch-2010.4 `unWISE W3` sub-pixel centroiding (`> 2.0″`, `> 4σ`) | [C4 fig2](color4_debris_disk_vetting/figures/fig2_w3_centroid_calibration.png), [C4 fig4](color4_debris_disk_vetting/figures/fig4_cutout_gallery.png) |
-| **10** | PostgreSQL `NaN >= 3.0`, blazar PM & `redrock` QSO mislabels | NOIRLab TAP + Gaia + DESI DR1 | **224** `NaN` rows (C10); **`MRK 501` `13.2σ` PM**; **141 pc WD** as `z=1.57` QSO | Bound SQL `< 1e9`, require `RUWE < 1.4` for PM stars, sanity-check `M_G` & `plx/pm` vs. `redrock` | [C10 fig4](color10_gaia_agn_interlopers/figures/fig4_desi_blind_benchmark_and_traps.png), [C10 report](color10_gaia_agn_interlopers/reports/color10_final_report.md) |
+| **1** | Heteroscedastic faint-limit bias (`G ≥ 19`) | ZTF DR | **4,549** fake bright alerts (`231` in C8 + `4,318` in C9) | Floor bright-side error with `max(raw_err, med_err)` + `χ²ᵣ ≥ 3.0` | [C8 fig4](c008_100pc_wd_eclipse_sweep/figures/fig4_artifact_traps_and_vsx_benchmark.png), [C9 fig4](c009_100_200pc_wd_eclipse_sweep/figures/fig4_six_artifact_traps_forensics.png) |
+| **2** | Single-frame bright glints / asteroids / cosmic rays | ZTF DR | **187** fake outbursts in C9 (e.g., `3414633145035091072`: `98.6 → 1.94`) | Require trimmed reduced chi-squared `χ²ₜᵣᵢₘ ≥ 3.0` (`n_trim = 2`) | [C9 fig4](c009_100_200pc_wd_eclipse_sweep/figures/fig4_six_artifact_traps_forensics.png) |
+| **3** | Multi-`OID` zero-point offsets (`0.15–0.82 mag`) | ZTF DR | **217** false alerts (`43` in C8 + `174` in C9) | Per-`(filtercode, oid)` quiescent median subtraction + `offset ≥ 0.15 mag` flag | [C8 fig4](c008_100pc_wd_eclipse_sweep/figures/fig4_artifact_traps_and_vsx_benchmark.png), [C9 fig4](c009_100_200pc_wd_eclipse_sweep/figures/fig4_six_artifact_traps_forensics.png) |
+| **4** | Single-band glitches & sidereal 1/2-day beat aliases | ZTF DR | **3,668** single-band / period-mismatch alerts (`455` C8 + `3,213` C9) | Dual-band confirmation allowing `|f₁−f₂| ≈ k` / `k·1.002738` (`k=1,2`) + tighter `k ≥ 5` alias mask | [C8 math](c008_100pc_wd_eclipse_sweep/src/wd_eclipse_math.py), [C9 math](c009_100_200pc_wd_eclipse_sweep/src/wd200_math.py) |
+| **5** | Close PSF blends (`≤ 6″`) & bright-star halo glare (`6″–30″`) | Gaia DR3 + ZTF DR | **671** blended/glared alerts (**213** physical Sirius-like wide binaries!) | Query Gaia DR3 out to `30″` with separation + `ΔG` + parallax-match check | [C8 fig4](c008_100pc_wd_eclipse_sweep/figures/fig4_artifact_traps_and_vsx_benchmark.png), [C9 fig4](c009_100_200pc_wd_eclipse_sweep/figures/fig4_six_artifact_traps_forensics.png) |
+| **6** | Sigma-clipping loss vs. faint Gaussian noise (`< 5σ`) | ZTF DR | **956** `< 5σ` noise + **566** low-significance alerts (C8 + C9) | Keep `catflags == 0` **unclipped**; reject faint noise explicitly at `5σ` in `zg` + `zr` | [C1 report](c001_hr_valley_eclipsers/reports/phase2_report.md), [C8 report](c008_100pc_wd_eclipse_sweep/reports/color8_final_report.md) |
+| **7** | `in_qso_candidates` blue-CV mimic trap | Gaia DR3 | **162 / 300 (54.0%)** of confirmed CVs flagged as QSOs! (`192/437` overall) | **Never** drop CV/WD candidates solely on `in_qso_candidates`; gate on parallax/PM + ZTF | [C6 fig4](c006_gaia_cv_vetting/figures/fig4_contaminants_and_benchmark.png) |
+| **8** | Silent TAP sync truncation (`8,193` rows) & VSX auto-copies | Gaia DR3 TAP + AAVSO VSX | `34,250` vs. `42,231` rows before slicing (C9); **97.0%** VSX YSO auto-copies (C5) | Slice TAP queries and assert `len(df) == COUNT(*)`; separate `"Gaia DR3 ..."` VSX imports | [C5 report](c005_highlat_yso_vetting/reports/color5_final_report.md), [C9 report](c009_100_200pc_wd_eclipse_sweep/reports/color9_final_report.md) |
+| **9** | WISE `W3` (`12 µm`) beam blends & unseen centroid shifts | AllWISE / unWISE + Legacy Survey | **352 / 584 (60.3%)** TW17 blends + **23 / 584 (3.9%)** shifted `W3` centroids | LS-DR10/DR9 Tractor deblending + epoch-2010.4 `unWISE W3` sub-pixel centroiding (`> 2.0″`, `> 4σ`) | [C4 fig2](c004_debris_disk_vetting/figures/fig2_w3_centroid_calibration.png), [C4 fig4](c004_debris_disk_vetting/figures/fig4_cutout_gallery.png) |
+| **10** | PostgreSQL `NaN >= 3.0`, blazar PM & `redrock` QSO mislabels | NOIRLab TAP + Gaia + DESI DR1 | **224** `NaN` rows (C10); **`MRK 501` `13.2σ` PM**; **141 pc WD** as `z=1.57` QSO | Bound SQL `< 1e9`, require `RUWE < 1.4` for PM stars, sanity-check `M_G` & `plx/pm` vs. `redrock` | [C10 fig4](c010_gaia_agn_interlopers/figures/fig4_desi_blind_benchmark_and_traps.png), [C10 report](c010_gaia_agn_interlopers/reports/color10_final_report.md) |
 
 ---
 
@@ -31,14 +31,14 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
 - **What it looks like:** A faint quiescent white dwarf (`G ≥ 19`) produces repeated `>5σ` bright spikes (`y_rel < -0.45 mag`) in ZTF DR while its overall reduced chi-squared (`χ²ᵣ`) remains close to `1–2`.
 - **Root cause:** Near ZTF's detection limit, upward Poisson/background noise fluctuations brighten the measured PSF flux and simultaneously **shrink the reported `magerr`**, inflating `|y_rel| / raw_err > 5`.
 - **Measured rate:** **231** false alerts in Color #8 (`0–100 pc`) and **4,318** in Color #9 (`100–200 pc`) — **`4,549` total** fake bright detections across `53,622` white dwarfs.
-- **Recipe** (implemented in `audit_wd_per_oid` inside [`wd_eclipse_math.py`](color8_100pc_wd_eclipse_sweep/src/wd_eclipse_math.py) and [`wd200_math.py`](color9_100_200pc_wd_eclipse_sweep/src/wd200_math.py)):
+- **Recipe** (implemented in `audit_wd_per_oid` inside [`wd_eclipse_math.py`](c008_100pc_wd_eclipse_sweep/src/wd_eclipse_math.py) and [`wd200_math.py`](c009_100_200pc_wd_eclipse_sweep/src/wd200_math.py)):
   ```python
   med_err = float(np.median(raw_err))
   bright_err_ref = np.maximum(np.maximum(raw_err, med_err), 1e-4)
   sig_bright = (y_rel <= -0.45) & ((-y_rel / bright_err_ref) >= 5.0)
   # Also require multi-epoch excess variance: chi2_red >= 3.0 (and trimmed chi2 in Trap #2)
   ```
-- **Evidence & tests:** [`fig4_artifact_traps_and_vsx_benchmark.png`](color8_100pc_wd_eclipse_sweep/figures/fig4_artifact_traps_and_vsx_benchmark.png), [`fig4_six_artifact_traps_forensics.png`](color9_100_200pc_wd_eclipse_sweep/figures/fig4_six_artifact_traps_forensics.png), [`test_wd_eclipse_math.py`](color8_100pc_wd_eclipse_sweep/tests/test_wd_eclipse_math.py).
+- **Evidence & tests:** [`fig4_artifact_traps_and_vsx_benchmark.png`](c008_100pc_wd_eclipse_sweep/figures/fig4_artifact_traps_and_vsx_benchmark.png), [`fig4_six_artifact_traps_forensics.png`](c009_100_200pc_wd_eclipse_sweep/figures/fig4_six_artifact_traps_forensics.png), [`test_wd_eclipse_math.py`](c008_100pc_wd_eclipse_sweep/tests/test_wd_eclipse_math.py).
 
 ---
 
@@ -46,7 +46,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
 - **What it looks like:** An otherwise completely flat white dwarf appears to suffer an extreme cataclysmic outburst (`χ²ᵣ = 20–100+`).
 - **Root cause:** A single unflagged bright frame (passing asteroid, satellite streak, glint, or cosmic ray surviving `catflags == 0`) contributes a massive squared residual that dominates ordinary `χ²ᵣ`.
 - **Measured rate:** **187** fake outbursts eliminated in Color #9 alone. Concrete example: **`Gaia DR3 3414633145035091072`**, where dropping just the 2 largest residuals collapses **`χ²ᵣ = 98.6 → χ²ₜᵣᵢₘ = 1.94`**.
-- **Recipe** (`compute_trimmed_chi2_red` in [`wd200_math.py`](color9_100_200pc_wd_eclipse_sweep/src/wd200_math.py)):
+- **Recipe** (`compute_trimmed_chi2_red` in [`wd200_math.py`](c009_100_200pc_wd_eclipse_sweep/src/wd200_math.py)):
   ```python
   def compute_trimmed_chi2_red(y_rel: np.ndarray, dy: np.ndarray, n_trim: int = 2) -> float:
       n = len(y_rel)
@@ -59,7 +59,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
       return float(np.sum(keep) / max(1, len(keep) - 1))
   # Gate eruptive candidates on: chi2_red_trim >= 3.0
   ```
-- **Evidence & tests:** [`fig4_six_artifact_traps_forensics.png`](color9_100_200pc_wd_eclipse_sweep/figures/fig4_six_artifact_traps_forensics.png), [`test_wd200_math.py`](color9_100_200pc_wd_eclipse_sweep/tests/test_wd200_math.py).
+- **Evidence & tests:** [`fig4_six_artifact_traps_forensics.png`](c009_100_200pc_wd_eclipse_sweep/figures/fig4_six_artifact_traps_forensics.png), [`test_wd200_math.py`](c009_100_200pc_wd_eclipse_sweep/tests/test_wd200_math.py).
 
 ---
 
@@ -67,7 +67,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
 - **What it looks like:** Step-like "state changes," long "eclipses," or slow periodic trends in a single ZTF filter (`zg` or `zr`).
 - **Root cause:** Overlapping ZTF field/CCD/quadrant observations assign distinct `oid` identifiers to the same star with systematic zero-point offsets of **`0.15–0.82 mag`** inside the same filter.
 - **Measured rate:** **43** false alerts in Color #8 and **174** in Color #9 (**`217` total**).
-- **Recipe** (`prepare_per_oid_ztf` in [`wd_eclipse_math.py`](color8_100pc_wd_eclipse_sweep/src/wd_eclipse_math.py) and [`wd200_math.py`](color9_100_200pc_wd_eclipse_sweep/src/wd200_math.py)):
+- **Recipe** (`prepare_per_oid_ztf` in [`wd_eclipse_math.py`](c008_100pc_wd_eclipse_sweep/src/wd_eclipse_math.py) and [`wd200_math.py`](c009_100_200pc_wd_eclipse_sweep/src/wd200_math.py)):
   ```python
   for band in ("zg", "zr"):
       for oid_val in valid_oids:  # require counts >= min_oid_epochs
@@ -78,7 +78,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
           max_oid_offset = max(max_oid_offset, float(max(oid_meds) - min(oid_meds)))
   # Flag residual jump alerts whenever max_same_band_oid_offset_mag >= 0.15
   ```
-- **Evidence & tests:** [`fig4_artifact_traps_and_vsx_benchmark.png`](color8_100pc_wd_eclipse_sweep/figures/fig4_artifact_traps_and_vsx_benchmark.png), [`fig4_six_artifact_traps_forensics.png`](color9_100_200pc_wd_eclipse_sweep/figures/fig4_six_artifact_traps_forensics.png), [`test_wd_eclipse_math.py`](color8_100pc_wd_eclipse_sweep/tests/test_wd_eclipse_math.py).
+- **Evidence & tests:** [`fig4_artifact_traps_and_vsx_benchmark.png`](c008_100pc_wd_eclipse_sweep/figures/fig4_artifact_traps_and_vsx_benchmark.png), [`fig4_six_artifact_traps_forensics.png`](c009_100_200pc_wd_eclipse_sweep/figures/fig4_six_artifact_traps_forensics.png), [`test_wd_eclipse_math.py`](c008_100pc_wd_eclipse_sweep/tests/test_wd_eclipse_math.py).
 
 ---
 
@@ -87,7 +87,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
   1. Spurious high-power peaks that appear only in `zg` or only in `zr`, or disagree completely between bands.
   2. Genuine short-period variables (e.g., `BV Cet`, or `P ≈ 0.1432 d` at `6.983 c/d`) being silently rejected because `zg` and `zr` lock onto a `1 d` or `2 d` sidereal beat alias, or because an overly wide `k = 7` diurnal mask (`±0.025 c/d`) swallows real frequencies.
 - **Measured rate:** **455** single-band / period-disagreement alerts killed in Color #8 and **3,213** in Color #9 (**`3,668` total**).
-- **Recipe** (`is_diurnal_alias` and `_periods_agree` in [`wd_eclipse_math.py`](color8_100pc_wd_eclipse_sweep/src/wd_eclipse_math.py) and [`wd200_math.py`](color9_100_200pc_wd_eclipse_sweep/src/wd200_math.py)):
+- **Recipe** (`is_diurnal_alias` and `_periods_agree` in [`wd_eclipse_math.py`](c008_100pc_wd_eclipse_sweep/src/wd_eclipse_math.py) and [`wd200_math.py`](c009_100_200pc_wd_eclipse_sweep/src/wd200_math.py)):
   ```python
   SIDEREAL_FREQ_INV_DAY = 1.002737909350795
 
@@ -104,7 +104,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
       df = abs(1.0 / p1 - 1.0 / p2)
       return any(abs(df - k) <= tol or abs(df - k * SIDEREAL_FREQ_INV_DAY) <= tol for k in (1.0, 2.0))
   ```
-- **Evidence & tests:** [`test_wd_eclipse_math.py`](color8_100pc_wd_eclipse_sweep/tests/test_wd_eclipse_math.py), [`test_wd200_math.py`](color9_100_200pc_wd_eclipse_sweep/tests/test_wd200_math.py).
+- **Evidence & tests:** [`test_wd_eclipse_math.py`](c008_100pc_wd_eclipse_sweep/tests/test_wd_eclipse_math.py), [`test_wd200_math.py`](c009_100_200pc_wd_eclipse_sweep/tests/test_wd200_math.py).
 
 ---
 
@@ -115,7 +115,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
   - In Color #9, the **sole raw `ECLIPSE_STRONG` candidate** (`Gaia DR3 4124193765612826112`) turned out to be a `2.10″` Gaia DR3 blend.
 - **Measured rate:** **193** alerts killed in Color #8 (`73` at `≤ 2.5″`, `34` in `2.5″–6″`, `86` in `6″–30″`) and **478** in Color #9 (`152` at `≤ 2.5″`, `95` in `2.5″–6″`, `231` in `6″–30″`) — **`671` total**.
 - **Bonus astrophysical yield:** Checking parallax compatibility reveals **`213` physical Sirius-like wide binaries** (`61` in Color #8 + `152` in Color #9) where a bright companion sharing the white dwarf's parallax floods ZTF's aperture from `6″–30″` away.
-- **Recipe** (`classify_bright_halo_contamination` in [`wd_eclipse_math.py`](color8_100pc_wd_eclipse_sweep/src/wd_eclipse_math.py) and [`wd200_math.py`](color9_100_200pc_wd_eclipse_sweep/src/wd200_math.py)):
+- **Recipe** (`classify_bright_halo_contamination` in [`wd_eclipse_math.py`](c008_100pc_wd_eclipse_sweep/src/wd_eclipse_math.py) and [`wd200_math.py`](c009_100_200pc_wd_eclipse_sweep/src/wd200_math.py)):
   ```python
   def classify_bright_halo_contamination(wd_gmag: float, nb_sep_arcsec: float, nb_gmag: float) -> str:
       sep, dg = float(nb_sep_arcsec), float(wd_gmag - nb_gmag)
@@ -131,7 +131,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
           return "BRIGHT_STAR_HALO_GLARE_30ARC"
       return "CLEAN"
   ```
-- **Evidence & tests:** [`fig4_artifact_traps_and_vsx_benchmark.png`](color8_100pc_wd_eclipse_sweep/figures/fig4_artifact_traps_and_vsx_benchmark.png), [`fig4_six_artifact_traps_forensics.png`](color9_100_200pc_wd_eclipse_sweep/figures/fig4_six_artifact_traps_forensics.png), [`test_wd_eclipse_math.py`](color8_100pc_wd_eclipse_sweep/tests/test_wd_eclipse_math.py).
+- **Evidence & tests:** [`fig4_artifact_traps_and_vsx_benchmark.png`](c008_100pc_wd_eclipse_sweep/figures/fig4_artifact_traps_and_vsx_benchmark.png), [`fig4_six_artifact_traps_forensics.png`](c009_100_200pc_wd_eclipse_sweep/figures/fig4_six_artifact_traps_forensics.png), [`test_wd_eclipse_math.py`](c008_100pc_wd_eclipse_sweep/tests/test_wd_eclipse_math.py).
 
 ---
 
@@ -139,7 +139,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
 - **What it looks like:** Standard outlier-clipping pipelines (`3σ` clipping) silently delete the very eclipses (`+1.5` to `+3.0 mag` dips in Colors #1, #8, #9) and dwarf-nova outbursts (`-2` to `-5.5 mag` in Colors #6, #9) you want to discover. Conversely, keeping raw unclipped curves without a strict significance floor lets faint Gaussian scatter trigger thousands of fake alerts.
 - **Measured rate:** Keeping `catflags == 0` strictly unclipped preserved all **6** deep-valley eclipsers in Color #1 and **299 / 300 (99.7%)** known CVs in Color #6, while explicit dual-band `5σ` thresholding cleanly eliminated **956** `< 5σ` faint Gaussian noise alerts (`300` C8 + `656` C9) and **566** low-significance residuals (`298` C8 + `268` C9).
 - **Recipe:** Filter only on quality flags (`catflags == 0`, epoch-propagated match radius `≤ 2.0″`), never sigma-clip the flux, and require dual-band `5σ` photometric excursions (`y_rel >= 0.35` and `y_rel / raw_err >= 5.0` for dips) alongside `chi2_red` / `chi2_red_trim`.
-- **Evidence & tests:** [`phase2_report.md`](color1_hr_valley_eclipsers/reports/phase2_report.md), [`color8_final_report.md`](color8_100pc_wd_eclipse_sweep/reports/color8_final_report.md), [`test_ztf_analysis.py`](color1_hr_valley_eclipsers/tests/test_ztf_analysis.py).
+- **Evidence & tests:** [`phase2_report.md`](c001_hr_valley_eclipsers/reports/phase2_report.md), [`color8_final_report.md`](c008_100pc_wd_eclipse_sweep/reports/color8_final_report.md), [`test_ztf_analysis.py`](c001_hr_valley_eclipsers/tests/test_ztf_analysis.py).
 
 ---
 
@@ -148,7 +148,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
 - **Root cause:** Hot, blue accretion disks around Cataclysmic Variables (CVs) mimic QSO optical colors in Gaia DR3's classifier.
 - **Measured rate:** In Color #6 (`d ≤ 500 pc` Gaia DR3 ML CVs), **`192 / 437`** candidates carry `in_qso_candidates = True`, including **`162 / 300` (54.0%) of confirmed ground-truth CVs** from Ritter & Kolb / AAVSO VSX! Blindly dropping that flag discards more than half of real nearby CVs.
 - **Recipe:** **Never** discard nearby variable/WD/CV candidates on `in_qso_candidates` alone. Validate stellar nature with `parallax / parallax_error >= 5`, proper motion, Legacy Survey morphology (`type == 'PSF'`), and unclipped ZTF variability.
-- **Evidence & tests:** [`fig4_contaminants_and_benchmark.png`](color6_gaia_cv_vetting/figures/fig4_contaminants_and_benchmark.png), [`color6_final_report.md`](color6_gaia_cv_vetting/reports/color6_final_report.md), [`test_cv_vetting_math.py`](color6_gaia_cv_vetting/tests/test_cv_vetting_math.py).
+- **Evidence & tests:** [`fig4_contaminants_and_benchmark.png`](c006_gaia_cv_vetting/figures/fig4_contaminants_and_benchmark.png), [`color6_final_report.md`](c006_gaia_cv_vetting/reports/color6_final_report.md), [`test_cv_vetting_math.py`](c006_gaia_cv_vetting/tests/test_cv_vetting_math.py).
 
 ---
 
@@ -166,7 +166,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
      - **Color #7 (Gaia ML Symbiotic Stars):** **`124 / 302` (41.1%)** are unvetted Gaia auto-copies.
      - **Color #6 (Gaia ML CVs):** **`44 / 437`** are unvetted Gaia auto-copies.
      - **Recipe:** Always split VSX matches into `VSX_GAIA_AUTO` (name starts with `"Gaia DR3"`) vs. independent human/survey entries before computing precision/recall benchmarks.
-- **Evidence & tests:** [`color5_final_report.md`](color5_highlat_yso_vetting/reports/color5_final_report.md), [`color7_final_report.md`](color7_gaia_syst_vetting/reports/color7_final_report.md), [`color9_final_report.md`](color9_100_200pc_wd_eclipse_sweep/reports/color9_final_report.md).
+- **Evidence & tests:** [`color5_final_report.md`](c005_highlat_yso_vetting/reports/color5_final_report.md), [`color7_final_report.md`](c007_gaia_syst_vetting/reports/color7_final_report.md), [`color9_final_report.md`](c009_100_200pc_wd_eclipse_sweep/reports/color9_final_report.md).
 
 ---
 
@@ -178,7 +178,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
   - **Color #5 (High-lat Gaia ML YSOs):** `6` Phase-1 disk candidates rejected by shifted `W3` centroids (up to `9.89″` / `6.9σ`).
   - **Positive-control calibration:** Across **`11 / 11`** real Upper Sco M-dwarf disk hosts (Luhman & Mamajek 2012), every measured `unWISE W3` centroid sits within **`≤ 1.4″`** of the epoch-propagated Gaia DR3 position (median **`0.22″`**, `0` above `2.0″`).
 - **Recipe:** Cross-match **DESI Legacy Survey DR10-South + DR9-North Tractor** forced photometry to flag galaxies/neighbors inside the beam, then propagate Gaia DR3 coordinates to **epoch 2010.4** and measure direct `unWISE W3` sub-pixel centroid offsets; reject shifts with `offset > 2.0″` **and** `offset / sigma > 4.0`.
-- **Evidence & tests:** [`fig2_w3_centroid_calibration.png`](color4_debris_disk_vetting/figures/fig2_w3_centroid_calibration.png), [`fig4_cutout_gallery.png`](color4_debris_disk_vetting/figures/fig4_cutout_gallery.png), [`test_debris_vetting_math.py`](color4_debris_disk_vetting/tests/test_debris_vetting_math.py).
+- **Evidence & tests:** [`fig2_w3_centroid_calibration.png`](c004_debris_disk_vetting/figures/fig2_w3_centroid_calibration.png), [`fig4_cutout_gallery.png`](c004_debris_disk_vetting/figures/fig4_cutout_gallery.png), [`test_debris_vetting_math.py`](c004_debris_disk_vetting/tests/test_debris_vetting_math.py).
 
 ---
 
@@ -187,7 +187,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
   1. **PostgreSQL IEEE-754 `NaN >= 3.0 -> TRUE` trap:** Querying `parallax_over_error >= 3.0` on NOIRLab Astro Data Lab TAP returned **`224` extra 2-parameter Gaia rows** containing `NaN` (inflating `2,279 → 2,503`). Always add finite upper bounds (`< 1e9`) in SQL and re-filter with `np.isfinite(...)` in Python.
   2. **Famous blazars with bogus Gaia DR3 proper motions & AGN outburst mimicry:** **`MRK 501`** (`pm = 13.17σ`, `RUWE = 2.94`), **`MRK 421`** (`pm = 5.00σ`), and **`NGC 1275`** (`pm = 4.50σ`, `RUWE = 1.64`) exhibit spurious proper motions from host-galaxy/jet centroid jitter, while normal `0.9–1.1 mag` AGN red-noise brightening mimics `ERUPTIVE_OR_HIGH_AMP_BURSTER` CV outbursts. Require `RUWE < 1.4` and never treat stochastic brightening alone as stellar proof inside an AGN catalog.
   3. **Featureless WD labeled `z = 1.569` QSO by *both* Gaia DR3 & DESI `redrock`:** **`Gaia DR3 2534988314843345536`** (`141 pc`, `plx = 22.83σ`, `pm = 135.40σ`, `RUWE = 1.005`, `M_G = 13.37`, `863` flat ZTF epochs) sits cleanly inside the WD cooling sequence yet carries `desi_spectype = 'QSO'`, `z = 1.569`, `zwarn = 0`. Always cross-check `redrock` QSOs against clean-`RUWE` high-significance parallax/PM + absolute magnitude `M_G`!
-- **Evidence & tests:** [`fig4_desi_blind_benchmark_and_traps.png`](color10_gaia_agn_interlopers/figures/fig4_desi_blind_benchmark_and_traps.png), [`color10_final_report.md`](color10_gaia_agn_interlopers/reports/color10_final_report.md), [`test_agn_interloper_math.py`](color10_gaia_agn_interlopers/tests/test_agn_interloper_math.py).
+- **Evidence & tests:** [`fig4_desi_blind_benchmark_and_traps.png`](c010_gaia_agn_interlopers/figures/fig4_desi_blind_benchmark_and_traps.png), [`color10_final_report.md`](c010_gaia_agn_interlopers/reports/color10_final_report.md), [`test_agn_interloper_math.py`](c010_gaia_agn_interlopers/tests/test_agn_interloper_math.py).
 
 ---
 
