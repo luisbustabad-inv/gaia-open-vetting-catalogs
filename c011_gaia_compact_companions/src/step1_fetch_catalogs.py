@@ -45,18 +45,30 @@ import requests
 
 C11_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = C11_DIR.parent
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+for _p in (REPO_ROOT, C11_DIR):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
-from c011_gaia_compact_companions.src.compact_comp_math import (
-    GAIA_DR3_EPOCH_MJD,
-    J2000_EPOCH_MJD,
-    angular_separation_arcsec,
-    classify_bright_halo_contamination,
-    classify_vsx_compact_type,
-    compute_abs_mag_g,
-    propagate_ra_dec,
-)
+try:
+    from c011_gaia_compact_companions.src.compact_comp_math import (
+        GAIA_DR3_EPOCH_MJD,
+        J2000_EPOCH_MJD,
+        angular_separation_arcsec,
+        classify_bright_halo_contamination,
+        classify_vsx_compact_type,
+        compute_abs_mag_g,
+        propagate_ra_dec,
+    )
+except ImportError:
+    from src.compact_comp_math import (
+        GAIA_DR3_EPOCH_MJD,
+        J2000_EPOCH_MJD,
+        angular_separation_arcsec,
+        classify_bright_halo_contamination,
+        classify_vsx_compact_type,
+        compute_abs_mag_g,
+        propagate_ra_dec,
+    )
 
 RAW_DIR = C11_DIR / "data" / "raw"
 PROC_DIR = C11_DIR / "data" / "processed"
@@ -406,8 +418,23 @@ def fetch_gaia_source_enriched(vcc_df: pd.DataFrame, force: bool = False) -> tup
     if cache_path.exists() and not force:
         df = _read_csv_exact_sid(cache_path)
         n_rv = int(pd.to_numeric(df["rv_amplitude_robust"], errors="coerce").notna().sum())
-        print(f"[cache] ZTF-visible vcc + gaia_source: {len(df)} rows (rv_amp notna={n_rv})", flush=True)
-        return df, -1
+        chunk_dir = RAW_DIR / "gaia_viz_chunks"
+        viz_sids: set[int] = set()
+        if chunk_dir.exists():
+            for cf in sorted(chunk_dir.glob("v_*.csv")):
+                try:
+                    cdf = _read_csv_exact_sid(cf)
+                    if not cdf.empty and "source_id" in cdf.columns:
+                        viz_sids.update(int(s) for s in cdf["source_id"].tolist() if int(s) > 0)
+                except pd.errors.EmptyDataError:
+                    pass
+        n_viz_cached = len(viz_sids) if viz_sids else int(len(df))
+        print(
+            f"[cache] ZTF-visible vcc + gaia_source: {len(df)} rows "
+            f"(n_vcc_matched_vizier={n_viz_cached}, rv_amp notna={n_rv})",
+            flush=True,
+        )
+        return df, n_viz_cached
 
     cand = vcc_df[pd.to_numeric(vcc_df["vcc_dec_j2000"], errors="coerce") > -28.5].copy().reset_index(drop=True)
     cand["source_id"] = _parse_source_id_series(cand["source_id"])
@@ -1012,7 +1039,9 @@ def main() -> None:
         "n_vcc_matched_vizier": int(n_viz_matched),
         "n_total": int(len(merged)),
         "noirlab_available": bool(noirlab_ok),
+        "n_with_rvs_rv": int(pd.to_numeric(merged["radial_velocity"], errors="coerce").notna().sum()) if "radial_velocity" in merged.columns else 0,
         "n_with_rvs_rv_amp": int(pd.to_numeric(merged["rv_amplitude_robust"], errors="coerce").notna().sum()),
+        "rvs_amp_note": "Gaia DR3 publishes rv_amplitude_robust only for G_RVS <= 12.0, brighter than the ZTF-visible 13.0 <= G <= 20.5 sample.",
         "n_mratio_ge_0p5": int((pd.to_numeric(merged["mratio_min"], errors="coerce") >= 0.5).sum()),
         "n_mratio_ge_1p0": int((pd.to_numeric(merged["mratio_min"], errors="coerce") >= 1.0).sum()),
         "n_desi_dr1": int(merged["desi_spectype"].notna().sum()),

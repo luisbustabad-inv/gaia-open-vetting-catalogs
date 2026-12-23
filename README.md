@@ -22,14 +22,14 @@ Independent, reproducible, unit-tested open-data astronomy catalogs built with a
 | **8** | [`c008_100pc_wd_eclipse_sweep/`](c008_100pc_wd_eclipse_sweep/) | **100 pc Gaia DR3 White Dwarf Unclipped ZTF DR Sweep** (`v1.0`, `N = 11,391`) | **0** download errors; kills **97.3%** (`1,575/1,619`) of raw alerts via 5 ZTF traps (incl. heteroscedastic limit bias & **61 Sirius-like wide-binary halos ≤30″**); isolates **26** deep-dippers, **10** eruptive/CV (`NSV 25966`, `5135133886317601280`), **8** periodic WDs (`GH Leo`, `BV Cet`, `MS Peg`) | Published: [10.5281/zenodo.25522074](https://doi.org/10.5281/zenodo.25522074) |
 | **9** | [`c009_100_200pc_wd_eclipse_sweep/`](c009_100_200pc_wd_eclipse_sweep/) | **100–200 pc Gaia DR3 White Dwarf Unclipped ZTF DR Sweep** (`v1.0`, `N = 42,231`; **`53,622` w/ Color #8**) | **0** download errors; kills **98.6%** (`9,488/9,620`) of raw alerts via **6 ZTF traps** (adds `χ²ₜᵣᵢₘ` vs. **187** 1-frame glints/asteroids + **152** Sirius-like wide-binary halos); isolates **132** clean WDs (**100 absent from VSX!**): `IY UMa`, `NZ Boo`, `EF Eri`, `SW UMa`, `VY Aqr`, `3819282286235442688`, `1656577205419191808`, & 5 periodic WDs | Published: [10.5281/zenodo.25522086](https://doi.org/10.5281/zenodo.25522086) |
 | **10** | [`c010_gaia_agn_interlopers/`](c010_gaia_agn_interlopers/) | **Gaia DR3 Variable AGN Astrometric Interlopers** (`v1.0`, `N = 2,279` finite `≥3σ`) | **0** ZTF errors; drops **224** PostgreSQL `NaN >= 3.0` rows; finds **51.6%** (`1,177/2,279`) Gaia `≤30″` blends/halos; documents blazars w/ bogus PM (`MRK 501` `13.2σ`, `MRK 421`, `NGC 1275`); catches **141 pc WD `2534988314843345536`** labeled `z=1.57` QSO by *both* Gaia & DESI DR1! Blind DESI benchmark: `81.8%` acc, `83.3%` star prec | Published: [10.5281/zenodo.25522091](https://doi.org/10.5281/zenodo.25522091) |
-| **11** | [`c011_gaia_compact_companions/`](c011_gaia_compact_companions/) | **Gaia DR3 Compact Companion Candidates (`I/358/vcc`)** (`v1.0`, `N = 3,178` ZTF-visible of `6,306` all-sky) | **0** ZTF errors; **166** clean ellipsoidal compact-companion candidates (**157** not independently classified in VSX; top `Mratiomin = 2.30`: `4383313295810461184`), **1,266** `EW/EA/EB` eclipsers, **167** pulsators/rotators, **1,414** blends/halos/FPs (`757` `≤2.5″`, `576` `≤6″`, `68` `≤30″`), **165** unresolved; **78.94%** (`1,308/1,657`) blind VSX contaminant rejection; **1,421 (44.7%)** VSX auto-copies | Ready for Zenodo upload (`v1.0`) |
-| **12** | [`c012_wd_ultrashort_bls_sweep/`](c012_wd_ultrashort_bls_sweep/) | **0–200 pc WD Blind Ultra-Short BLS/RFFT/LS Sweep** (`v1.0`, `N = 48,487` cached `n ≥ 60` WDs from C8+C9) | 100% local 3-engine search (`P = 2 min – 5 d`); **7/7** real WD eclipsers recovered to 6 decimals (`NZ Boo`, `IY UMa`, `CSS J1411`, `ZTF J0038`, `MGAB-V3445/V1142/V3780`); **55** strong eclipsers, **781** shallow/multi-night transit cands, **111** ultra-short pulsators/ELL (**`733` rescued from prior `QUIET` WDs**, **`902/947` absent from VSX!**), incl. `4479342339285057408` (`2.93 min`, `SDE=313`) & `3348649970487797504` (`5.19 min`, `SDE=267`); kills **5,737** FPs | Ready for Zenodo upload (`v1.0`) |
+| **11** | [`c011_gaia_compact_companions/`](c011_gaia_compact_companions/) | **Gaia DR3 Compact Companion Candidates (`I/358/vcc`)** (`v1.0`, `N = 3,178` ZTF-visible of `6,306` all-sky) | **0** ZTF errors; **177** clean ellipsoidal compact-companion candidates (**168** absent from indep. VSX: `1` not in VSX + `167` Gaia auto-copies), **1,144** `EW/EA/EB` eclipsers, **141** pulsators/rotators, **1,583** blends/halos/aliases/FPs (**301** diurnal/rational aliases incl. `10/3 c/d`), **133** unresolved; **80.27%** (`1,330/1,657`) blind VSX contaminant rejection | Draft updated on Zenodo ([`10.5281/zenodo.25558480`](https://zenodo.org/uploads/25558480)) |
+| **12** | [`c012_wd_ultrashort_bls_sweep/`](c012_wd_ultrashort_bls_sweep/) | **0–200 pc WD Blind Sub-Day & Ultra-Short BLS/RFFT/LS Sweep** (`v1.0`, `N = 48,487` cached `n ≥ 60` WDs from C8+C9) | 100% local 3-engine search w/ real `pmra, pmdec` (**0** dropped); **`7/8`** controls recovered (`6` exact + `MGAB-V3780` `3×`; `WD 1856+534 b` outside `≤ 1 d` gate); **48** strong sub-day eclipsers (`P ≤ 1 d, n_in ≥ 4` dual-band), **201** candidate transits/eclipsers, **25** ironclad Baluev `FAP < 10⁻⁶` short-period pulsators/rotators (**162** rescued from prior `QUIET`, **249/274** absent from indep. VSX, incl. `633911196927706880` `36.5 pc / 63.06 min` & `2845218578639288576` `42.9 pc / 8.65 min / pm=451 mas/yr`); kills **5,046** FPs | Ready for Zenodo draft update (`10.5281/zenodo.25558495`) |
 
 ---
 
 ## Empirical Survey Traps & Anti-Artifact Recipes
 
-Across all **65,448 unique audited stars** (plus **`48,487`** WDs deepened with 3-engine ultra-short BLS/RFFT/LS in `c012`), we documented and unit-tested **12 recurring systematic traps** that silently inject 20%–98.6% false positives (or silent ID/signal loss) into public **Gaia DR3**, **ZTF DR**, **DESI DR1**, **WISE**, and **AAVSO VSX** pipelines. **Full guide with formulas, Python/SQL snippets, and forensic figures:** [**`SURVEY_TRAPS_GUIDE.md`**](SURVEY_TRAPS_GUIDE.md).
+Across all **62,318 unique audited stars** (**65,448** star-catalog audits across `c001`–`c011`, plus **`48,487`** WDs deepened with 3-engine ultra-short BLS/RFFT/LS in `c012`), we documented and unit-tested **12 recurring systematic traps** that silently inject 20%–98.6% false positives (or silent ID/signal loss) into public **Gaia DR3**, **ZTF DR**, **DESI DR1**, **WISE**, and **AAVSO VSX** pipelines. **Full guide with formulas, Python/SQL snippets, and forensic figures:** [**`SURVEY_TRAPS_GUIDE.md`**](SURVEY_TRAPS_GUIDE.md).
 
 | Trap | Survey(s) | Measured Impact | Quick Fix |
 |---|---|---|---|
@@ -43,8 +43,8 @@ Across all **65,448 unique audited stars** (plus **`48,487`** WDs deepened with 
 | **Silent TAP truncation (`8,193` rows) & VSX auto-copies** | Gaia TAP + VSX | `34,250` vs. `42,231` rows (C9); **97.0%** VSX YSO auto-copies (C5) | Slice TAP + assert `len(df) == COUNT(*)`; split `"Gaia DR3 ..."` VSX rows |
 | **`WISE W3` (`12 µm`) blends & shifted centroids** | WISE / Legacy | **352 / 584 (60.3%)** TW17 blends + **23 (3.9%)** shifted `W3` | LS Tractor deblending + epoch-2010.4 `unWISE W3` centroid (`> 2.0″`, `> 4σ`) |
 | **PostgreSQL `NaN >= 3.0`, blazar PM & `redrock` QSO** | NOIRLab TAP + Gaia + DESI | **224** `NaN` rows (C10); **`MRK 501` `13.2σ` PM**; **141 pc WD** as `z=1.57` QSO | Bound SQL `< 1e9`, gate PM by `RUWE < 1.4`, cross-check `M_G` & `plx/pm` vs. `redrock` |
-| **`iterrows()` / `float64` rounding of 19-digit `source_id`** | Python / pandas (Gaia DR3) | Caught pre-run in C11 (**54%** missed joins, **1,664** self-matches); **0** affected in C1–C10 | Parse `source_id` via Python `int`, never `iterrows()` on numeric DataFrames |
-| **`1/magerr²` deep-eclipse crushing & rational aliases** | ZTF DR + BLS / FFT | `CSS J1411` `SNR 29 → 156`, `ZTF J0038` `29 → 106` (C12); **625** rational/lunar aliases killed | Homoscedastic quiescent `med_dy` + multi-peak `snr_lono` + rational/lunar alias mask |
+| **`iterrows()` / `float64` rounding of 19-digit `source_id`** | Python / pandas (Gaia DR3) | Caught pre-run in C11 (**54%** missed joins, **1,664** self-matches); primary `source_id` **100% intact** across C1–C12 (4 nullable secondary ID cols in `float64`) | Parse IDs via Python `int`, never `iterrows()` on numeric DataFrames |
+| **`1/magerr²` deep-eclipse crushing & rational aliases** | ZTF DR + BLS / FFT | `CSS J1411` `SNR 29 → 156`, `ZTF J0038` `29 → 106` (C12); **7/8** controls; kills `1/6 f_sid` & `10/3 c/d` aliases | Homoscedastic `med_dy` + Baluev `log10(FAP) < -6` + `P ≤ 1 d` & `n_in ≥ 4` + rational/lunar alias mask |
 
 ---
 
@@ -63,9 +63,9 @@ Across all **65,448 unique audited stars** (plus **`48,487`** WDs deepened with 
 ├── c008_100pc_wd_eclipse_sweep/     # Color #8: 0-100 pc WD ZTF sweep (14 tests)
 ├── c009_100_200pc_wd_eclipse_sweep/ # Color #9: 100-200 pc WD ZTF sweep (10 tests)
 ├── c010_gaia_agn_interlopers/      # Color #10: Gaia DR3 variable AGN interlopers (16 tests)
-├── c011_gaia_compact_companions/    # Color #11: Gaia DR3 compact companions I/358/vcc (16 tests)
-├── c012_wd_ultrashort_bls_sweep/    # Color #12: 48,487 WD ultra-short BLS/RFFT/LS (19 tests)
-├── pytest.ini                         # Discovers all 164 offline unit tests across 12 colors
+├── c011_gaia_compact_companions/    # Color #11: Gaia DR3 compact companions I/358/vcc (19 tests)
+├── c012_wd_ultrashort_bls_sweep/    # Color #12: 48,487 WD ultra-short BLS/RFFT/LS (24 tests)
+├── pytest.ini                         # Discovers all 172 offline unit tests across 12 colors
 ├── CITATION.cff                 # Standard software citation metadata
 ├── LICENSE                      # MIT License (code)
 └── requirements.txt             # Pinned Windows environment snapshot
@@ -77,7 +77,7 @@ Across all **65,448 unique audited stars** (plus **`48,487`** WDs deepened with 
 
 ## Quickstart & Running Unit Tests
 
-All **164 mathematical and classification unit tests** across all 12 catalogs run completely offline:
+All **172 mathematical and classification unit tests** across all 12 catalogs run completely offline:
 
 ```bash
 python -m venv .venv
@@ -117,5 +117,5 @@ Este repositorio reúne una serie de **12 catálogos abiertos, independientes y 
 
 - **Guía de trampas sistemáticas:** [`SURVEY_TRAPS_GUIDE.md`](SURVEY_TRAPS_GUIDE.md) recopila y cuantifica las **12 trampas reales** detectadas en **Gaia DR3**, **ZTF DR**, **DESI DR1**, **WISE / Legacy Survey**, **AAVSO VSX**, `pandas`/`float64` y ponderación `1/magerr²` en BLS (con fórmulas, fragmentos de código y figuras forenses).
 - El código está bajo licencia **MIT** y las tablas, informes y figuras bajo **CC-BY 4.0**.
-- Las **164 pruebas unitarias** se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
+- Las **172 pruebas unitarias** se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
 - Las cachés crudas (`data/raw/`) y los `.zip` de Zenodo no se suben a Git para mantener el repositorio ligero; las versiones definitivas con DOI están archivadas en Zenodo.

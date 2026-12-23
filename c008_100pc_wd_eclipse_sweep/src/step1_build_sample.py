@@ -49,7 +49,7 @@ SELECT source_id, ra, dec, l, b,
        phot_g_mean_mag, phot_g_mean_flux_over_error,
        phot_bp_mean_mag, phot_bp_mean_flux_over_error,
        phot_rp_mean_mag, phot_rp_mean_flux_over_error,
-       bp_rp, phot_bp_rp_excess_factor
+       bp_rp, phot_bp_rp_excess_factor, has_xp_continuous
 FROM gaiadr3.gaia_source
 WHERE parallax >= 10.0
   AND (parallax - 3.0 * parallax_error) >= 10.0

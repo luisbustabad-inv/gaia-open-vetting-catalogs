@@ -1,6 +1,7 @@
 # Color #10 — Gaia DR3 Variable AGN Astrometric Interlopers (`v1.0`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))  
+**Zenodo DOI:** [10.5281/zenodo.25522091](https://doi.org/10.5281/zenodo.25522091) (`v1.0` — **Published**)  
 **License:** Code (`src/`, `tests/`) under **MIT** · Catalogs, report & figures under **CC-BY 4.0**
 
 Independent, reproducible, unit-tested open-data audit of **all 2,279 genuine finite `>= 3σ` astrometric outliers** inside Gaia DR3's official variable AGN catalog (`gaia_dr3.qso_candidates`, `vari_best_class_name = 'AGN'`, `dec > -28°`, `G >= 13.0`), cross-matched against **DESI DR1**, **AllWISE**, **DESI Legacy Survey DR10**, **Gaia DR3 `≤ 30″` neighbors**, **GALEX AIS**, **AAVSO VSX**, and **unclipped ZTF DR** (`0` download errors).

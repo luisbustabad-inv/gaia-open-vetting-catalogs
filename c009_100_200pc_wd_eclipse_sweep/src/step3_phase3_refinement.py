@@ -109,6 +109,9 @@ def main() -> None:
     df_eru_raw = df_all[df_all["phot_class"] == "ERUPTIVE_OR_IRREG"].copy()
     print(f"[2/4] Computing trimmed chi2 (n_trim=2) on {len(df_eru_raw)} raw eruptive candidates...", flush=True)
     glint_df = _compute_glint_metrics(df_eru_raw, pm_map)
+    drop_cols = [c for c in ("oid_chi2_red_trim", "n_burst_pairs_5d") if c in df_all.columns and c in glint_df.columns]
+    if drop_cols:
+        df_all = df_all.drop(columns=drop_cols)
     df_all = df_all.merge(glint_df, on="source_id", how="left")
     df_all["n_burst_pairs_5d"] = df_all["n_burst_pairs_5d"].fillna(0).astype(int)
 

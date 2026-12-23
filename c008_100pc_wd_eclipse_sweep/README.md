@@ -1,7 +1,7 @@
 # Color #8 — Unclipped ZTF DR Eclipse & Variability Sweep of 11,391 Nearby (`d ≤ 100 pc`) Gaia DR3 White Dwarfs (`v1.0`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))  
-**Zenodo Release:** `v1.0` packaged (`gaia_dr3_100pc_wd_eclipse_sweep_v1.0.zip`, SHA-256 verified)  
+**Zenodo DOI:** [10.5281/zenodo.25522074](https://doi.org/10.5281/zenodo.25522074) (`v1.0` — **Published**)  
 **Licenses:** Code under [MIT](../LICENSE) · Data, reports & figures under **CC-BY 4.0**
 
 ---

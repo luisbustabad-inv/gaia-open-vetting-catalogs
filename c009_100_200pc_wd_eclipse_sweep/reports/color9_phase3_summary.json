@@ -54,7 +54,7 @@
       "in_vsx": true,
       "vsx_name": "Gaia DR3 6279014454702485632",
       "vsx_type": "WD",
-      "vsx_period_d": NaN
+      "vsx_period_d": null
     },
     {
       "source_id": 3770623807170338304,
@@ -68,7 +68,7 @@
       "in_vsx": true,
       "vsx_name": "Gaia DR3 3770623807170338304",
       "vsx_type": "WD",
-      "vsx_period_d": NaN
+      "vsx_period_d": null
     },
     {
       "source_id": 381335822504421376,
@@ -82,7 +82,7 @@
       "in_vsx": true,
       "vsx_name": "Gaia DR3 381335822504421376",
       "vsx_type": "WD",
-      "vsx_period_d": NaN
+      "vsx_period_d": null
     },
     {
       "source_id": 2533306985471073920,
@@ -96,7 +96,7 @@
       "in_vsx": false,
       "vsx_name": "",
       "vsx_type": "",
-      "vsx_period_d": NaN
+      "vsx_period_d": null
     },
     {
       "source_id": 5710564396230491264,
@@ -108,9 +108,9 @@
       "oid_ls_power": 0.1621,
       "oid_ls_amp_pp": 0.5901,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
-      "vsx_period_d": NaN
+      "vsx_name": null,
+      "vsx_type": null,
+      "vsx_period_d": null
     }
   ],
   "top_eruptives": [
@@ -183,8 +183,8 @@
       "max_sig_bright_mag": 1.5844,
       "n_burst_pairs_5d": 5,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN
+      "vsx_name": null,
+      "vsx_type": null
     },
     {
       "source_id": 2754909740118313344,
@@ -219,8 +219,8 @@
       "max_sig_bright_mag": 2.687,
       "n_burst_pairs_5d": 63,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN
+      "vsx_name": null,
+      "vsx_type": null
     },
     {
       "source_id": 3040699204753290112,
@@ -237,8 +237,8 @@
       "max_sig_bright_mag": 1.0797,
       "n_burst_pairs_5d": 0,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN
+      "vsx_name": null,
+      "vsx_type": null
     },
     {
       "source_id": 2097941067098661504,
@@ -255,8 +255,8 @@
       "max_sig_bright_mag": 2.6825,
       "n_burst_pairs_5d": 0,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN
+      "vsx_name": null,
+      "vsx_type": null
     },
     {
       "source_id": 3497387475381510784,
@@ -273,8 +273,8 @@
       "max_sig_bright_mag": 0.6832,
       "n_burst_pairs_5d": 0,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN
+      "vsx_name": null,
+      "vsx_type": null
     },
     {
       "source_id": 1380731071113101056,
@@ -291,8 +291,8 @@
       "max_sig_bright_mag": 2.7153,
       "n_burst_pairs_5d": 20,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN
+      "vsx_name": null,
+      "vsx_type": null
     },
     {
       "source_id": 3681313024562519552,
@@ -327,8 +327,8 @@
       "max_sig_bright_mag": 1.9941,
       "n_burst_pairs_5d": 7,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN
+      "vsx_name": null,
+      "vsx_type": null
     },
     {
       "source_id": 1782709361136551808,
@@ -345,8 +345,8 @@
       "max_sig_bright_mag": 0.8944,
       "n_burst_pairs_5d": 0,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN
+      "vsx_name": null,
+      "vsx_type": null
     },
     {
       "source_id": 4577906238085765248,
@@ -363,8 +363,8 @@
       "max_sig_bright_mag": 1.5992,
       "n_burst_pairs_5d": 5,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN
+      "vsx_name": null,
+      "vsx_type": null
     },
     {
       "source_id": 2213333124511649152,
@@ -381,8 +381,8 @@
       "max_sig_bright_mag": 1.8071,
       "n_burst_pairs_5d": 10,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN
+      "vsx_name": null,
+      "vsx_type": null
     }
   ],
   "top_dippers": [
@@ -488,8 +488,8 @@
       "best_period_d": 0.08332407448557844,
       "oid_ray_r": 0.3572,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN
+      "vsx_name": null,
+      "vsx_type": null
     },
     {
       "source_id": 5665509162794290944,
@@ -563,8 +563,8 @@
       "best_period_d": 0.9649692797632452,
       "oid_ray_r": 0.5178,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN
+      "vsx_name": null,
+      "vsx_type": null
     },
     {
       "source_id": 1403713170532073472,
@@ -578,8 +578,8 @@
       "best_period_d": 0.057735627104603914,
       "oid_ray_r": 0.5823,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN
+      "vsx_name": null,
+      "vsx_type": null
     },
     {
       "source_id": 1400407587606292736,
@@ -593,8 +593,8 @@
       "best_period_d": 0.09975916531927391,
       "oid_ray_r": 0.6889,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN
+      "vsx_name": null,
+      "vsx_type": null
     },
     {
       "source_id": 2103169897726300928,
@@ -608,8 +608,8 @@
       "best_period_d": 0.6683808063883641,
       "oid_ray_r": 0.6749,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN
+      "vsx_name": null,
+      "vsx_type": null
     }
   ]
 }

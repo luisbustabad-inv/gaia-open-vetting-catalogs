@@ -19,18 +19,30 @@ import pandas as pd
 
 C11_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = C11_DIR.parent
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+for _p in (REPO_ROOT, C11_DIR):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
-from c011_gaia_compact_companions.src.compact_comp_math import (
-    BUCKET_ECLIPSING_EW_EA,
-    BUCKET_FP_FLAT_BLEND,
-    BUCKET_INSUFF_UNRESOLVED,
-    BUCKET_PULSATOR_ROTATOR,
-    BUCKET_STRONG_COMPACT,
-    prepare_per_oid_ztf,
-)
-from c011_gaia_compact_companions.src.step2_ztf_sweep import _snad_json_to_df
+try:
+    from c011_gaia_compact_companions.src.compact_comp_math import (
+        BUCKET_ECLIPSING_EW_EA,
+        BUCKET_FP_FLAT_BLEND,
+        BUCKET_INSUFF_UNRESOLVED,
+        BUCKET_PULSATOR_ROTATOR,
+        BUCKET_STRONG_COMPACT,
+        prepare_per_oid_ztf,
+    )
+    from c011_gaia_compact_companions.src.step2_ztf_sweep import _snad_json_to_df
+except ImportError:
+    from src.compact_comp_math import (
+        BUCKET_ECLIPSING_EW_EA,
+        BUCKET_FP_FLAT_BLEND,
+        BUCKET_INSUFF_UNRESOLVED,
+        BUCKET_PULSATOR_ROTATOR,
+        BUCKET_STRONG_COMPACT,
+        prepare_per_oid_ztf,
+    )
+    from src.step2_ztf_sweep import _snad_json_to_df
 
 RAW_DIR = C11_DIR / "data" / "raw"
 PROC_DIR = C11_DIR / "data" / "processed"
@@ -213,7 +225,7 @@ def make_fig4(master: pd.DataFrame) -> None:
     ax1.invert_yaxis()
     ax1.set_xlabel("Gaia BP - RP (mag)", fontsize=10)
     ax1.set_ylabel("Absolute Magnitude $M_G$ (mag)", fontsize=10)
-    ax1.set_title("Gaia DR3 CMD & High-RV Ellipsoidal Candidates", fontsize=10.5, fontweight="bold")
+    ax1.set_title("Gaia DR3 CMD & Strong Ellipsoidal Candidates", fontsize=10.5, fontweight="bold")
     ax1.legend(loc="upper right", fontsize=7.8, framealpha=0.92)
     ax1.grid(True, linestyle="--", alpha=0.3)
 
@@ -225,6 +237,9 @@ def make_fig4(master: pd.DataFrame) -> None:
         ("Drifting spotted rotator", int((master["ztf_morph_class"] == "DRIFTING_SPOTTED_ROTATOR").sum()), "#E9C46A"),
         ("OID offset / 1-frame glint", int(master["ztf_morph_class"].isin(["OID_OFFSET_ARTIFACT", "SINGLE_FRAME_GLINT"]).sum()), "#9B2226"),
     ]
+    n_alias = int((master["ztf_morph_class"] == "DIURNAL_OR_RATIONAL_ALIAS").sum())
+    if n_alias > 0:
+        traps.append(("Diurnal / rational alias", n_alias, "#6D597A"))
     yt = np.arange(len(traps))
     vals = [t[1] for t in traps]
     bars = ax2.barh(yt, vals, color=[t[2] for t in traps], edgecolor="#222222", linewidth=0.7, height=0.6)
@@ -240,29 +255,64 @@ def make_fig4(master: pd.DataFrame) -> None:
     ax2.spines["top"].set_visible(False)
     ax2.spines["right"].set_visible(False)
 
-    fig.suptitle("Color #11 — Gaia CMD, Radial-Velocity Amplitude & Forensic Trap Counts", fontsize=12.4, fontweight="bold", y=0.99)
+    fig.suptitle("Color #11 — Gaia CMD & Forensic Artifact / Mimic Counts", fontsize=12.4, fontweight="bold", y=0.99)
     plt.tight_layout(rect=[0, 0, 1, 0.94])
     fig.savefig(FIG_DIR / "fig4_cmd_rvs_and_traps.png", dpi=300)
     plt.close(fig)
 
 
 def write_reports(master: pd.DataFrame, p1: dict[str, Any], p2: dict[str, Any]) -> None:
-    """Write bilingual ``reports/c011_final_report.md`` and visual folder ``README.md``."""
+    """Write truthful bilingual ``reports/c011_final_report.md`` and visual folder ``README.md``."""
     bc = p2["final_bucket_counts"]
     bench = p2["blind_vsx_benchmark"]
     n_tot = len(master)
+    n_desi = int(p1.get("n_desi_dr1", 0))
+    n_ls = int(p1.get("n_ls_dr10", 0))
+    n_rv_amp = int(p1.get("n_with_rvs_rv_amp", 0))
+    n_rv = int(p1.get("n_with_rvs_rv", 0))
+    n_ew_blind = int(p2.get("n_ew_passing_blind_ell", 0))
+    n_auto = int(p2.get("n_strong_vsx_gaia_auto", 0))
+    n_not = int(p2.get("n_strong_not_in_vsx", 0))
+    n_alias = int(p2.get("ztf_morph_class_counts", {}).get("DIURNAL_OR_RATIONAL_ALIAS", 0))
+
+    active_archives = [
+        f"Harvard VizieR `I/358/vcc` (Gomel et al. 2023, `{p1['n_vcc_all_sky']:,}` all-sky)",
+        f"Gaia DR3 (`I/355/gaiadr3`, `{p1.get('n_vcc_matched_vizier', n_tot):,}` matched + GAVO `gaia.dr3lite` `<= 30\"` halos)",
+        f"SNAD ZTF DR (`0` target errors)",
+        f"AllWISE (`II/328/allwise`, `{p1.get('n_allwise', 0):,}`)",
+        f"GALEX AIS (`II/335/galex_ais`, `{p1.get('n_galex_nuv', 0):,}`)",
+        "AAVSO VSX (`B/vsx/vsx`)",
+    ]
+    if n_desi > 0:
+        active_archives.append(f"DESI DR1 (`{n_desi:,}`)")
+    if n_ls > 0:
+        active_archives.append(f"DESI Legacy Survey DR10 (`{n_ls:,}`)")
+
+    opt_notes: list[str] = []
+    if n_rv_amp == 0:
+        opt_notes.append(
+            f"Gaia DR3 `rv_amplitude_robust` is `0/{n_tot:,}` because ESA publishes it only for `G_RVS <= 12.0` "
+            f"(brighter than the ZTF-visible `13.0 <= G <= 20.5` sample; `radial_velocity` exists for `{n_rv}` source(s))."
+        )
+    if n_desi == 0 or n_ls == 0:
+        opt_notes.append(
+            f"Optional NOIRLab Astro Data Lab TAP layers (`DESI DR1`: `{n_desi}/{n_tot:,}`, `LS DR10`: `{n_ls}/{n_tot:,}`) "
+            f"were unavailable during `v1.0` ingestion (`noirlab_available: {str(bool(p1.get('noirlab_available', False))).lower()}`) "
+            "and remain `NaN` in `c011_master.csv`."
+        )
+    opt_note_md = " ".join(opt_notes)
+
     strong = master[master["final_bucket"] == BUCKET_STRONG_COMPACT].sort_values(["mratio_min", "r2_harm"], ascending=[False, False]).head(20)
     rows_md = [
-        "| Gaia DR3 `source_id` | `G` | `P_orb` (d) | `Mratio_min` | `ΔRV` (km/s) | `R²` | `A1/A2` | `A4/A2` | `Ag/Ar` | VSX |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+        "| Gaia DR3 `source_id` | `G` | `P_orb` (d) | `Mratio_min` | `R²` | `A1/A2` | `A4/A2` | `Ag/Ar` | VSX |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
     for _, r in strong.iterrows():
         mr = f"{r['mratio_min']:.2f}" if pd.notna(r["mratio_min"]) else "—"
-        drv = f"{r['rv_amplitude_robust']:.1f}" if pd.notna(r["rv_amplitude_robust"]) else "—"
         agr = f"{r['amp_g_over_r']:.2f}" if pd.notna(r["amp_g_over_r"]) else "—"
         vn = str(r["vsx_name"]) if pd.notna(r["vsx_name"]) and str(r["vsx_name"]).strip() else "—"
         rows_md.append(
-            f"| `{int(r['source_id'])}` | {r['phot_g_mean_mag']:.2f} | {r['p_gaia_vcc_d']:.5f} | {mr} | {drv} | {r['r2_harm']:.2f} | {r['a1_over_a2']:.2f} | {r['a4_over_a2']:.2f} | {agr} | {vn} |"
+            f"| `{int(r['source_id'])}` | {r['phot_g_mean_mag']:.2f} | {r['p_gaia_vcc_d']:.5f} | {mr} | {r['r2_harm']:.2f} | {r['a1_over_a2']:.2f} | {r['a4_over_a2']:.2f} | {agr} | {vn} |"
         )
 
     rej_txt = f"{bench['n_contaminants_rejected_from_strong']}/{bench['n_contaminants_eval']} ({bench['contaminant_rejection_pct']}%)" if bench.get("n_contaminants_eval", 0) > 0 else "N/A"
@@ -270,21 +320,26 @@ def write_reports(master: pd.DataFrame, p1: dict[str, Any], p2: dict[str, Any]) 
 
 **Author:** Bustabad Alonso, Luis (`ORCID: 0009-0007-7015-0353`)  
 **Repository:** `gaia-open-vetting-catalogs` (`c011_gaia_compact_companions/`)  
-**Input archives:** Harvard VizieR `I/358/vcc` (Gomel et al. 2023, `{p1['n_vcc_all_sky']:,}` all-sky), Gaia DR3 via NOIRLab Astro Data Lab TAP (incl. RVS `rv_amplitude_robust`), SNAD ZTF DR (`0` target errors), DESI DR1, AllWISE, DESI Legacy Survey DR10, AAVSO VSX (`B/vsx/vsx`), GALEX AIS (`II/335/galex_ais`).
+**Active archives used:** {', '.join(active_archives)}.
+
+> **Layer availability note:** {opt_note_md}
 
 ---
 
 ## English Abstract
 
-We audit **100% of ZTF-visible** (`dec > -28°`, `13.0 <= G <= 20.5`) compact-companion ellipsoidal binary candidates from **Gaia DR3 `vari_compact_companion`** (`I/358/vcc`; **`N = {n_tot:,}`** out of `{p1['n_vcc_all_sky']:,}` all-sky). Using unclipped dual-band ZTF DR light curves (`OK={p2['snad_download_counts']['OK']:,}`, `EMPTY={p2['snad_download_counts']['EMPTY']:,}`, `ERROR={p2['snad_download_counts']['ERROR']}`), all six anti-artifact protections from Colors #8–#10, and three physics-based ellipsoidal diagnostics (**4-harmonic Fourier decomposition**, **6-year epoch amplitude/phase stability**, and **`zg/zr` chromatic amplitude ratio**), we sort all **`{n_tot:,}`** sources into 5 clean buckets:
+We audit **100% of ZTF-visible** (`dec > -28°`, `13.0 <= G <= 20.5`) compact-companion ellipsoidal binary candidates from **Gaia DR3 `vari_compact_companion`** (`I/358/vcc`; **`N = {n_tot:,}`** out of `{p1['n_vcc_all_sky']:,}` all-sky). Using unclipped dual-band ZTF DR light curves (`OK={p2['snad_download_counts']['OK']:,}`, `EMPTY={p2['snad_download_counts']['EMPTY']:,}`, `ERROR={p2['snad_download_counts']['ERROR']}`), all six anti-artifact protections from Colors #8–#10 (plus diurnal/rational alias masking catching `{n_alias}` aliases incl. `10/3 c/d`), and three physics-based ellipsoidal diagnostics (**4-harmonic Fourier decomposition** with active `DOUBLE_2X` period-doubling recovery, **6-year epoch amplitude/phase stability**, and **`zg/zr` chromatic amplitude ratio**), we sort all **`{n_tot:,}`** sources into 5 clean buckets:
 
-- **`{BUCKET_STRONG_COMPACT}`:** **{bc[BUCKET_STRONG_COMPACT]:,}** (`{100*bc[BUCKET_STRONG_COMPACT]/n_tot:.1f}%`; **`{p2['n_strong_mratio_ge_0p5']}`** with `Mratio_min >= 0.5`, **`{p2['n_strong_with_rvs']}`** with Gaia RVS `rv_amplitude_robust`, **`{p2['n_strong_vsx_absent']}`** absent from independent VSX!)
+- **`{BUCKET_STRONG_COMPACT}`:** **{bc[BUCKET_STRONG_COMPACT]:,}** (`{100*bc[BUCKET_STRONG_COMPACT]/n_tot:.1f}%`; **`{p2['n_strong_mratio_ge_0p5']}`** with `Mratio_min >= 0.5`, **`{p2['n_strong_vsx_absent']}`** absent from independent VSX: `{n_auto}` `Gaia DR3 ...` auto-copies + `{n_not}` not in VSX)
 - **`{BUCKET_ECLIPSING_EW_EA}`:** **{bc[BUCKET_ECLIPSING_EW_EA]:,}** (`{100*bc[BUCKET_ECLIPSING_EW_EA]/n_tot:.1f}%`)
 - **`{BUCKET_PULSATOR_ROTATOR}`:** **{bc[BUCKET_PULSATOR_ROTATOR]:,}** (`{100*bc[BUCKET_PULSATOR_ROTATOR]/n_tot:.1f}%`)
 - **`{BUCKET_FP_FLAT_BLEND}`:** **{bc[BUCKET_FP_FLAT_BLEND]:,}** (`{100*bc[BUCKET_FP_FLAT_BLEND]/n_tot:.1f}%`)
 - **`{BUCKET_INSUFF_UNRESOLVED}`:** **{bc[BUCKET_INSUFF_UNRESOLVED]:,}** (`{100*bc[BUCKET_INSUFF_UNRESOLVED]/n_tot:.1f}%`)
 
-Blind validation against independent AAVSO VSX contaminants (`EW/EA/EB`, pulsators, and rotators) rejected **`{rej_txt}`** from the clean `STRONG_COMPACT_COMPANION_CANDIDATE` list!
+Blind validation against independent AAVSO VSX contaminants (`EW/EA/EB`, pulsators, and rotators) rejected **`{rej_txt}`** from the clean `STRONG_COMPACT_COMPANION_CANDIDATE` list.
+
+### Physical Degeneracy Caveat (Photometry vs. RV Spectroscopy)
+In the blind VSX confusion matrix, **`{n_ew_blind}`** independent `EW/EA/EB` binaries still pass the pure-Fourier `CLEAN_ELLIPSOIDAL` filter because **low-inclination contact binaries (`EW`)** produce smooth, nearly sinusoidal, achromatic double-humped light curves indistinguishable from tidal ellipsoidal binaries from photometry alone. Therefore, `STRONG_COMPACT_COMPANION_CANDIDATE` should be treated as a **clean photometric shortlist for radial-velocity (RV) spectroscopic follow-up**, not proof of a dark compact object.
 
 ---
 
@@ -292,7 +347,9 @@ Blind validation against independent AAVSO VSX contaminants (`EW/EA/EB`, pulsato
 
 El catálogo oficial **`vari_compact_companion`** de Gaia DR3 reúne **`{p1['n_vcc_all_sky']:,}`** candidatas a estrellas que orbitan un **objeto compacto oscuro** (enana blanca masiva, estrella de neutrones o agujero negro), detectadas por su ligera deformación elipsoidal. En la práctica está muy contaminado por binarias eclipsantes normales (`EW/EA/EB`), pulsantes (`RR/DSCT`), estrellas con manchas (`BY/RS`) y mezclas.
 
-Aquí auditamos **el 100% de las `{n_tot:,}` visibles desde ZTF** con **4 armónicos de Fourier**, **estabilidad en 6 años**, **razón cromática `zg/zr`**, **Gaia RVS** (`rv_amplitude_robust`), vecinos **`≤ 30″`**, **DESI DR1**, **AllWISE**, **LS DR10**, **GALEX** y **AAVSO VSX** — separando **`{bc[BUCKET_STRONG_COMPACT]:,}` candidatas elipsoidales ultra-limpias** listas para espectroscopía de velocidad radial (rechazando el **`{rej_txt}`** de los contaminantes conocidos de VSX en prueba ciega).
+Aquí auditamos **el 100% de las `{n_tot:,}` visibles desde ZTF** con **4 armónicos de Fourier**, **estabilidad en 6 años**, **razón cromática `zg/zr`**, **máscara de alias diurnos/racionales** (incl. `10/3 c/d`), vecinos **`≤ 30″`**, **AllWISE**, **GALEX AIS** y **AAVSO VSX** — separando **`{bc[BUCKET_STRONG_COMPACT]:,}` candidatas elipsoidales limpias** listas para seguimiento de velocidad radial (rechazando el **`{rej_txt}`** de los contaminantes conocidos de VSX en prueba ciega).
+
+*Nota de transparencia:* `rv_amplitude_robust` de Gaia DR3 es `0/{n_tot:,}` porque solo se publica para estrellas más brillantes (`G_RVS <= 12.0`); las capas opcionales de NOIRLab TAP (`DESI DR1`, `LS DR10`) no estuvieron accesibles durante la ingesta `v1.0` (`noirlab_available: false`) y quedan como `NaN`. Asimismo, **`{n_ew_blind}`** binarias `EW/EA/EB` de baja inclinación pasan el filtro puramente fotométrico por degeneración física con ondas sinusoidales elipsoidales.
 
 ---
 
@@ -307,7 +364,7 @@ Aquí auditamos **el 100% de las `{n_tot:,}` visibles desde ZTF** con **4 armón
 - ![Clasificación en 5 cajas y VSX](../figures/fig1_compact_5bucket_breakdown.png)
 - ![Espacio de Fourier, estabilidad y cromaticidad](../figures/fig2_fourier_ellipsoidal_diagnostics.png)
 - ![Galería de curvas ZTF dobladas en fase](../figures/fig3_top_compact_candidates_showcase.png)
-- ![CMD Gaia, RVS y conteo de trampas](../figures/fig4_cmd_rvs_and_traps.png)
+- ![CMD Gaia y conteo de trampas](../figures/fig4_cmd_rvs_and_traps.png)
 """
     (REP_DIR / "c011_final_report.md").write_text(report, encoding="utf-8")
 
@@ -316,7 +373,9 @@ Aquí auditamos **el 100% de las `{n_tot:,}` visibles desde ZTF** con **4 armón
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))  
 **License:** Code (`src/`, `tests/`) under **MIT** · Catalogs, report & figures under **CC-BY 4.0**
 
-Complete, reproducible, unit-tested open-data vetting of **all `{n_tot:,}` ZTF-visible** (`dec > -28°`, `13.0 <= G <= 20.5`) Gaia DR3 `vari_compact_companion` candidates (`I/358/vcc`; Gomel et al. 2023) using unclipped dual-band ZTF DR light curves (`ERROR={p2['snad_download_counts']['ERROR']}`), 4-harmonic Fourier fitting, 6-year epoch stability, `zg/zr` chromaticity, Gaia RVS amplitudes, `<=30"` halo vetting, DESI DR1, AllWISE, LS DR10, GALEX AIS, and AAVSO VSX.
+Complete, reproducible, unit-tested open-data vetting of **all `{n_tot:,}` ZTF-visible** (`dec > -28°`, `13.0 <= G <= 20.5`) Gaia DR3 `vari_compact_companion` candidates (`I/358/vcc`; Gomel et al. 2023) using unclipped dual-band ZTF DR light curves (`ERROR={p2['snad_download_counts']['ERROR']}`), 4-harmonic Fourier fitting (incl. active `DOUBLE_2X` recovery), 6-year epoch stability, `zg/zr` chromaticity, diurnal/rational alias masking (incl. `10/3 c/d`), `<=30"` Gaia DR3 halo vetting, AllWISE, GALEX AIS, and AAVSO VSX.
+
+> **Transparency note:** {opt_note_md}
 
 ![Color #11 5-bucket breakdown](figures/fig1_compact_5bucket_breakdown.png)
 
@@ -330,9 +389,9 @@ Complete, reproducible, unit-tested open-data vetting of **all `{n_tot:,}` ZTF-v
 | `{BUCKET_FP_FLAT_BLEND}` | **{bc[BUCKET_FP_FLAT_BLEND]:,}** | {100*bc[BUCKET_FP_FLAT_BLEND]/n_tot:.1f}% |
 | `{BUCKET_INSUFF_UNRESOLVED}` | **{bc[BUCKET_INSUFF_UNRESOLVED]:,}** | {100*bc[BUCKET_INSUFF_UNRESOLVED]/n_tot:.1f}% |
 
-- **Blind VSX contaminant rejection:** `{rej_txt}`
+- **Blind VSX contaminant rejection:** `{rej_txt}` (`{n_ew_blind}` low-inclination `EW/EA/EB` pass the photometric Fourier filter due to physical degeneracy; RV spectroscopy required)
 - **Full bilingual report:** [`reports/c011_final_report.md`](reports/c011_final_report.md)
-- **Offline unit tests:** `pytest c011_gaia_compact_companions/tests -q` (**16 tests**)
+- **Offline unit tests:** `pytest c011_gaia_compact_companions/tests -q`
 """
     (C11_DIR / "README.md").write_text(readme, encoding="utf-8")
 
@@ -341,7 +400,8 @@ def main() -> None:
     """Generate all 4 figures, bilingual final report, and folder README for Color #11."""
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     REP_DIR.mkdir(parents=True, exist_ok=True)
-    master = pd.read_csv(PROC_DIR / "c011_master.csv", low_memory=False)
+    master = pd.read_csv(PROC_DIR / "c011_master.csv", dtype={"source_id": str}, low_memory=False)
+    master["source_id"] = pd.Series([int(str(s).strip()) for s in master["source_id"].tolist()], dtype=np.int64)
     p1 = json.loads((PROC_DIR / "phase1_summary.json").read_text(encoding="utf-8"))
     p2 = json.loads((REP_DIR / "c011_phase2_summary.json").read_text(encoding="utf-8"))
     make_fig1(master)

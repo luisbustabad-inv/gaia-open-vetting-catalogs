@@ -1,7 +1,7 @@
 # Color #10 — Audit of 2,279 Gaia DR3 Variable AGN Candidates with Apparent Galactic Astrometry (v1.0)
 
 **Author:** Bustabad Alonso, Luis (`ORCID: 0009-0007-7015-0353`)  
-**Repository:** `gaia-open-vetting-catalogs` (`color10_gaia_agn_interlopers/`)  
+**Repository:** `gaia-open-vetting-catalogs` (`c010_gaia_agn_interlopers/`)  
 **Input archives:** Gaia DR3 via NOIRLab Astro Data Lab TAP (`10.1051/0004-6361/202243940`), ZTF DR via SNAD API (`10.1088/1538-3873/aaecbe`), DESI DR1 (`desi_dr1.zpix`), AllWISE, DESI Legacy Survey DR10, Harvard CfA VizieR AAVSO VSX (`B/vsx/vsx`) and GALEX AIS (`II/335/galex_ais`).
 
 ---
@@ -106,7 +106,7 @@ Además, durante la auditoría cazamos **dos trampas técnicas muy valiosas**:
 
 ## Reproducibilidad
 
-- Pruebas unitarias sin conexión: `pytest color10_gaia_agn_interlopers/tests -q` (**16 pruebas**).
+- Pruebas unitarias sin conexión: `pytest c010_gaia_agn_interlopers/tests -q` (**16 pruebas**).
 - Pipeline completo:
   1. `src/step1_fetch_catalogs.py` (muestra `N = 2,279` + cruces DESI DR1, AllWISE, LS DR10, Gaia `≤ 30″`, VSX, GALEX)
   2. `src/step2_ztf_sweep.py` (descarga ZTF DR en 12 hilos + 6 trampas + benchmark ciego DESI DR1; admite `--reclassify-only`)

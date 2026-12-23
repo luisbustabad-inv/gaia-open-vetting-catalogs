@@ -81,26 +81,50 @@ def main() -> None:
     REL_README_PATH.write_text(readme_text, encoding="utf-8")
 
     rej = f"{bench['contaminant_rejection_pct']}%" if bench.get("contaminant_rejection_pct") is not None else "N/A"
+    n_desi = int(p1.get("n_desi_dr1", 0))
+    n_ls = int(p1.get("n_ls_dr10", 0))
+    n_rv_amp = int(p1.get("n_with_rvs_rv_amp", 0))
+    layers_en = [
+        "unclipped dual-band ZTF DR light curves",
+        "4-harmonic Fourier fitting (incl. active DOUBLE_2X recovery)",
+        "6-year epoch amplitude/phase stability",
+        "zg/zr chromatic ratio",
+        "diurnal/rational alias masking (incl. 10/3 c/d)",
+        '<=30" Gaia DR3 halo vetting',
+        "AllWISE",
+        "GALEX AIS",
+        "AAVSO VSX",
+    ]
+    if n_rv_amp > 0:
+        layers_en.append("Gaia RVS rv_amplitude_robust")
+    if n_desi > 0:
+        layers_en.append("DESI DR1")
+    if n_ls > 0:
+        layers_en.append("Legacy Survey DR10")
+    caveat_en = (
+        f" Transparency notes: Gaia DR3 rv_amplitude_robust is {n_rv_amp}/{p2['n_total']:,} (published only for G_RVS <= 12.0, "
+        f"brighter than ZTF's G >= 13.0 sample); optional NOIRLab TAP layers (DESI DR1: {n_desi}, LS DR10: {n_ls}) were unavailable "
+        f"during v1.0 ingestion and remain NaN. {p2.get('n_ew_passing_blind_ell', 0)} independent EW/EA/EB binaries pass the pure-Fourier "
+        "filter due to physical degeneracy with low-inclination contact binaries; RV spectroscopy is required to confirm dark companions."
+    )
     metadata = {
         "metadata": {
             "title": f"Complete ZTF DR & Multi-Survey Audit of {p2['n_total']:,} Gaia DR3 Compact Companion Candidates (I/358/vcc, v1.0)",
             "upload_type": "dataset",
             "version": "1.0",
-            "publication_date": "2026-12-22",
+            "publication_date": "2026-12-23",
             "description": (
                 f"English: Reproducible, unit-tested open-data vetting catalog auditing 100% of ZTF-visible "
                 f"(dec > -28 deg, 13.0 <= G <= 20.5) Gaia DR3 vari_compact_companion candidates (I/358/vcc, "
-                f"Gomel et al. 2023; N={p2['n_total']:,} of {p1['n_vcc_all_sky']:,} all-sky) using unclipped "
-                f"dual-band ZTF DR light curves, 4-harmonic Fourier fitting, 6-year epoch amplitude/phase "
-                f"stability, zg/zr chromatic ratio, Gaia RVS rv_amplitude_robust, <=30\" Gaia halo vetting, "
-                f"DESI DR1, AllWISE, Legacy Survey DR10, GALEX AIS, and AAVSO VSX. "
+                f"Gomel et al. 2023; N={p2['n_total']:,} of {p1['n_vcc_all_sky']:,} all-sky) using "
+                f"{', '.join(layers_en)}. "
                 f"5-bucket counts: {bc['STRONG_COMPACT_COMPANION_CANDIDATE']:,} strong clean ellipsoidal, "
                 f"{bc['LIKELY_ECLIPSING_BINARY_EW_EA_EB']:,} likely EW/EA/EB eclipsers, "
                 f"{bc['LIKELY_PULSATOR_OR_SPOTTED_ROTATOR']:,} likely pulsators/rotators, "
-                f"{bc['FALSE_POSITIVE_FLAT_BLEND_OR_ARTIFACT']:,} false positives/blends/artifacts, and "
+                f"{bc['FALSE_POSITIVE_FLAT_BLEND_OR_ARTIFACT']:,} false positives/blends/aliases/artifacts, and "
                 f"{bc['INSUFFICIENT_ZTF_OR_UNRESOLVED']:,} insufficient/unresolved. "
-                f"Blind VSX contaminant rejection: {rej}. "
-                f"Español: Auditoría abierta, reproducible y con 16 pruebas unitarias del 100% de las "
+                f"Blind VSX contaminant rejection: {rej}.{caveat_en} "
+                f"Español: Auditoría abierta, reproducible y con pruebas unitarias del 100% de las "
                 f"{p2['n_total']:,} candidatas a compañera compacta oscura de Gaia DR3 visibles en ZTF DR."
             ),
             "creators": [{"name": "Bustabad Alonso, Luis", "orcid": "0009-0007-7015-0353"}],

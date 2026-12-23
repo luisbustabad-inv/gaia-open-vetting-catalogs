@@ -160,7 +160,7 @@ def is_diurnal_alias(
     tol: float = 0.025,
     multipliers: tuple[float, ...] = (0.5, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0),
 ) -> Any:
-    """Flag frequencies close to solar or sidereal diurnal aliases (0.5, 1..8 c/d)."""
+    """Flag frequencies close to solar/sidereal diurnal or rational cadence aliases."""
     was_scalar = np.ndim(freq_inv_day) == 0
     f = np.asarray(freq_inv_day, dtype=np.float64)
     bad = np.zeros(f.shape, dtype=bool)
@@ -168,6 +168,20 @@ def is_diurnal_alias(
         t_k = tol if k <= 4.0 else min(tol, 0.008)
         bad |= np.abs(f - k) <= t_k
         bad |= np.abs(f - k * SIDEREAL_FREQ_INV_DAY) <= t_k
+    for r in (
+        1.0 / 6.0,
+        1.0 / 5.0,
+        1.0 / 4.0,
+        1.0 / 3.0,
+        2.0 / 3.0,
+        4.0 / 3.0,
+        3.0 / 2.0,
+        5.0 / 3.0,
+        5.0 / 2.0,
+        10.0 / 3.0,
+    ):
+        bad |= np.abs(f - r) <= 0.012
+        bad |= np.abs(f - r * SIDEREAL_FREQ_INV_DAY) <= 0.012
     return bool(bad.item()) if was_scalar else bad
 
 
@@ -362,6 +376,14 @@ def _period_ratio_label(p_ztf: float, p_gaia: float, tol: float = 0.025) -> str:
         return "HALF_0P5X"
     if abs(ratio - 2.0) <= tol:
         return "DOUBLE_2X"
+    f_z = 1.0 / p_ztf
+    f_g = 1.0 / p_gaia
+    for k in (1.0, 2.0):
+        for step in (k, k * SIDEREAL_FREQ_INV_DAY):
+            if abs(abs(f_z - f_g) - step) <= tol:
+                return "BEAT_1X"
+            if abs(abs(f_z - 2.0 * f_g) - step) <= tol:
+                return "BEAT_0P5X"
     return "DISAGREE"
 
 
@@ -523,6 +545,8 @@ def analyze_compact_ztf_lightcurve(
         "ls_power": 0.0,
         "ls_band_agree": False,
         "period_match": "NO_ZTF_PERIOD",
+        "p_eval_d": p_vcc,
+        "is_period_alias": False,
         "r2_harm": 0.0,
         "amp_1": 0.0,
         "amp_2": 0.0,
@@ -569,6 +593,8 @@ def analyze_compact_ztf_lightcurve(
                     band_agree = True
 
     p_match = _period_ratio_label(p_comb, p_vcc)
+    p_eval = p_vcc
+    period_doubled = False
     # If Gaia reported half the true orbital period, re-evaluate harmonics at 2*p_vcc for diagnostics.
     if p_match == "DOUBLE_2X" and math.isfinite(p_comb):
         h2 = fit_ellipsoidal_harmonics(t, y_rel, dy, p_comb)
@@ -576,6 +602,14 @@ def analyze_compact_ztf_lightcurve(
             harm = h2
             stab = measure_epoch_stability(t, y_rel, dy, p_comb)
             amp_gr = measure_chromatic_ratio(t, y_rel, dy, fc, p_comb)
+            p_eval = p_comb
+            period_doubled = True
+
+    p_eval_alias = bool(
+        math.isfinite(p_eval)
+        and p_eval > 0.0
+        and (bool(is_diurnal_alias(1.0 / p_eval)) or bool(is_diurnal_alias(2.0 / p_eval)))
+    )
 
     out.update(
         {
@@ -587,6 +621,8 @@ def analyze_compact_ztf_lightcurve(
             "ls_power": pow_comb,
             "ls_band_agree": band_agree,
             "period_match": p_match,
+            "p_eval_d": p_eval,
+            "is_period_alias": p_eval_alias,
             **harm,
             **stab,
             "amp_g_over_r": amp_gr,
@@ -612,6 +648,9 @@ def analyze_compact_ztf_lightcurve(
     unequal_minima = math.isfinite(mdiff) and app > 1e-4 and mdiff >= 0.12 * app
     sharp_or_unequal = sharp_eclipse or unequal_minima
     drifting = (math.isfinite(ad) and ad >= 0.35) or (math.isfinite(pd_cyc) and pd_cyc >= 0.10)
+    match_ok = (p_match in ("HALF_0P5X", "EXACT_1X", "BEAT_0P5X", "BEAT_1X")) or (
+        p_match == "DOUBLE_2X" and period_doubled
+    )
 
     if oid_offset >= 0.15 and math.isfinite(chi2_red_trim) and chi2_red_trim < 2.0:
         mcls = "OID_OFFSET_ARTIFACT"
@@ -619,10 +658,13 @@ def analyze_compact_ztf_lightcurve(
         mcls = "SINGLE_FRAME_GLINT"
     elif math.isfinite(chi2_red_trim) and chi2_red_trim < 1.8 and r2h < 0.18:
         mcls = "FLAT_QUIET"
+    elif p_eval_alias and r2h >= 0.20:
+        mcls = "DIURNAL_OR_RATIONAL_ALIAS"
     elif (
         r2h >= 0.30
         and band_agree
-        and p_match in ("HALF_0P5X", "EXACT_1X")
+        and match_ok
+        and (not p_eval_alias)
         and (not sharp_or_unequal)
         and (not single_hump_or_blue)
         and stable
@@ -652,7 +694,7 @@ def classify_c011_blind(row: dict[str, Any]) -> str:
         return BUCKET_FP_FLAT_BLEND
 
     mcls = str(row.get("ztf_morph_class", "INSUFFICIENT_ZTF") or "INSUFFICIENT_ZTF")
-    if mcls in ("FLAT_QUIET", "OID_OFFSET_ARTIFACT", "SINGLE_FRAME_GLINT"):
+    if mcls in ("FLAT_QUIET", "OID_OFFSET_ARTIFACT", "SINGLE_FRAME_GLINT", "DIURNAL_OR_RATIONAL_ALIAS"):
         return BUCKET_FP_FLAT_BLEND
     if mcls == "CLEAN_ELLIPSOIDAL":
         return BUCKET_STRONG_COMPACT
@@ -676,7 +718,7 @@ def classify_c011_bucket(row: dict[str, Any]) -> tuple[str, str]:
     vsx_prov = str(row.get("vsx_provenance", "NOT_IN_VSX") or "NOT_IN_VSX")
     vsx_grp = str(row.get("vsx_class_group", "NOT_IN_VSX") or "NOT_IN_VSX")
 
-    if mcls in ("FLAT_QUIET", "OID_OFFSET_ARTIFACT", "SINGLE_FRAME_GLINT"):
+    if mcls in ("FLAT_QUIET", "OID_OFFSET_ARTIFACT", "SINGLE_FRAME_GLINT", "DIURNAL_OR_RATIONAL_ALIAS"):
         return BUCKET_FP_FLAT_BLEND, mcls
     if vsx_prov == "VSX_INDEP":
         if vsx_grp == "VSX_INDEP_EW_EA_EB":

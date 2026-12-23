@@ -20,15 +20,21 @@ import pandas as pd
 
 C12_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = C12_DIR.parent
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+for _p in (REPO_ROOT, C12_DIR):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
-from c012_wd_ultrashort_bls_sweep.src.wd_bls_math import parse_source_id_series
+try:
+    from c012_wd_ultrashort_bls_sweep.src.wd_bls_math import parse_source_id_series
+except ImportError:
+    from src.wd_bls_math import parse_source_id_series
 
 PROC_DIR = C12_DIR / "data" / "processed"
 C8_MASTER = REPO_ROOT / "c008_100pc_wd_eclipse_sweep" / "data" / "processed" / "color8_100pc_wd_master.csv"
+C8_SAMPLE = REPO_ROOT / "c008_100pc_wd_eclipse_sweep" / "data" / "processed" / "wd_100pc_sample_11391.csv"
 C8_ZTF_DIR = REPO_ROOT / "c008_100pc_wd_eclipse_sweep" / "data" / "raw" / "ztf"
 C9_MASTER = REPO_ROOT / "c009_100_200pc_wd_eclipse_sweep" / "data" / "processed" / "color9_100_200pc_wd_master.csv"
+C9_SAMPLE = REPO_ROOT / "c009_100_200pc_wd_eclipse_sweep" / "data" / "processed" / "wd_100_200pc_sample.csv"
 C9_ZTF_DIR = REPO_ROOT / "c009_100_200pc_wd_eclipse_sweep" / "data" / "raw" / "ztf"
 
 
@@ -74,6 +80,22 @@ def _load_one_master(path: Path, ztf_dir: Path, survey_tag: str, n_col: str) -> 
     return out
 
 
+def _load_proper_motions() -> pd.DataFrame:
+    """Load exact Gaia DR3 ``pmra, pmdec`` (mas/yr) from Color #8 and #9 sample tables."""
+    parts: list[pd.DataFrame] = []
+    for path in (C8_SAMPLE, C9_SAMPLE):
+        if not path.exists():
+            continue
+        sdf = pd.read_csv(path, dtype={"source_id": str}, usecols=["source_id", "pmra", "pmdec"], low_memory=False)
+        sdf["source_id"] = parse_source_id_series(sdf["source_id"])
+        sdf["pmra"] = pd.to_numeric(sdf["pmra"], errors="coerce")
+        sdf["pmdec"] = pd.to_numeric(sdf["pmdec"], errors="coerce")
+        parts.append(sdf[sdf["source_id"] > 0])
+    if not parts:
+        return pd.DataFrame(columns=["source_id", "pmra", "pmdec"])
+    return pd.concat(parts, ignore_index=True).drop_duplicates(subset=["source_id"]).reset_index(drop=True)
+
+
 def main() -> None:
     """Build ``c012_parent_index.csv`` and ``phase1_summary.json`` from local Colors #8/#9 caches."""
     PROC_DIR.mkdir(parents=True, exist_ok=True)
@@ -82,8 +104,15 @@ def main() -> None:
 
     combined = pd.concat([d8, d9], ignore_index=True).drop_duplicates(subset=["source_id"]).reset_index(drop=True)
     eligible = combined[(combined["ztf_csv_exists"]) & (combined["prev_n_ztf"] >= 60)].copy().reset_index(drop=True)
-    eligible["pmra"] = 0.0
-    eligible["pmdec"] = 0.0
+
+    pm_df = _load_proper_motions()
+    eligible = eligible.merge(pm_df, on="source_id", how="left")
+    n_with_real_pm = int((eligible["pmra"].notna() & eligible["pmdec"].notna()).sum())
+    eligible["pmra"] = pd.to_numeric(eligible["pmra"], errors="coerce").fillna(0.0)
+    eligible["pmdec"] = pd.to_numeric(eligible["pmdec"], errors="coerce").fillna(0.0)
+    pm_tot = np.hypot(eligible["pmra"].to_numpy(dtype=np.float64), eligible["pmdec"].to_numpy(dtype=np.float64))
+    n_high_pm_ge_200 = int(np.sum(pm_tot >= 200.0))
+
     eligible.to_csv(PROC_DIR / "c012_parent_index.csv", index=False)
 
     n_prev_quiet = int(eligible["prev_c89_bucket"].str.contains("QUIET", case=False, na=False).sum())
@@ -97,6 +126,8 @@ def main() -> None:
         "n_eligible_ge_60": int(len(eligible)),
         "n_eligible_c008": int((eligible["origin_color"] == "c008_100pc").sum()),
         "n_eligible_c009": int((eligible["origin_color"] == "c009_100_200pc").sum()),
+        "n_with_real_pm": n_with_real_pm,
+        "n_high_pm_ge_200": n_high_pm_ge_200,
         "n_prev_quiet": n_prev_quiet,
         "n_with_prev_halo_label": n_with_prev_halo,
         "n_with_prev_vsx_name": n_with_prev_vsx,

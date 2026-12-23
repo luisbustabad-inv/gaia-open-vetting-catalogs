@@ -1,7 +1,7 @@
 # Color #8 — Unclipped ZTF DR Eclipse & Variability Sweep of 11,391 Nearby (d ≤ 100 pc) Gaia DR3 White Dwarfs (v1.0)
 
 **Author:** Bustabad Alonso, Luis (`ORCID: 0009-0007-7015-0353`)  
-**Repository:** `gaia-open-vetting-catalogs` (`color8_100pc_wd_eclipse_sweep/`)  
+**Repository:** `gaia-open-vetting-catalogs` (`c008_100pc_wd_eclipse_sweep/`)  
 **Input archives:** ESA Gaia DR3 (`10.1051/0004-6361/202243940`), ZTF DR via SNAD API (`10.1088/1538-3873/aaecbe`), Harvard VizieR AAVSO VSX (`B/vsx/vsx`).
 
 ---
@@ -117,7 +117,7 @@ Tras eliminar las 5 trampas anteriores, **ninguna enana blanca aislada de nuestr
 
 ## Reproducibilidad
 
-- Pruebas unitarias sin conexión: `pytest color8_100pc_wd_eclipse_sweep/tests -q` (**14 pruebas**).
+- Pruebas unitarias sin conexión: `pytest c008_100pc_wd_eclipse_sweep/tests -q` (**14 pruebas**).
 - Pipeline completo:
   1. `src/step1_build_sample.py` (muestra Gaia DR3 `N = 11,391`)
   2. `src/step2_overnight_sweep.py` (descarga ZTF DR sin recorte + barrido Rayleigh/BLS/LS)

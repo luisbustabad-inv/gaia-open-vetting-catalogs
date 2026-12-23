@@ -3,31 +3,65 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
+import sys
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from c011_gaia_compact_companions.src.compact_comp_math import (
-    BUCKET_ECLIPSING_EW_EA,
-    BUCKET_FP_FLAT_BLEND,
-    BUCKET_INSUFF_UNRESOLVED,
-    BUCKET_PULSATOR_ROTATOR,
-    BUCKET_STRONG_COMPACT,
-    analyze_compact_ztf_lightcurve,
-    angular_separation_arcsec,
-    classify_bright_halo_contamination,
-    classify_c011_blind,
-    classify_c011_bucket,
-    classify_vsx_compact_type,
-    compute_abs_mag_g,
-    compute_trimmed_chi2_red,
-    fit_ellipsoidal_harmonics,
-    is_diurnal_alias,
-    measure_chromatic_ratio,
-    measure_epoch_stability,
-    prepare_per_oid_ztf,
-)
+_C11_DIR = Path(__file__).resolve().parents[1]
+_REPO_ROOT = _C11_DIR.parent
+for _p in (_REPO_ROOT, _C11_DIR):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
+
+try:
+    from c011_gaia_compact_companions.src.compact_comp_math import (
+        BUCKET_ECLIPSING_EW_EA,
+        BUCKET_FP_FLAT_BLEND,
+        BUCKET_INSUFF_UNRESOLVED,
+        BUCKET_PULSATOR_ROTATOR,
+        BUCKET_STRONG_COMPACT,
+        SIDEREAL_FREQ_INV_DAY,
+        _period_ratio_label,
+        analyze_compact_ztf_lightcurve,
+        angular_separation_arcsec,
+        classify_bright_halo_contamination,
+        classify_c011_blind,
+        classify_c011_bucket,
+        classify_vsx_compact_type,
+        compute_abs_mag_g,
+        compute_trimmed_chi2_red,
+        fit_ellipsoidal_harmonics,
+        is_diurnal_alias,
+        measure_chromatic_ratio,
+        measure_epoch_stability,
+        prepare_per_oid_ztf,
+    )
+except ImportError:
+    from src.compact_comp_math import (
+        BUCKET_ECLIPSING_EW_EA,
+        BUCKET_FP_FLAT_BLEND,
+        BUCKET_INSUFF_UNRESOLVED,
+        BUCKET_PULSATOR_ROTATOR,
+        BUCKET_STRONG_COMPACT,
+        SIDEREAL_FREQ_INV_DAY,
+        _period_ratio_label,
+        analyze_compact_ztf_lightcurve,
+        angular_separation_arcsec,
+        classify_bright_halo_contamination,
+        classify_c011_blind,
+        classify_c011_bucket,
+        classify_vsx_compact_type,
+        compute_abs_mag_g,
+        compute_trimmed_chi2_red,
+        fit_ellipsoidal_harmonics,
+        is_diurnal_alias,
+        measure_chromatic_ratio,
+        measure_epoch_stability,
+        prepare_per_oid_ztf,
+    )
 
 
 def _synth_dual_band(
@@ -271,3 +305,47 @@ def test_prepare_per_oid_unclipped_and_trimmed_chi2() -> None:
     assert prep["n_g"] == 19
     assert float(np.max(prep["y_rel"])) == pytest.approx(2.5, abs=1e-6)
     assert compute_trimmed_chi2_red(np.array([0.0, 0.0, 0.0, 0.0, 5.0, -5.0]), np.full(6, 0.1), n_trim=2) < 0.01
+
+
+def test_double_2x_period_promoted_to_clean_ellipsoidal() -> None:
+    """When Gaia reports half the true period (p_comb == 2*p_gaia), DOUBLE_2X must re-fit at p_comb."""
+    rng = np.random.default_rng(21)
+    p_wave = 1.7240
+    t = np.sort(rng.uniform(58500.0, 60300.0, 180))
+    yg = 16.0 + 0.14 * np.cos(4.0 * np.pi * t / p_wave) + rng.normal(0, 0.015, len(t))
+    yr = 15.8 + 0.13 * np.cos(4.0 * np.pi * (t + 0.015) / p_wave) + rng.normal(0, 0.015, len(t))
+    df = _synth_dual_band(t, yg, yr, err=0.015)
+    # Gaia reports p_wave/4 while LS recovers p_wave/2 == 2 * p_gaia (DOUBLE_2X)
+    res = analyze_compact_ztf_lightcurve(df, 150.0, 25.0, p_wave / 4.0)
+    assert res["period_match"] == "DOUBLE_2X"
+    assert res["p_eval_d"] == pytest.approx(p_wave / 2.0, rel=0.02)
+    assert res["r2_harm"] > 0.90
+    # Confirm a CLEAN_ELLIPSOIDAL result (with non-zero A2) is promoted cleanly to STRONG_COMPACT
+    clean_2x = dict(res, halo_reason="CLEAN", ztf_morph_class="CLEAN_ELLIPSOIDAL")
+    assert classify_c011_blind(clean_2x) == BUCKET_STRONG_COMPACT
+
+
+def test_rational_10_over_3_alias_rejected() -> None:
+    """P_orb = 0.600014 d (2/P = 3.33326 c/d ~ 10/3 c/d) must be flagged as rational alias."""
+    assert bool(is_diurnal_alias(10.0 / 3.0)) is True
+    assert bool(is_diurnal_alias(2.0 / 0.600014)) is True
+    rng = np.random.default_rng(22)
+    p_alias = 0.600014
+    t = np.sort(rng.uniform(58500.0, 60300.0, 150))
+    yg = 16.0 + 0.14 * np.cos(4.0 * np.pi * t / p_alias) + rng.normal(0, 0.015, len(t))
+    yr = 15.8 + 0.13 * np.cos(4.0 * np.pi * (t + 0.015) / p_alias) + rng.normal(0, 0.015, len(t))
+    df = _synth_dual_band(t, yg, yr, err=0.015)
+    res = analyze_compact_ztf_lightcurve(df, 150.0, 25.0, p_alias)
+    assert res["is_period_alias"] is True
+    assert res["ztf_morph_class"] == "DIURNAL_OR_RATIONAL_ALIAS"
+    assert classify_c011_blind(dict(res, halo_reason="CLEAN")) == BUCKET_FP_FLAT_BLEND
+
+
+def test_sidereal_beat_alias_period_ratio_label() -> None:
+    """_period_ratio_label must recognize 1/2 d solar and sidereal beat aliases."""
+    p_orb = 0.6234
+    p_beat_1 = 1.0 / (1.0 / p_orb + SIDEREAL_FREQ_INV_DAY)
+    p_beat_05 = 1.0 / (2.0 / p_orb + 1.0)
+    assert _period_ratio_label(p_beat_1, p_orb) == "BEAT_1X"
+    assert _period_ratio_label(p_beat_05, p_orb) == "BEAT_0P5X"
+    assert _period_ratio_label(0.111, p_orb) == "DISAGREE"

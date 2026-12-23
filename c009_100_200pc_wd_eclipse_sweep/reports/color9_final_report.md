@@ -1,7 +1,7 @@
 # Color #9 — Unclipped ZTF DR Eclipse & Variability Sweep of 42,231 Gaia DR3 White Dwarfs in the 100–200 pc Shell (v1.0)
 
 **Author:** Bustabad Alonso, Luis (`ORCID: 0009-0007-7015-0353`)  
-**Repository:** `gaia-open-vetting-catalogs` (`color9_100_200pc_wd_eclipse_sweep/`)  
+**Repository:** `gaia-open-vetting-catalogs` (`c009_100_200pc_wd_eclipse_sweep/`)  
 **Input archives:** ESA Gaia DR3 (`10.1051/0004-6361/202243940`), ZTF DR via SNAD API (`10.1088/1538-3873/aaecbe`), Harvard VizieR AAVSO VSX (`B/vsx/vsx`).
 
 ---

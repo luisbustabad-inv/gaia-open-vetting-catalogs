@@ -1,40 +1,45 @@
 {
   "n_total_searched": 48487,
-  "wall_time_min": 4.47,
-  "n_raw_alerts": 6684,
+  "wall_time_min": 43.24,
+  "n_raw_alerts": 5320,
+  "n_pm_changed_reswept": 494,
+  "n_bls_engine_none_after_pm": 0,
   "final_bucket_counts": {
-    "CONFIRMED_OR_STRONG_ULTRASHORT_ECLIPSER": 55,
-    "CANDIDATE_SHALLOW_TRANSIT_OR_ECLIPSER": 781,
-    "CONFIRMED_SHORT_PERIOD_PULSATOR_OR_ELLIPSOIDAL": 111,
-    "FALSE_POSITIVE_ALIAS_BLEND_OR_SINGLE_NIGHT": 5737,
-    "QUIET_NO_ULTRASHORT_DETECTION": 41803
+    "CONFIRMED_OR_STRONG_ULTRASHORT_ECLIPSER": 48,
+    "CANDIDATE_SHALLOW_TRANSIT_OR_ECLIPSER": 201,
+    "CONFIRMED_SHORT_PERIOD_PULSATOR_OR_ELLIPSOIDAL": 25,
+    "FALSE_POSITIVE_ALIAS_BLEND_OR_SINGLE_NIGHT": 5046,
+    "QUIET_NO_ULTRASHORT_DETECTION": 43167
   },
   "decision_reason_counts": {
-    "QUIET": 41803,
-    "SINGLE_BAND_LS_GLITCH": 3899,
-    "BLS_CANDIDATE_MULTI_NIGHT": 781,
-    "DIURNAL_ALIAS": 625,
-    "GAIA_NEIGHBOR_BLEND_2P5ARC": 414,
-    "FAILED_VETTING_GATE": 320,
-    "GAIA_WING_BLEND_6ARC": 224,
-    "SINGLE_NIGHT_OR_LOW_LONO": 115,
-    "BRIGHT_STAR_HALO_GLARE_30ARC": 112,
-    "LS_DUAL_BAND_HIGHFREQ": 111,
-    "BLS_STRONG_DUAL_BAND": 55,
-    "OID_OFFSET_ARTIFACT": 28
+    "QUIET": 43167,
+    "SINGLE_BAND_LS_GLITCH": 3875,
+    "FAILED_VETTING_GATE": 299,
+    "GAIA_NEIGHBOR_BLEND_2P5ARC": 256,
+    "BLS_CANDIDATE_MULTI_NIGHT": 201,
+    "GAIA_WING_BLEND_6ARC": 138,
+    "SINGLE_NIGHT_LOW_POINTS_OR_SINGLE_BAND": 127,
+    "DIURNAL_ALIAS": 120,
+    "LS_LOOK_ELSEWHERE_FAP": 109,
+    "BRIGHT_STAR_HALO_GLARE_30ARC": 69,
+    "BLS_STRONG_DUAL_BAND": 48,
+    "OID_OFFSET_ARTIFACT": 29,
+    "LS_DUAL_BAND_HIGHFREQ": 25,
+    "LONG_PERIOD_GT_1D": 24
   },
   "bls_engine_counts": {
-    "RFFT_BLS": 36282,
-    "DENSE_BLS": 12095,
-    "NONE": 110
+    "RFFT_BLS": 35614,
+    "DENSE_BLS": 12873
   },
-  "n_clean_discoveries_total": 947,
-  "n_rescued_from_prev_quiet": 733,
-  "n_rescued_strong_or_transit_from_quiet": 632,
-  "n_rescued_puls_ell_from_quiet": 101,
-  "n_clean_absent_from_vsx": 902,
-  "n_gavo_halos_queried": 1461,
-  "n_vsx_queried": 1537,
+  "n_clean_discoveries_total": 274,
+  "n_rescued_from_prev_quiet": 162,
+  "n_rescued_strong_or_transit_from_quiet": 148,
+  "n_rescued_puls_ell_from_quiet": 14,
+  "n_clean_absent_from_vsx": 238,
+  "n_vsx_gaia_auto": 11,
+  "n_clean_absent_from_indep_vsx": 249,
+  "n_gavo_halos_queried": 42,
+  "n_vsx_queried": 538,
   "positive_controls": [
     {
       "source_id": "2146576589564898688",
@@ -44,6 +49,7 @@
       "period_agree": false,
       "bls_snr": 5.35,
       "bls_sde": 5.83,
+      "n_in_eclipse": 50,
       "n_in_eclipse_nights": 4,
       "snr_lono": 4.38,
       "final_bucket": "QUIET_NO_ULTRASHORT_DETECTION"
@@ -56,6 +62,7 @@
       "period_agree": true,
       "bls_snr": 156.19,
       "bls_sde": 26.25,
+      "n_in_eclipse": 14,
       "n_in_eclipse_nights": 14,
       "snr_lono": 147.68,
       "final_bucket": "CONFIRMED_OR_STRONG_ULTRASHORT_ECLIPSER"
@@ -68,6 +75,7 @@
       "period_agree": true,
       "bls_snr": 106.23,
       "bls_sde": 21.21,
+      "n_in_eclipse": 5,
       "n_in_eclipse_nights": 5,
       "snr_lono": 63.65,
       "final_bucket": "CONFIRMED_OR_STRONG_ULTRASHORT_ECLIPSER"
@@ -80,6 +88,7 @@
       "period_agree": true,
       "bls_snr": 29.02,
       "bls_sde": 28.77,
+      "n_in_eclipse": 11,
       "n_in_eclipse_nights": 9,
       "snr_lono": 21.87,
       "final_bucket": "CONFIRMED_OR_STRONG_ULTRASHORT_ECLIPSER"
@@ -92,6 +101,7 @@
       "period_agree": true,
       "bls_snr": 53.14,
       "bls_sde": 26.81,
+      "n_in_eclipse": 10,
       "n_in_eclipse_nights": 7,
       "snr_lono": 36.28,
       "final_bucket": "CONFIRMED_OR_STRONG_ULTRASHORT_ECLIPSER"
@@ -100,12 +110,13 @@
       "source_id": "3043990932113003648",
       "name": "MGAB-V3780",
       "true_period_d": 0.1128,
-      "bls_period_d": 0.22568116767000881,
-      "period_agree": true,
-      "bls_snr": 96.27,
-      "bls_sde": 22.72,
+      "bls_period_d": 0.33852096463185277,
+      "period_agree": false,
+      "bls_snr": 84.86,
+      "bls_sde": 19.63,
+      "n_in_eclipse": 4,
       "n_in_eclipse_nights": 2,
-      "snr_lono": 68.3,
+      "snr_lono": 46.0,
       "final_bucket": "CANDIDATE_SHALLOW_TRANSIT_OR_ECLIPSER"
     },
     {
@@ -116,6 +127,7 @@
       "period_agree": true,
       "bls_snr": 518.21,
       "bls_sde": 35.15,
+      "n_in_eclipse": 81,
       "n_in_eclipse_nights": 54,
       "snr_lono": 499.67,
       "final_bucket": "CONFIRMED_OR_STRONG_ULTRASHORT_ECLIPSER"
@@ -128,6 +140,7 @@
       "period_agree": true,
       "bls_snr": 749.29,
       "bls_sde": 54.85,
+      "n_in_eclipse": 140,
       "n_in_eclipse_nights": 113,
       "snr_lono": 751.99,
       "final_bucket": "CONFIRMED_OR_STRONG_ULTRASHORT_ECLIPSER"

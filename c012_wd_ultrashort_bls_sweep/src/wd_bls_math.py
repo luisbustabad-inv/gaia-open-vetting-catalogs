@@ -11,17 +11,19 @@ period-finding engines with homoscedastic quiescent noise weighting (defeating t
    signed SNR, masks solar/sidereal diurnal aliases, and refines top peaks (plus ``0.5x``,
    ``2x``, and ``+/- 1.002738 c/d`` beat aliases) with exact homoscedastic Cython BLS.
 2. **Engine 2 — Dense blind ultra-short Cython BLS** (``P in [5.0 min, 3.0 h]``):
-   evaluates 160,000 geometric periods across Band 2A (``5-36 min``) and Band 2B
-   (``36 min-3 h``), computing ``bls_snr`` and ``bls_sde`` directly against the dense
-   spectrum with diurnal alias masking.
+   evaluates 105,000 geometric periods (45,000 in Band 2A ``5-36 min`` + 60,000 in
+   Band 2B ``36 min-3 h``), computing ``bls_snr`` and ``bls_sde`` directly against the
+   dense spectrum with diurnal/rational/lunar alias masking.
 3. **Engine 3 — Fast-NFFT high-frequency Lomb-Scargle** (``P in [2.0 min, 6.0 h]``):
    evaluates 250,000 uniform frequencies (``4-720 c/d``) to catch sinusoidal ZZ Ceti
    pulsators and ultra-compact ellipsoidal binaries, with independent ``zg/zr`` band
-   confirmation allowing ``1/2 d`` sidereal beat aliases.
+   confirmation (allowing ``1/2 d`` sidereal beat aliases), Baluev Look-Elsewhere
+   ``log10_ls_fap < -6.0`` gating, and fine local frequency refinement.
 
 Every winning BLS eclipse undergoes forensic leave-one-night-out (``snr_lono``) glint
-vetting, odd/even depth comparison, and dual-band night counts. All 19-digit Gaia DR3
-``source_id`` values are handled strictly via Python ``int`` (never ``float64``).
+vetting, odd/even depth comparison, ``P <= 1.0 d`` sub-day regime gating, and
+``n_in_eclipse >= 4`` dual-band verification. All 19-digit Gaia DR3 ``source_id`` values
+are handled strictly via Python ``int`` (never ``float64``).
 
 Author: Bustabad Alonso, Luis (ORCID: 0009-0007-7015-0353)
 """
@@ -163,7 +165,18 @@ def is_diurnal_alias(
         t_k = tol if k <= 4.0 else min(tol, 0.008)
         bad |= np.abs(f - k) <= t_k
         bad |= np.abs(f - k * SIDEREAL_FREQ_INV_DAY) <= t_k
-    for r in (1.0 / 5.0, 1.0 / 4.0, 1.0 / 3.0, 2.0 / 3.0, 3.0 / 2.0, 5.0 / 2.0):
+    for r in (
+        1.0 / 6.0,
+        1.0 / 5.0,
+        1.0 / 4.0,
+        1.0 / 3.0,
+        2.0 / 3.0,
+        4.0 / 3.0,
+        3.0 / 2.0,
+        5.0 / 3.0,
+        5.0 / 2.0,
+        10.0 / 3.0,
+    ):
         bad |= np.abs(f - r) <= 0.012
         bad |= np.abs(f - r * SIDEREAL_FREQ_INV_DAY) <= 0.012
     lunar_f = 1.0 / 29.5306
@@ -171,6 +184,32 @@ def is_diurnal_alias(
         bad |= np.abs(f - (k + lunar_f)) <= 0.008
         bad |= np.abs(f - (k - lunar_f)) <= 0.008
     return bool(bad.item()) if was_scalar else bad
+
+
+def classify_vsx_provenance(vsx_name: Any) -> str:
+    """Separate AAVSO VSX Gaia auto-copies from independent catalog classifications."""
+    if vsx_name is None or (isinstance(vsx_name, float) and math.isnan(vsx_name)):
+        return "NOT_IN_VSX"
+    name = str(vsx_name).strip()
+    if not name or name.lower() == "nan":
+        return "NOT_IN_VSX"
+    if name.lower().startswith("gaia dr3"):
+        return "VSX_GAIA_AUTO"
+    return "VSX_INDEP"
+
+
+def compute_ls_log10_fap(
+    ls_power: float,
+    n_points: int,
+    baseline_d: float,
+    f_max: float = 720.0,
+) -> float:
+    """Compute an analytical Baluev-like Look-Elsewhere ``log10(FAP)`` upper bound for LS."""
+    p = _to_finite_float(ls_power)
+    if not (math.isfinite(p) and 0.0 < p < 1.0 and int(n_points) >= 10):
+        return float("nan")
+    n_eff = max(100.0, 2.0 * float(f_max) * max(_to_finite_float(baseline_d) if math.isfinite(_to_finite_float(baseline_d)) else 100.0, 100.0))
+    return float(math.log10(n_eff) + 0.5 * max(1.0, float(n_points) - 3.0) * math.log10(max(1e-15, 1.0 - p)))
 
 
 def periods_agree(p1: float, p2: float, tol: float = 0.02) -> bool:
@@ -606,6 +645,80 @@ def _run_highfreq_ls(
     }
 
 
+def refine_highfreq_ls_peak(
+    t: np.ndarray,
+    y_rel: np.ndarray,
+    dy: np.ndarray,
+    fc: np.ndarray,
+    coarse_period_d: float,
+    half_width_cpd: float = 3.5,
+    f_max_ref: float = 720.0,
+) -> dict[str, Any]:
+    """Locally refine a high-frequency LS peak across ``+/- half_width_cpd`` to fix ``+/-1 c/d`` hops."""
+    p0 = _to_finite_float(coarse_period_d)
+    if len(t) < 30 or not (math.isfinite(p0) and p0 > 0.0):
+        return {
+            "ls_period_d": p0,
+            "ls_power": 0.0,
+            "ls_amp_pp": 0.0,
+            "ls_band_agree": False,
+            "log10_ls_fap": float("nan"),
+        }
+    baseline = float(t[-1] - t[0]) if len(t) >= 2 else 100.0
+    f0 = 1.0 / p0
+    f_lo = max(2.0, f0 - float(half_width_cpd))
+    f_hi = min(float(f_max_ref), f0 + float(half_width_cpd))
+    df = 1.0 / (5.0 * max(baseline, 100.0))
+    n_pts = int(min(120000, max(2000, math.ceil((f_hi - f_lo) / df))))
+    f_fine = np.linspace(f_lo, f_hi, n_pts)
+    keep = ~is_diurnal_alias(f_fine)
+    if int(np.sum(keep)) < 20:
+        return {
+            "ls_period_d": p0,
+            "ls_power": 0.0,
+            "ls_amp_pp": 0.0,
+            "ls_band_agree": False,
+            "log10_ls_fap": float("nan"),
+        }
+    fk = f_fine[keep]
+    try:
+        pw = np.asarray(LombScargle(t, y_rel, dy).power(fk, method="fast"), dtype=np.float64)
+    except Exception:
+        return {
+            "ls_period_d": p0,
+            "ls_power": 0.0,
+            "ls_amp_pp": 0.0,
+            "ls_band_agree": False,
+            "log10_ls_fap": float("nan"),
+        }
+    ib = int(np.nanargmax(pw))
+    best_f = float(fk[ib])
+    best_p = 1.0 / best_f
+    best_pow = float(pw[ib])
+    amp_pp = _weighted_sinusoid_amp_pp(t, y_rel, dy, best_p)
+    log10_fap = compute_ls_log10_fap(best_pow, len(t), baseline, f_max=f_max_ref)
+
+    mg, mr = fc == "zg", fc == "zr"
+    band_agree = False
+    if int(np.sum(mg)) >= 20 and int(np.sum(mr)) >= 20:
+        try:
+            pg_val = float(LombScargle(t[mg], y_rel[mg], dy[mg]).power(best_f))
+            pr_val = float(LombScargle(t[mr], y_rel[mr], dy[mr]).power(best_f))
+            fap_g = compute_ls_log10_fap(pg_val, int(np.sum(mg)), baseline, f_max=10.0)
+            fap_r = compute_ls_log10_fap(pr_val, int(np.sum(mr)), baseline, f_max=10.0)
+            if math.isfinite(fap_g) and math.isfinite(fap_r) and fap_g < -1.5 and fap_r < -1.5:
+                band_agree = True
+        except Exception:
+            band_agree = False
+    return {
+        "ls_period_d": best_p,
+        "ls_power": best_pow,
+        "ls_amp_pp": float(amp_pp),
+        "ls_band_agree": bool(band_agree),
+        "log10_ls_fap": log10_fap,
+    }
+
+
 def _extract_top_bls_peaks(
     bls: BoxLeastSquares,
     periods: np.ndarray,
@@ -666,6 +779,7 @@ def analyze_wd_ultrashort(
     n_grid_2b: int = 60000,
     n_grid_ls: int = 250000,
     run_dense_bls: bool = True,
+    run_ls: bool = True,
 ) -> dict[str, Any]:
     """Run all 3 engines (1-min RFFT + dense ultra-short BLS + fast-NFFT LS) on one WD curve."""
     prep = prepare_wd_ztf_csv(df_ztf, ra_g, dec_g, pmra=pmra, pmdec=pmdec)
@@ -704,6 +818,7 @@ def analyze_wd_ultrashort(
         "ls_sde": 0.0,
         "ls_band_agree": False,
         "ls_amp_pp": 0.0,
+        "log10_ls_fap": float("nan"),
         "is_alias_flag": False,
     }
     if n_tot < 60 or baseline < 20.0:
@@ -762,8 +877,8 @@ def analyze_wd_ultrashort(
         for pk in pks_2a + pks_2b:
             candidates.append(("DENSE_BLS", pk))
 
-    # Score every candidate peak with leave-one-night-out SNR so 1-night spikes never beat real eclipsers
-    best_tuple: tuple[int, float, float] = (-1, -1.0, -1.0)
+    # Score every candidate peak prioritizing genuine sub-day multi-point eclipsers over 2-pt/long-P glitches
+    best_tuple: tuple[int, int, float, float] = (-1, -1, -1.0, -1.0)
     winner: dict[str, Any] | None = None
     winner_vet: dict[str, Any] | None = None
     engine = "NONE"
@@ -775,8 +890,13 @@ def analyze_wd_ultrashort(
             pk = dict(pk)
             pk["sde"] = float((pk["snr"] - ref_med) / ref_mad)
         vet = vet_bls_eclipse(t, y_rel, fc, sigma, pk["period_d"], pk["t0_mjd"], pk["dur_d"])
-        multi_ok = 1 if (vet["n_in_eclipse_nights"] >= 2 and vet["snr_lono"] >= 4.5) else 0
-        score = (multi_ok, float(vet["snr_lono"]), float(pk["snr"]))
+        subday_multi = (
+            1
+            if (pk["period_d"] <= 1.0 and vet["n_in_eclipse"] >= 4 and vet["n_in_eclipse_nights"] >= 2 and vet["snr_lono"] >= 4.5)
+            else 0
+        )
+        multi_ok = 1 if (vet["n_in_eclipse"] >= 3 and vet["n_in_eclipse_nights"] >= 2 and vet["snr_lono"] >= 4.5) else 0
+        score = (subday_multi, multi_ok, float(vet["snr_lono"]), float(pk["snr"]))
         if score > best_tuple:
             best_tuple = score
             winner = pk
@@ -790,8 +910,13 @@ def analyze_wd_ultrashort(
         rr = _run_bls_on_grid(bls, p_ref, [float(winner["dur_d"])], mask_aliases=False)
         if rr["snr"] >= winner["snr"] and math.isfinite(rr["period_d"]):
             rv = vet_bls_eclipse(t, y_rel, fc, sigma, rr["period_d"], rr["t0_mjd"], rr["dur_d"])
-            rr_multi = 1 if (rv["n_in_eclipse_nights"] >= 2 and rv["snr_lono"] >= 4.5) else 0
-            if (rr_multi, float(rv["snr_lono"]), float(rr["snr"])) >= best_tuple:
+            rr_subday = (
+                1
+                if (rr["period_d"] <= 1.0 and rv["n_in_eclipse"] >= 4 and rv["n_in_eclipse_nights"] >= 2 and rv["snr_lono"] >= 4.5)
+                else 0
+            )
+            rr_multi = 1 if (rv["n_in_eclipse"] >= 3 and rv["n_in_eclipse_nights"] >= 2 and rv["snr_lono"] >= 4.5) else 0
+            if (rr_subday, rr_multi, float(rv["snr_lono"]), float(rr["snr"])) >= best_tuple:
                 rr["sde"] = float((rr["snr"] - ref_med) / max(ref_mad, 1e-6)) if ref_mad > 0.0 else float(winner["sde"])
                 winner = rr
                 winner_vet = rv
@@ -808,9 +933,26 @@ def analyze_wd_ultrashort(
             }
         )
 
-    # Engine 3: Fast-NFFT high-frequency Lomb-Scargle (2.0 min - 6.0 h)
-    ls_res = _run_highfreq_ls(t, y_rel, dy, fc, n_grid=n_grid_ls)
-    out.update(ls_res)
+    # Engine 3: Fast-NFFT high-frequency Lomb-Scargle (2.0 min - 6.0 h) + Baluev FAP & local refinement
+    if run_ls:
+        ls_res = _run_highfreq_ls(t, y_rel, dy, fc, n_grid=n_grid_ls)
+        out.update(ls_res)
+        out["log10_ls_fap"] = compute_ls_log10_fap(out["ls_power"], n_tot, baseline)
+        if (
+            out["ls_band_agree"]
+            and out["ls_power"] >= 0.12
+            and out["ls_sde"] >= 12.0
+            and math.isfinite(out["log10_ls_fap"])
+            and out["log10_ls_fap"] < -6.0
+        ):
+            ref_ls = refine_highfreq_ls_peak(t, y_rel, dy, fc, out["ls_period_d"])
+            if ref_ls["ls_power"] >= out["ls_power"] and math.isfinite(ref_ls["ls_period_d"]):
+                out["ls_period_d"] = ref_ls["ls_period_d"]
+                out["ls_power"] = ref_ls["ls_power"]
+                out["ls_amp_pp"] = ref_ls["ls_amp_pp"]
+                out["log10_ls_fap"] = ref_ls["log10_ls_fap"]
+                if ref_ls["ls_band_agree"]:
+                    out["ls_band_agree"] = True
 
     bls_alias = bool(is_diurnal_alias(1.0 / out["bls_period_d"])) if math.isfinite(out["bls_period_d"]) and out["bls_period_d"] > 0 else False
     ls_alias = bool(is_diurnal_alias(1.0 / out["ls_period_d"])) if math.isfinite(out["ls_period_d"]) and out["ls_period_d"] > 0 else False
@@ -849,16 +991,21 @@ def classify_c012_blind(row: dict[str, Any]) -> tuple[str, str]:
     n_nights = int(_to_finite_float(row.get("n_in_eclipse_nights")) or 0) if math.isfinite(_to_finite_float(row.get("n_in_eclipse_nights"))) else 0
     n_in_g = int(_to_finite_float(row.get("n_in_g")) or 0) if math.isfinite(_to_finite_float(row.get("n_in_g"))) else 0
     n_in_r = int(_to_finite_float(row.get("n_in_r")) or 0) if math.isfinite(_to_finite_float(row.get("n_in_r"))) else 0
+    n_in_raw = _to_finite_float(row.get("n_in_eclipse"))
+    n_in = int(n_in_raw) if math.isfinite(n_in_raw) else (n_in_g + n_in_r)
     snr_lono = _to_finite_float(row.get("snr_lono"))
     bls_alias = bool(is_diurnal_alias(1.0 / bls_p)) if math.isfinite(bls_p) and bls_p > 0 else False
+    bls_subday = math.isfinite(bls_p) and 0.0 < bls_p <= 1.0
 
     if (
-        math.isfinite(bls_snr)
+        bls_subday
+        and math.isfinite(bls_snr)
         and bls_snr >= 12.0
         and math.isfinite(bls_sde)
         and bls_sde >= 10.0
         and math.isfinite(bls_depth)
         and bls_depth >= 0.15
+        and n_in >= 4
         and n_nights >= 3
         and math.isfinite(snr_lono)
         and snr_lono >= 8.0
@@ -869,15 +1016,19 @@ def classify_c012_blind(row: dict[str, Any]) -> tuple[str, str]:
         return BUCKET_STRONG_ECLIPSER, "BLS_STRONG_DUAL_BAND"
 
     if (
-        math.isfinite(bls_snr)
+        bls_subday
+        and math.isfinite(bls_snr)
         and bls_snr >= 9.5
         and math.isfinite(bls_sde)
         and bls_sde >= 8.5
         and math.isfinite(bls_depth)
         and bls_depth >= 0.08
+        and n_in >= 4
         and n_nights >= 2
         and math.isfinite(snr_lono)
         and snr_lono >= 6.0
+        and n_in_g >= 1
+        and n_in_r >= 1
         and not bls_alias
     ):
         return BUCKET_CAND_TRANSIT, "BLS_CANDIDATE_MULTI_NIGHT"
@@ -888,6 +1039,14 @@ def classify_c012_blind(row: dict[str, Any]) -> tuple[str, str]:
     ls_amp = _to_finite_float(row.get("ls_amp_pp"))
     ls_agree = bool(row.get("ls_band_agree", False))
     ls_alias = bool(is_diurnal_alias(1.0 / ls_p)) if math.isfinite(ls_p) and ls_p > 0 else False
+    log10_fap = _to_finite_float(row.get("log10_ls_fap"))
+    if not math.isfinite(log10_fap) and math.isfinite(ls_pow) and ls_pow > 0.0:
+        n_ztf_v = _to_finite_float(row.get("n_ztf_tot"))
+        base_v = _to_finite_float(row.get("baseline_d"))
+        if math.isfinite(n_ztf_v) and n_ztf_v >= 10:
+            log10_fap = compute_ls_log10_fap(ls_pow, int(n_ztf_v), base_v if math.isfinite(base_v) else 1500.0)
+        else:
+            log10_fap = float("nan")
 
     if (
         math.isfinite(ls_pow)
@@ -899,16 +1058,24 @@ def classify_c012_blind(row: dict[str, Any]) -> tuple[str, str]:
         and ls_amp >= 0.03
         and not ls_alias
         and (not math.isfinite(oid_off) or oid_off < 0.15)
+        and math.isfinite(log10_fap)
+        and log10_fap < -6.0
     ):
         return BUCKET_SHORT_PULS_ELL, "LS_DUAL_BAND_HIGHFREQ"
 
     if raw_alert:
         if bls_alias or ls_alias:
             return BUCKET_FP_ALIAS_BLEND, "DIURNAL_ALIAS"
-        if math.isfinite(bls_snr) and bls_snr >= 9.5 and (n_nights < 2 or not math.isfinite(snr_lono) or snr_lono < 6.0):
-            return BUCKET_FP_ALIAS_BLEND, "SINGLE_NIGHT_OR_LOW_LONO"
+        if math.isfinite(bls_snr) and bls_snr >= 9.5 and math.isfinite(bls_p) and bls_p > 1.0:
+            return BUCKET_FP_ALIAS_BLEND, "LONG_PERIOD_GT_1D"
+        if math.isfinite(bls_snr) and bls_snr >= 9.5 and (
+            n_in < 4 or n_nights < 2 or not math.isfinite(snr_lono) or snr_lono < 6.0 or n_in_g < 1 or n_in_r < 1
+        ):
+            return BUCKET_FP_ALIAS_BLEND, "SINGLE_NIGHT_LOW_POINTS_OR_SINGLE_BAND"
         if math.isfinite(ls_pow) and ls_pow >= 0.12 and not ls_agree:
             return BUCKET_FP_ALIAS_BLEND, "SINGLE_BAND_LS_GLITCH"
+        if math.isfinite(ls_pow) and ls_pow >= 0.12 and (not math.isfinite(log10_fap) or log10_fap >= -6.0):
+            return BUCKET_FP_ALIAS_BLEND, "LS_LOOK_ELSEWHERE_FAP"
         return BUCKET_FP_ALIAS_BLEND, "FAILED_VETTING_GATE"
 
     return BUCKET_QUIET, "QUIET"

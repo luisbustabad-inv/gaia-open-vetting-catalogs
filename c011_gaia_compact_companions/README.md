@@ -3,7 +3,9 @@
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))  
 **License:** Code (`src/`, `tests/`) under **MIT** · Catalogs, report & figures under **CC-BY 4.0**
 
-Complete, reproducible, unit-tested open-data vetting of **all `3,178` ZTF-visible** (`dec > -28°`, `13.0 <= G <= 20.5`) Gaia DR3 `vari_compact_companion` candidates (`I/358/vcc`; Gomel et al. 2023) using unclipped dual-band ZTF DR light curves (`ERROR=0`), 4-harmonic Fourier fitting, 6-year epoch stability, `zg/zr` chromaticity, Gaia RVS amplitudes, `<=30"` halo vetting, DESI DR1, AllWISE, LS DR10, GALEX AIS, and AAVSO VSX.
+Complete, reproducible, unit-tested open-data vetting of **all `3,178` ZTF-visible** (`dec > -28°`, `13.0 <= G <= 20.5`) Gaia DR3 `vari_compact_companion` candidates (`I/358/vcc`; Gomel et al. 2023) using unclipped dual-band ZTF DR light curves (`ERROR=0`), 4-harmonic Fourier fitting (incl. active `DOUBLE_2X` recovery), 6-year epoch stability, `zg/zr` chromaticity, diurnal/rational alias masking (incl. `10/3 c/d`), `<=30"` Gaia DR3 halo vetting, AllWISE, GALEX AIS, and AAVSO VSX.
+
+> **Transparency note:** Gaia DR3 `rv_amplitude_robust` is `0/3,178` because ESA publishes it only for `G_RVS <= 12.0` (brighter than the ZTF-visible `13.0 <= G <= 20.5` sample; `radial_velocity` exists for `2` source(s)). Optional NOIRLab Astro Data Lab TAP layers (`DESI DR1`: `0/3,178`, `LS DR10`: `0/3,178`) were unavailable during `v1.0` ingestion (`noirlab_available: false`) and remain `NaN` in `c011_master.csv`.
 
 ![Color #11 5-bucket breakdown](figures/fig1_compact_5bucket_breakdown.png)
 
@@ -11,12 +13,12 @@ Complete, reproducible, unit-tested open-data vetting of **all `3,178` ZTF-visib
 
 | Final Bucket | Count | % |
 |---|---:|---:|
-| `STRONG_COMPACT_COMPANION_CANDIDATE` | **166** | 5.2% |
-| `LIKELY_ECLIPSING_BINARY_EW_EA_EB` | **1,266** | 39.8% |
-| `LIKELY_PULSATOR_OR_SPOTTED_ROTATOR` | **167** | 5.3% |
-| `FALSE_POSITIVE_FLAT_BLEND_OR_ARTIFACT` | **1,414** | 44.5% |
-| `INSUFFICIENT_ZTF_OR_UNRESOLVED` | **165** | 5.2% |
+| `STRONG_COMPACT_COMPANION_CANDIDATE` | **177** | 5.6% |
+| `LIKELY_ECLIPSING_BINARY_EW_EA_EB` | **1,144** | 36.0% |
+| `LIKELY_PULSATOR_OR_SPOTTED_ROTATOR` | **141** | 4.4% |
+| `FALSE_POSITIVE_FLAT_BLEND_OR_ARTIFACT` | **1,583** | 49.8% |
+| `INSUFFICIENT_ZTF_OR_UNRESOLVED` | **133** | 4.2% |
 
-- **Blind VSX contaminant rejection:** `1308/1657 (78.94%)`
+- **Blind VSX contaminant rejection:** `1330/1657 (80.27%)` (`304` low-inclination `EW/EA/EB` pass the photometric Fourier filter due to physical degeneracy; RV spectroscopy required)
 - **Full bilingual report:** [`reports/c011_final_report.md`](reports/c011_final_report.md)
-- **Offline unit tests:** `pytest c011_gaia_compact_companions/tests -q` (**16 tests**)
+- **Offline unit tests:** `pytest c011_gaia_compact_companions/tests -q`

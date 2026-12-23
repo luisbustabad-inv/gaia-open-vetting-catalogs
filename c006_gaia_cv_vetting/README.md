@@ -1,7 +1,7 @@
 # Color #6 — Nearby (`d ≤ 500 pc`) Gaia DR3 ML Cataclysmic Variable Candidates (`v1.0`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))  
-**Zenodo DOI:** `10.5281/zenodo.25495738` (`v1.0` — **Draft uploaded**)  
+**Zenodo DOI:** [10.5281/zenodo.25495738](https://doi.org/10.5281/zenodo.25495738) (`v1.0` — **Published**)  
 **Licenses:** Code under [MIT](../LICENSE) · Data, reports & figures under **CC-BY 4.0**
 
 ---

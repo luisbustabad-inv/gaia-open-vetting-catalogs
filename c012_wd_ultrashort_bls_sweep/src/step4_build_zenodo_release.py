@@ -51,18 +51,22 @@ def main() -> None:
     bc = p2["final_bucket_counts"]
     meta = {
         "metadata": {
-            "title": "Blind Ultra-Short-Period BLS, Harmonic-RFFT, and Lomb-Scargle Sweep of 0-200 pc Gaia DR3 White Dwarfs in ZTF DR (v1.0)",
+            "title": "Blind Sub-Day & Ultra-Short-Period BLS, Harmonic-RFFT, and Lomb-Scargle Sweep of 0-200 pc Gaia DR3 White Dwarfs in ZTF DR (v1.0)",
             "upload_type": "dataset",
             "version": "1.0",
+            "publication_date": "2026-12-23",
             "description": (
-                f"Reproducible open-data catalog from a 100% local three-engine blind search for ultra-short-period white dwarf eclipses, "
-                f"planetary transits, and short-period pulsators/ellipsoidals (P = 2 min to 5 d) across all {p2['n_total_searched']:,} cached "
-                f"0-200 pc Gaia DR3 white dwarfs (n_ztf >= 60) from Colors #8 and #9. Using homoscedastic quiescent noise weighting to defeat the "
-                f"1/magerr^2 deep-eclipse down-weighting trap, leave-one-night-out (snr_lono) glint rejection, GAVO Gaia DR3 <=30\" halo vetting, and "
-                f"Harvard VizieR AAVSO VSX cross-matching: {bc.get('CONFIRMED_OR_STRONG_ULTRASHORT_ECLIPSER', 0)} strong ultra-short eclipsers, "
+                f"Reproducible open-data catalog from a 100% local three-engine blind search for sub-day and ultra-short-period white dwarf eclipses, "
+                f"planetary transits, and short-period pulsators/rotators (P = 2 min to 24 h; Engine 2 dense BLS 105,000 periods on 5 min-3 h, "
+                f"Engine 1 harmonic RFFT on 5 min-5 d, Engine 3 high-freq Lomb-Scargle 250,000 frequencies on 2 min-6 h with Baluev log10(FAP) < -6.0 "
+                f"and +/-3.5 c/d refinement) across all {p2['n_total_searched']:,} cached 0-200 pc Gaia DR3 white dwarfs (n_ztf >= 60) from Colors #8 and #9, "
+                f"with real Gaia DR3 proper-motion epoch propagation (pmra, pmdec). Using homoscedastic quiescent noise weighting to defeat the "
+                f"1/magerr^2 deep-eclipse down-weighting trap, n_in_eclipse >= 4 dual-band gating, leave-one-night-out (snr_lono) glint rejection, "
+                f"rational/diurnal/lunar alias masking (incl. 1/6 f_sid and 10/3 c/d), GAVO Gaia DR3 <=30\" halo vetting (0 self-matches), and "
+                f"J2000-propagated Harvard VizieR AAVSO VSX cross-matching: {bc.get('CONFIRMED_OR_STRONG_ULTRASHORT_ECLIPSER', 0)} strong eclipsers, "
                 f"{bc.get('CANDIDATE_SHALLOW_TRANSIT_OR_ECLIPSER', 0)} candidate shallow transits/eclipsers, "
-                f"{bc.get('CONFIRMED_SHORT_PERIOD_PULSATOR_OR_ELLIPSOIDAL', 0)} short-period pulsators/ellipsoidals, "
-                f"{bc.get('FALSE_POSITIVE_ALIAS_BLEND_OR_SINGLE_NIGHT', 0)} rejected aliases/blends/single-night FPs, and "
+                f"{bc.get('CONFIRMED_SHORT_PERIOD_PULSATOR_OR_ELLIPSOIDAL', 0)} ironclad short-period pulsators/rotators (Baluev FAP < 1e-6), "
+                f"{bc.get('FALSE_POSITIVE_ALIAS_BLEND_OR_SINGLE_NIGHT', 0)} rejected aliases/blends/FAP/single-night FPs, and "
                 f"{bc.get('QUIET_NO_ULTRASHORT_DETECTION', 0)} quiet WDs ({p2['n_rescued_from_prev_quiet']} clean detections rescued from prior QUIET WDs)."
             ),
             "creators": [
@@ -86,10 +90,22 @@ def main() -> None:
             ],
             "related_identifiers": [
                 {
+                    "identifier": "10.5281/zenodo.25522074",
+                    "relation": "isDerivedFrom",
+                    "resource_type": "dataset",
+                    "scheme": "doi",
+                },
+                {
+                    "identifier": "10.5281/zenodo.25522086",
+                    "relation": "isDerivedFrom",
+                    "resource_type": "dataset",
+                    "scheme": "doi",
+                },
+                {
                     "identifier": "https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs",
                     "relation": "isSupplementedBy",
                     "resource_type": "software",
-                }
+                },
             ],
         }
     }
@@ -108,6 +124,7 @@ def main() -> None:
         C12_DIR / "figures" / "fig2_bls_snr_sde_and_lono.png",
         C12_DIR / "figures" / "fig3_top_ultrashort_phase_gallery.png",
         C12_DIR / "figures" / "fig4_wd_cmd_and_period_hist.png",
+        C12_DIR / "src" / "__init__.py",
         C12_DIR / "src" / "wd_bls_math.py",
         C12_DIR / "src" / "step1_prepare_parent_index.py",
         C12_DIR / "src" / "step2_parallel_bls_sweep.py",

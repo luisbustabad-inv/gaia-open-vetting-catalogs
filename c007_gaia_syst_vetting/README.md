@@ -1,7 +1,7 @@
 # Color #7 — Gaia DR3 ML Symbiotic Star (`SYST`) Vetting (`v1.0`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))  
-**Zenodo Release:** `v1.0` packaged (`gaia_dr3_syst_vetting_v1.0.zip`, SHA-256 verified)  
+**Zenodo DOI:** [10.5281/zenodo.25502070](https://doi.org/10.5281/zenodo.25502070) (`v1.0` — **Published**)  
 **Licenses:** Code under [MIT](../LICENSE) · Data, reports & figures under **CC-BY 4.0**
 
 ---

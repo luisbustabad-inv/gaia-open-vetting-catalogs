@@ -1,9 +1,11 @@
 {
   "n_vcc_all_sky": 6306,
-  "n_vcc_matched_vizier": -1,
+  "n_vcc_matched_vizier": 3198,
   "n_total": 3178,
   "noirlab_available": false,
+  "n_with_rvs_rv": 2,
   "n_with_rvs_rv_amp": 0,
+  "rvs_amp_note": "Gaia DR3 publishes rv_amplitude_robust only for G_RVS <= 12.0, brighter than the ZTF-visible 13.0 <= G <= 20.5 sample.",
   "n_mratio_ge_0p5": 3178,
   "n_mratio_ge_1p0": 532,
   "n_desi_dr1": 0,

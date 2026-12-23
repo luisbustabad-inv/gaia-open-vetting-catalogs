@@ -5,6 +5,8 @@
   "n_eligible_ge_60": 48487,
   "n_eligible_c008": 10012,
   "n_eligible_c009": 38475,
+  "n_with_real_pm": 48487,
+  "n_high_pm_ge_200": 2064,
   "n_prev_quiet": 37287,
   "n_with_prev_halo_label": 48487,
   "n_with_prev_vsx_name": 50

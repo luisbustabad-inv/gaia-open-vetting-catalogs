@@ -62,8 +62,8 @@
       "n_sig_dip_nights": 4.0,
       "max_sig_dip_mag": 0.6866,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     },
     {
@@ -78,8 +78,8 @@
       "n_sig_dip_nights": 4.0,
       "max_sig_dip_mag": 0.6155,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     },
     {
@@ -94,8 +94,8 @@
       "n_sig_dip_nights": 4.0,
       "max_sig_dip_mag": 1.1455,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     },
     {
@@ -110,8 +110,8 @@
       "n_sig_dip_nights": 4.0,
       "max_sig_dip_mag": 0.8644,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     },
     {
@@ -126,8 +126,8 @@
       "n_sig_dip_nights": 4.0,
       "max_sig_dip_mag": 0.6128,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     },
     {
@@ -142,8 +142,8 @@
       "n_sig_dip_nights": 4.0,
       "max_sig_dip_mag": 0.6292,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     },
     {
@@ -158,8 +158,8 @@
       "n_sig_dip_nights": 5.0,
       "max_sig_dip_mag": 1.6688,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     },
     {
@@ -174,8 +174,8 @@
       "n_sig_dip_nights": 5.0,
       "max_sig_dip_mag": 0.5541,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     },
     {
@@ -206,8 +206,8 @@
       "n_sig_dip_nights": 5.0,
       "max_sig_dip_mag": 0.755,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     }
   ],
@@ -256,8 +256,8 @@
       "oid_ls_amp_pp": 0.0617,
       "oid_ls_fap": 0.0,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     },
     {
@@ -272,8 +272,8 @@
       "oid_ls_amp_pp": 0.0904,
       "oid_ls_fap": 0.0,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     },
     {
@@ -320,8 +320,8 @@
       "oid_ls_amp_pp": 0.1437,
       "oid_ls_fap": 0.0,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     },
     {
@@ -370,8 +370,8 @@
       "n_sig_dip_nights": 0.0,
       "n_sig_bright_nights": 9.0,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     },
     {
@@ -386,8 +386,8 @@
       "n_sig_dip_nights": 0.0,
       "n_sig_bright_nights": 3.0,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     },
     {
@@ -402,8 +402,8 @@
       "n_sig_dip_nights": 1.0,
       "n_sig_bright_nights": 73.0,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     },
     {
@@ -418,8 +418,8 @@
       "n_sig_dip_nights": 0.0,
       "n_sig_bright_nights": 5.0,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     },
     {
@@ -434,8 +434,8 @@
       "n_sig_dip_nights": 0.0,
       "n_sig_bright_nights": 9.0,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     },
     {
@@ -450,8 +450,8 @@
       "n_sig_dip_nights": 36.0,
       "n_sig_bright_nights": 4.0,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     },
     {
@@ -466,8 +466,8 @@
       "n_sig_dip_nights": 0.0,
       "n_sig_bright_nights": 13.0,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     },
     {
@@ -482,8 +482,8 @@
       "n_sig_dip_nights": 0.0,
       "n_sig_bright_nights": 5.0,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     },
     {
@@ -498,8 +498,8 @@
       "n_sig_dip_nights": 0.0,
       "n_sig_bright_nights": 9.0,
       "in_vsx": false,
-      "vsx_name": NaN,
-      "vsx_type": NaN,
+      "vsx_name": null,
+      "vsx_type": null,
       "vsx_origin": "NOT_IN_VSX"
     }
   ]

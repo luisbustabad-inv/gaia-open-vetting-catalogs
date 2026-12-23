@@ -1,7 +1,7 @@
 # Color #4 — Theissen & West (2017) Extreme Mid-IR Excess M-Dwarfs (`v1.0`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))  
-**Zenodo DOI:** `10.5281/zenodo.25482491` (`v1.0` — **Draft uploaded**)  
+**Zenodo DOI:** [10.5281/zenodo.25482491](https://doi.org/10.5281/zenodo.25482491) (`v1.0` — **Published**)  
 **Licenses:** Code under [MIT](../LICENSE) · Data, reports & figures under **CC-BY 4.0**
 
 ---

@@ -3,30 +3,65 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
+import sys
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from c012_wd_ultrashort_bls_sweep.src.wd_bls_math import (
-    BUCKET_CAND_TRANSIT,
-    BUCKET_FP_ALIAS_BLEND,
-    BUCKET_QUIET,
-    BUCKET_SHORT_PULS_ELL,
-    BUCKET_STRONG_ECLIPSER,
-    analyze_wd_ultrashort,
-    angular_separation_arcsec,
-    classify_bright_halo_contamination,
-    classify_c012_blind,
-    classify_c012_bucket,
-    compute_trimmed_chi2_red,
-    is_diurnal_alias,
-    parse_source_id_series,
-    periods_agree,
-    prepare_wd_ztf_csv,
-    propagate_ra_dec,
-    vet_bls_eclipse,
-)
+_C12_DIR = Path(__file__).resolve().parents[1]
+_REPO_ROOT = _C12_DIR.parent
+for _p in (_REPO_ROOT, _C12_DIR):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
+
+try:
+    from c012_wd_ultrashort_bls_sweep.src.wd_bls_math import (
+        BUCKET_CAND_TRANSIT,
+        BUCKET_FP_ALIAS_BLEND,
+        BUCKET_QUIET,
+        BUCKET_SHORT_PULS_ELL,
+        BUCKET_STRONG_ECLIPSER,
+        SIDEREAL_FREQ_INV_DAY,
+        analyze_wd_ultrashort,
+        angular_separation_arcsec,
+        classify_bright_halo_contamination,
+        classify_c012_blind,
+        classify_c012_bucket,
+        classify_vsx_provenance,
+        compute_ls_log10_fap,
+        compute_trimmed_chi2_red,
+        is_diurnal_alias,
+        parse_source_id_series,
+        periods_agree,
+        prepare_wd_ztf_csv,
+        propagate_ra_dec,
+        vet_bls_eclipse,
+    )
+except ImportError:
+    from src.wd_bls_math import (
+        BUCKET_CAND_TRANSIT,
+        BUCKET_FP_ALIAS_BLEND,
+        BUCKET_QUIET,
+        BUCKET_SHORT_PULS_ELL,
+        BUCKET_STRONG_ECLIPSER,
+        SIDEREAL_FREQ_INV_DAY,
+        analyze_wd_ultrashort,
+        angular_separation_arcsec,
+        classify_bright_halo_contamination,
+        classify_c012_blind,
+        classify_c012_bucket,
+        classify_vsx_provenance,
+        compute_ls_log10_fap,
+        compute_trimmed_chi2_red,
+        is_diurnal_alias,
+        parse_source_id_series,
+        periods_agree,
+        prepare_wd_ztf_csv,
+        propagate_ra_dec,
+        vet_bls_eclipse,
+    )
 
 
 def _synth_ztf(
@@ -275,7 +310,7 @@ def test_classifier_oid_offset_rejection_on_alert() -> None:
 
 
 def test_classifier_candidate_shallow_transit() -> None:
-    """A shallower 2-night multi-epoch dip (0.10 mag, SNR=10.2) goes to CANDIDATE_SHALLOW_TRANSIT."""
+    """A shallower 2-night multi-epoch sub-day dip (0.10 mag, n_in=4, SNR=10.2) goes to CANDIDATE_SHALLOW_TRANSIT."""
     row = {
         "halo_reason": "CLEAN",
         "max_same_band_oid_offset_mag": 0.02,
@@ -283,11 +318,12 @@ def test_classifier_candidate_shallow_transit() -> None:
         "bls_snr": 10.2,
         "bls_sde": 9.0,
         "bls_depth_mag": 0.10,
-        "bls_period_d": 1.4079,
+        "bls_period_d": 0.4215,
+        "n_in_eclipse": 4,
         "n_in_eclipse_nights": 2,
         "snr_lono": 6.5,
-        "n_in_g": 1,
-        "n_in_r": 1,
+        "n_in_g": 2,
+        "n_in_r": 2,
     }
     bkt, _ = classify_c012_bucket(row)
     assert bkt == BUCKET_CAND_TRANSIT
@@ -312,7 +348,7 @@ def test_classifier_diurnal_alias_rejected() -> None:
 
 
 def test_classifier_short_pulsator_bucket() -> None:
-    """A dual-band confirmed high-frequency LS signal enters SHORT_PERIOD_PULSATOR_OR_ELLIPSOIDAL."""
+    """A dual-band confirmed high-frequency LS signal with Baluev FAP < 1e-6 enters SHORT_PERIOD_PULSATOR."""
     row = {
         "halo_reason": "CLEAN",
         "max_same_band_oid_offset_mag": 0.03,
@@ -321,6 +357,8 @@ def test_classifier_short_pulsator_bucket() -> None:
         "ls_sde": 14.0,
         "ls_band_agree": True,
         "ls_amp_pp": 0.06,
+        "n_ztf_tot": 600,
+        "baseline_d": 1800.0,
     }
     bkt, rsn = classify_c012_bucket(row)
     assert bkt == BUCKET_SHORT_PULS_ELL
@@ -335,6 +373,7 @@ def test_blind_classifier_zero_vsx_leakage() -> None:
         "bls_sde": 9.0,
         "bls_depth_mag": 0.8,
         "bls_period_d": 0.0845,
+        "n_in_eclipse": 4,
         "n_in_eclipse_nights": 4,
         "snr_lono": 7.5,
         "n_in_g": 2,
@@ -343,3 +382,88 @@ def test_blind_classifier_zero_vsx_leakage() -> None:
     leaked = dict(base, vsx_name="FAKE_NAME", vsx_type="EW", in_vsx=True)
     assert classify_c012_blind(base) == classify_c012_blind(leaked)
     assert math.isfinite(base["bls_snr"])
+
+
+def test_sixth_sidereal_alias_masked() -> None:
+    """The 1/6 sidereal alias (5.9836 d) and 10/3 c/d rational alias must be masked."""
+    assert bool(is_diurnal_alias(SIDEREAL_FREQ_INV_DAY / 6.0)) is True
+    assert bool(is_diurnal_alias(1.0 / 5.9836)) is True
+    assert bool(is_diurnal_alias(10.0 / 3.0)) is True
+    assert bool(is_diurnal_alias(1.0 / 0.04379)) is False
+
+
+def test_two_point_glitch_and_long_period_rejected() -> None:
+    """Two-point clipped glitches (snr_lono=200) and P > 1 d must be rejected."""
+    glitch_2pt = {
+        "halo_reason": "CLEAN",
+        "bls_snr": 280.0,
+        "bls_sde": 25.0,
+        "bls_depth_mag": 3.99,
+        "bls_period_d": 0.4319,
+        "n_in_eclipse": 2,
+        "n_in_eclipse_nights": 2,
+        "snr_lono": 200.0,
+        "n_in_g": 2,
+        "n_in_r": 0,
+    }
+    b1, r1 = classify_c012_bucket(glitch_2pt)
+    assert b1 == BUCKET_FP_ALIAS_BLEND
+    assert r1 == "SINGLE_NIGHT_LOW_POINTS_OR_SINGLE_BAND"
+
+    long_p = dict(glitch_2pt, bls_period_d=2.5, n_in_eclipse=6, n_in_eclipse_nights=4, n_in_g=3, n_in_r=3)
+    b2, r2 = classify_c012_bucket(long_p)
+    assert b2 == BUCKET_FP_ALIAS_BLEND
+    assert r2 == "LONG_PERIOD_GT_1D"
+
+
+def test_baluev_fap_rejects_low_n_look_elsewhere_ls() -> None:
+    """Low-N Look-Elsewhere noise spikes (N=60, pow=0.35) must fail FAP < 1e-6."""
+    low_n = {
+        "halo_reason": "CLEAN",
+        "max_same_band_oid_offset_mag": 0.01,
+        "ls_period_d": 0.00365,
+        "ls_power": 0.35,
+        "ls_sde": 14.0,
+        "ls_band_agree": True,
+        "ls_amp_pp": 0.06,
+        "n_ztf_tot": 60,
+        "baseline_d": 1800.0,
+    }
+    assert compute_ls_log10_fap(0.35, 60, 1800.0) > -1.0
+    b1, r1 = classify_c012_bucket(low_n)
+    assert b1 == BUCKET_FP_ALIAS_BLEND
+    assert r1 == "LS_LOOK_ELSEWHERE_FAP"
+
+    high_n = dict(low_n, ls_power=0.18, n_ztf_tot=1000)
+    assert compute_ls_log10_fap(0.18, 1000, 1800.0) < -30.0
+    assert classify_c012_bucket(high_n)[0] == BUCKET_SHORT_PULS_ELL
+
+
+def test_high_pm_wd_epoch_recovery() -> None:
+    """A 600 mas/yr WD over 6 years loses epochs with pm=0 and recovers 100% with real pmra/pmdec."""
+    mjds = np.linspace(58200.0, 60400.0, 40)
+    ra_true, dec_true = propagate_ra_dec(150.0, 25.0, 600.0, 0.0, 57388.5, mjds)
+    df = pd.DataFrame(
+        {
+            "oid": np.full(40, 101, dtype=np.int64),
+            "mjd": mjds,
+            "mag": np.full(40, 16.5),
+            "magerr": np.full(40, 0.02),
+            "catflags": np.zeros(40, dtype=np.int64),
+            "filtercode": ["zg", "zr"] * 20,
+            "ra": ra_true,
+            "dec": dec_true,
+        }
+    )
+    p_zero = prepare_wd_ztf_csv(df, 150.0, 25.0, pmra=0.0, pmdec=0.0)
+    p_real = prepare_wd_ztf_csv(df, 150.0, 25.0, pmra=600.0, pmdec=0.0)
+    assert len(p_zero["t"]) < 40
+    assert len(p_real["t"]) == 40
+
+
+def test_vsx_provenance_splits_gaia_auto() -> None:
+    """VSX provenance must separate NOT_IN_VSX, VSX_GAIA_AUTO, and VSX_INDEP."""
+    assert classify_vsx_provenance("") == "NOT_IN_VSX"
+    assert classify_vsx_provenance(float("nan")) == "NOT_IN_VSX"
+    assert classify_vsx_provenance("Gaia DR3 123456789") == "VSX_GAIA_AUTO"
+    assert classify_vsx_provenance("NZ Boo") == "VSX_INDEP"

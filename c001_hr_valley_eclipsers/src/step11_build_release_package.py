@@ -161,8 +161,8 @@ def write_vsx_piece1(df_vet: pd.DataFrame) -> Path:
         "```",
         "",
         "## Imágenes de respaldo que puedes adjuntar",
-        "- Curva de luz y zoom del eclipse: [refined_2370288276231298432.png](file:///d:/Scripts/Astronomia-antigravity/figures/candidates/refined_2370288276231298432.png)",
-        "- Recorte óptico limpio (sin vecinos en $10''$): [03_eclipsers_optical_vetting.png](file:///d:/Scripts/Astronomia-antigravity/figures/03_eclipsers_optical_vetting.png)",
+        "- Curva de luz y zoom del eclipse: [refined_2370288276231298432.png](../figures/candidates/refined_2370288276231298432.png)",
+        "- Recorte óptico limpio (sin vecinos en $10''$): [03_eclipsers_optical_vetting.png](../figures/03_eclipsers_optical_vetting.png)",
     ]
     out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return out_path
@@ -170,6 +170,23 @@ def write_vsx_piece1(df_vet: pd.DataFrame) -> Path:
 
 def main() -> None:
     """Assemble the Color #1 v1.1 Zenodo release directory, README, metadata, and ZIP archive."""
+    req_path = PROJECT_ROOT / "requirements.txt"
+    if not req_path.exists():
+        req_path = PROJECT_ROOT.parent / "requirements.txt"
+    required_inputs = [
+        PROC_DIR / "valley_gold_crossmatched.csv",
+        PROC_DIR / "phase3_vetted_eclipsers.csv",
+        PROC_DIR / "cutflow_phase1.json",
+        PROC_DIR / "phase2_cutflow.json",
+        PROC_DIR / "valley_boundaries.json",
+        PROC_DIR / "phase2_positive_controls.csv",
+        PROC_DIR / "audit_part_a.json",
+        req_path,
+    ]
+    missing = [str(p) for p in required_inputs if not p.exists()]
+    if missing:
+        raise FileNotFoundError(f"Missing required Color #1 release inputs: {missing}")
+
     if REL_DIR.exists():
         shutil.rmtree(REL_DIR)
     (REL_DIR / "data").mkdir(parents=True, exist_ok=True)
@@ -215,7 +232,7 @@ def main() -> None:
         shutil.copy2(pyf, REL_DIR / "code" / "src" / pyf.name)
     for pyf in sorted((PROJECT_ROOT / "tests").glob("*.py")):
         shutil.copy2(pyf, REL_DIR / "code" / "tests" / pyf.name)
-    shutil.copy2(PROJECT_ROOT / "requirements.txt", REL_DIR / "code" / "requirements.txt")
+    shutil.copy2(req_path, REL_DIR / "code" / "requirements.txt")
 
     (REL_DIR / "README.md").write_text(build_readme(df_gold, df_vet, cut1, cut2), encoding="utf-8")
 

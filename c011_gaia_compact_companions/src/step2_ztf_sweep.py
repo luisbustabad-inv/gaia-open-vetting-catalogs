@@ -11,10 +11,15 @@ Author: Bustabad Alonso, Luis (ORCID: 0009-0007-7015-0353)
 
 from __future__ import annotations
 
+import os
+
+for _env_k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+    os.environ.setdefault(_env_k, "1")
+
 import argparse
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+import ctypes
 import json
-import os
 from pathlib import Path
 import sys
 import threading
@@ -27,23 +32,40 @@ import requests
 
 C11_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = C11_DIR.parent
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+for _p in (REPO_ROOT, C11_DIR):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
-from c011_gaia_compact_companions.src.compact_comp_math import (
-    ALL_BUCKETS,
-    BUCKET_ECLIPSING_EW_EA,
-    BUCKET_FP_FLAT_BLEND,
-    BUCKET_INSUFF_UNRESOLVED,
-    BUCKET_PULSATOR_ROTATOR,
-    BUCKET_STRONG_COMPACT,
-    GAIA_DR3_EPOCH_MJD,
-    ZTF_MEAN_EPOCH_MJD,
-    analyze_compact_ztf_lightcurve,
-    classify_c011_blind,
-    classify_c011_bucket,
-    propagate_ra_dec,
-)
+try:
+    from c011_gaia_compact_companions.src.compact_comp_math import (
+        ALL_BUCKETS,
+        BUCKET_ECLIPSING_EW_EA,
+        BUCKET_FP_FLAT_BLEND,
+        BUCKET_INSUFF_UNRESOLVED,
+        BUCKET_PULSATOR_ROTATOR,
+        BUCKET_STRONG_COMPACT,
+        GAIA_DR3_EPOCH_MJD,
+        ZTF_MEAN_EPOCH_MJD,
+        analyze_compact_ztf_lightcurve,
+        classify_c011_blind,
+        classify_c011_bucket,
+        propagate_ra_dec,
+    )
+except ImportError:
+    from src.compact_comp_math import (
+        ALL_BUCKETS,
+        BUCKET_ECLIPSING_EW_EA,
+        BUCKET_FP_FLAT_BLEND,
+        BUCKET_INSUFF_UNRESOLVED,
+        BUCKET_PULSATOR_ROTATOR,
+        BUCKET_STRONG_COMPACT,
+        GAIA_DR3_EPOCH_MJD,
+        ZTF_MEAN_EPOCH_MJD,
+        analyze_compact_ztf_lightcurve,
+        classify_c011_blind,
+        classify_c011_bucket,
+        propagate_ra_dec,
+    )
 
 RAW_DIR = C11_DIR / "data" / "raw"
 PROC_DIR = C11_DIR / "data" / "processed"
@@ -228,11 +250,39 @@ def compute_blind_vsx_benchmark(master: pd.DataFrame) -> dict[str, Any]:
     }
 
 
+def _sanitize_for_json(obj: Any) -> Any:
+    """Recursively convert non-finite floats to ``None`` for strict RFC-8259 JSON."""
+    if isinstance(obj, dict):
+        return {str(k): _sanitize_for_json(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_sanitize_for_json(v) for v in obj]
+    if isinstance(obj, (np.bool_, bool)):
+        return bool(obj)
+    if isinstance(obj, (np.integer, int)):
+        return int(obj)
+    if isinstance(obj, (np.floating, float)):
+        import math as _m
+
+        fv = float(obj)
+        return fv if _m.isfinite(fv) else None
+    return obj
+
+
+def _set_below_normal_priority() -> None:
+    """Lower process priority to ``IDLE_PRIORITY_CLASS`` on Windows so the desktop stays responsive."""
+    if os.name == "nt":
+        try:
+            ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x00000040)
+        except Exception:
+            pass
+
+
 def main() -> None:
     """Execute Color #11 Phase 2 ZTF DR sweep, parallel analysis, and blind VSX benchmark."""
+    _set_below_normal_priority()
     parser = argparse.ArgumentParser(description="Color #11 Phase 2 ZTF DR sweep.")
     parser.add_argument("--workers", type=int, default=12, help="Download threads.")
-    parser.add_argument("--cpu-workers", type=int, default=min(32, os.cpu_count() or 4), help="Analysis processes.")
+    parser.add_argument("--cpu-workers", type=int, default=min(8, os.cpu_count() or 4), help="Analysis processes.")
     args = parser.parse_args()
 
     REP_DIR.mkdir(parents=True, exist_ok=True)
@@ -263,7 +313,7 @@ def main() -> None:
     print(f"[Phase 2] Analyzing {len(tasks)} light curves across {args.cpu_workers} CPU workers...", flush=True)
     t0 = time.time()
     lc_rows: list[dict[str, Any]] = []
-    with ProcessPoolExecutor(max_workers=args.cpu_workers) as ex:
+    with ProcessPoolExecutor(max_workers=args.cpu_workers, initializer=_set_below_normal_priority) as ex:
         for i, res in enumerate(ex.map(_analyze_worker, tasks, chunksize=25), 1):
             lc_rows.append(res)
             if i % 500 == 0 or i == len(tasks):
@@ -275,8 +325,7 @@ def main() -> None:
     master = df.merge(lc_df, on="source_id", how="left")
 
     blind_list, final_list, reason_list = [], [], []
-    for _, row in master.iterrows():
-        rd = row.to_dict()
+    for rd in master.to_dict(orient="records"):
         blind_list.append(classify_c011_blind(rd))
         fb, fr = classify_c011_bucket(rd)
         final_list.append(fb)
@@ -293,6 +342,11 @@ def main() -> None:
 
     bench = compute_blind_vsx_benchmark(master)
     bcounts = {b: int((master["final_bucket"] == b).sum()) for b in ALL_BUCKETS}
+    n_ew_blind_ell = int(
+        bench.get("confusion_matrix_by_pred", {})
+        .get(BUCKET_STRONG_COMPACT, {})
+        .get("VSX_INDEP_EW_EA_EB", 0)
+    )
     summary = {
         "n_total": int(len(master)),
         "snad_download_counts": dl_counts,
@@ -301,13 +355,18 @@ def main() -> None:
         "final_bucket_counts": bcounts,
         "decision_reason_counts": master["decision_reason"].value_counts().to_dict(),
         "blind_vsx_benchmark": bench,
+        "n_ew_passing_blind_ell": n_ew_blind_ell,
         "n_strong_mratio_ge_0p5": int((pd.to_numeric(strong["mratio_min"], errors="coerce") >= 0.5).sum()),
         "n_strong_with_rvs": int(pd.to_numeric(strong["rv_amplitude_robust"], errors="coerce").notna().sum()),
+        "n_strong_not_in_vsx": int((strong["vsx_provenance"] == "NOT_IN_VSX").sum()),
+        "n_strong_vsx_gaia_auto": int((strong["vsx_provenance"] == "VSX_GAIA_AUTO").sum()),
         "n_strong_vsx_absent": int((strong["vsx_provenance"] != "VSX_INDEP").sum()),
     }
-    (REP_DIR / "c011_phase2_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    (REP_DIR / "c011_phase2_summary.json").write_text(
+        json.dumps(_sanitize_for_json(summary), indent=2, allow_nan=False), encoding="utf-8"
+    )
     print("\n=== Color #11 Phase 2 Summary ===", flush=True)
-    print(json.dumps(summary, indent=2), flush=True)
+    print(json.dumps(_sanitize_for_json(summary), indent=2, allow_nan=False), flush=True)
 
 
 if __name__ == "__main__":
