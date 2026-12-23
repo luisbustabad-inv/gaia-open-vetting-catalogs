@@ -1,6 +1,7 @@
 # Color #13 — Complete All-Sky Audit of Gaia DR3 ML RCB Candidates (`v1.0`)
 
-**Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353)) · **License:** CC-BY 4.0 (data, figures, reports) / MIT (code, tests)
+**Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353)) · **License:** CC-BY 4.0 (data, figures, reports) / MIT (code, tests)  
+**Zenodo DOI:** [10.5281/zenodo.25565850](https://doi.org/10.5281/zenodo.25565850)
 
 Reproducible, unit-tested open-data catalog auditing all **153** all-sky `gaiadr3.vari_classifier_result` (`best_class_name = 'RCB'`) candidates across **Gaia DR3** (`+ <=30"` neighbors), **AllWISE + 2MASS** (Harvard VizieR `II/328/allwise`), **10.5-year NEOWISE-R** (`149/153` with `>= 4` clean visits at `sep <= 3.0"` per exposure, W2 upper-limit safe, sub-Nyquist LS on `[366, 1000] d`, `0` errors), **ZTF DR** (`61/69` `dec > -28°`, diurnal/rational alias-masked LS, `0` errors), **Tisserand et al. (2020, 2022)**, and **AAVSO VSX** (`0` errors; `11` `VSX_GAIA_AUTO` auto-copies excluded from ground truth).
 
