@@ -24,12 +24,13 @@ Independent, reproducible, unit-tested open-data astronomy catalogs built with a
 | **10** | [`c010_gaia_agn_interlopers/`](c010_gaia_agn_interlopers/) | **Gaia DR3 Variable AGN Astrometric Interlopers** (`v1.0`, `N = 2,279` finite `≥3σ`) | **0** ZTF errors; drops **224** PostgreSQL `NaN >= 3.0` rows; finds **51.6%** (`1,177/2,279`) Gaia `≤30″` blends/halos; documents blazars w/ bogus PM (`MRK 501` `13.2σ`, `MRK 421`, `NGC 1275`); catches **141 pc WD `2534988314843345536`** labeled `z=1.57` QSO by *both* Gaia & DESI DR1! Blind DESI benchmark: `81.8%` acc, `83.3%` star prec | Published: [10.5281/zenodo.25522091](https://doi.org/10.5281/zenodo.25522091) |
 | **11** | [`c011_gaia_compact_companions/`](c011_gaia_compact_companions/) | **Gaia DR3 Compact Companion Candidates (`I/358/vcc`)** (`v1.0`, `N = 3,178` ZTF-visible of `6,306` all-sky) | **0** ZTF errors; **177** clean ellipsoidal compact-companion candidates (**168** absent from indep. VSX: `1` not in VSX + `167` Gaia auto-copies), **1,144** `EW/EA/EB` eclipsers, **141** pulsators/rotators, **1,583** blends/halos/aliases/FPs (**301** diurnal/rational aliases incl. `10/3 c/d`), **133** unresolved; **80.27%** (`1,330/1,657`) blind VSX contaminant rejection | Published: [10.5281/zenodo.25558480](https://doi.org/10.5281/zenodo.25558480) |
 | **12** | [`c012_wd_ultrashort_bls_sweep/`](c012_wd_ultrashort_bls_sweep/) | **0–200 pc WD Blind Sub-Day & Ultra-Short BLS/RFFT/LS Sweep** (`v1.0`, `N = 48,487` cached `n ≥ 60` WDs from C8+C9) | 100% local 3-engine search w/ real `pmra, pmdec` (**0** dropped); **`7/8`** controls recovered (`6` exact + `MGAB-V3780` `3×`; `WD 1856+534 b` outside `≤ 1 d` gate); **48** strong sub-day eclipsers (`P ≤ 1 d, n_in ≥ 4` dual-band), **201** candidate transits/eclipsers, **25** ironclad Baluev `FAP < 10⁻⁶` short-period pulsators/rotators (**162** rescued from prior `QUIET`, **249/274** absent from indep. VSX, incl. **G 49-7** `36.5 pc / 63.06 min` & **5 more unpublished WDs** in [VSX dossier](c012_wd_ultrashort_bls_sweep/reports/VSX_SUBMISSION_C012_6WDS.md)); kills **5,046** FPs | Published: [10.5281/zenodo.25558495](https://doi.org/10.5281/zenodo.25558495) |
+| **13** | [`c013_gaia_rcb_vetting/`](c013_gaia_rcb_vetting/) | **All-Sky Gaia DR3 ML R Coronae Borealis (`RCB`) Candidates** (`v1.0`, `N = 153`: `130` Gal, `21` LMC, `2` SMC) | `0` NEOWISE/ZTF/VSX errors; **107** confirmed/strong RCBs, **18** dusty DYPer/RVB/spectra (incl. `HH Per` `M_G=+3.76`), **14** Miras/SR/LPVs, **9** transients (`SN II`, `SN Ib`, `V2944/V2949 Oph`, `V5667/V5933 Sgr`), **5** dust-free (`J082415` 2014 5-mag dip!); blind **`78.6%`** RCB recovery & **`100%` (`12/12`)** non-LPV impostor rejection; documents **`pandas` `"NA"` → `NaN` trap** & audits 11 `VSX_GAIA_AUTO` | Ready for Zenodo upload (`gaia_dr3_allsky_rcb_vetting_v1.0.zip`) |
 
 ---
 
 ## Empirical Survey Traps & Anti-Artifact Recipes
 
-Across all **62,318 unique audited stars** (**65,448** star-catalog audits across `c001`–`c011`, plus **`48,487`** WDs deepened with 3-engine ultra-short BLS/RFFT/LS in `c012`), we documented and unit-tested **12 recurring systematic traps** that silently inject 20%–98.6% false positives (or silent ID/signal loss) into public **Gaia DR3**, **ZTF DR**, **DESI DR1**, **WISE**, and **AAVSO VSX** pipelines. **Full guide with formulas, Python/SQL snippets, and forensic figures:** [**`SURVEY_TRAPS_GUIDE.md`**](SURVEY_TRAPS_GUIDE.md).
+Across all **62,471 unique audited stars** (**65,601** star-catalog audits across `c001`–`c011` + `c013`, plus **`48,487`** WDs deepened with 3-engine ultra-short BLS/RFFT/LS in `c012`), we documented and unit-tested **13 recurring systematic traps** that silently inject 20%–98.6% false positives (or silent ID/label/signal loss) into public **Gaia DR3**, **ZTF DR**, **DESI DR1**, **WISE**, and **AAVSO VSX** pipelines. **Full guide with formulas, Python/SQL snippets, and forensic figures:** [**`SURVEY_TRAPS_GUIDE.md`**](SURVEY_TRAPS_GUIDE.md).
 
 | Trap | Survey(s) | Measured Impact | Quick Fix |
 |---|---|---|---|
@@ -45,6 +46,7 @@ Across all **62,318 unique audited stars** (**65,448** star-catalog audits acros
 | **PostgreSQL `NaN >= 3.0`, blazar PM & `redrock` QSO** | NOIRLab TAP + Gaia + DESI | **224** `NaN` rows (C10); **`MRK 501` `13.2σ` PM**; **141 pc WD** as `z=1.57` QSO | Bound SQL `< 1e9`, gate PM by `RUWE < 1.4`, cross-check `M_G` & `plx/pm` vs. `redrock` |
 | **`iterrows()` / `float64` rounding of 19-digit `source_id`** | Python / pandas (Gaia DR3) | Caught pre-run in C11 (**54%** missed joins, **1,664** self-matches); primary `source_id` **100% intact** across C1–C12 (4 nullable secondary ID cols in `float64`) | Parse IDs via Python `int`, never `iterrows()` on numeric DataFrames |
 | **`1/magerr²` deep-eclipse crushing & rational aliases** | ZTF DR + BLS / FFT | `CSS J1411` `SNR 29 → 156`, `ZTF J0038` `29 → 106` (C12); **7/8** controls; kills `1/6 f_sid` & `10/3 c/d` aliases | Homoscedastic `med_dy` + Baluev `log10(FAP) < -6` + `P ≤ 1 d` & `n_in ≥ 4` + rational/lunar alias mask |
+| **`pandas.read_csv` `"NA"` → `NaN` Classical Nova trap** | Python / pandas + AAVSO VSX | Silently erased **`V5667 Sgr`** & **`V5933 Sgr`** (`Type = "NA"`, Fast Classical Nova) in C13 | Always pass `keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"]` on VSX tables |
 
 ---
 
@@ -65,7 +67,8 @@ Across all **62,318 unique audited stars** (**65,448** star-catalog audits acros
 ├── c010_gaia_agn_interlopers/      # Color #10: Gaia DR3 variable AGN interlopers (16 tests)
 ├── c011_gaia_compact_companions/    # Color #11: Gaia DR3 compact companions I/358/vcc (19 tests)
 ├── c012_wd_ultrashort_bls_sweep/    # Color #12: 48,487 WD ultra-short BLS/RFFT/LS (24 tests)
-├── pytest.ini                         # Discovers all 172 offline unit tests across 12 colors
+├── c013_gaia_rcb_vetting/           # Color #13: 153 all-sky Gaia DR3 ML RCBs (14 tests)
+├── pytest.ini                         # Discovers all 186 offline unit tests across 13 colors
 ├── CITATION.cff                 # Standard software citation metadata
 ├── LICENSE                      # MIT License (code)
 └── requirements.txt             # Pinned Windows environment snapshot
@@ -77,7 +80,7 @@ Across all **62,318 unique audited stars** (**65,448** star-catalog audits acros
 
 ## Quickstart & Running Unit Tests
 
-All **172 mathematical and classification unit tests** across all 12 catalogs run completely offline:
+All **186 mathematical and classification unit tests** across all 13 catalogs run completely offline:
 
 ```bash
 python -m venv .venv

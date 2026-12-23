@@ -24,6 +24,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
 | **10** | PostgreSQL `NaN >= 3.0`, blazar PM & `redrock` QSO mislabels | NOIRLab TAP + Gaia + DESI DR1 | **224** `NaN` rows (C10); **`MRK 501` `13.2σ` PM**; **141 pc WD** as `z=1.57` QSO | Bound SQL `< 1e9`, require `RUWE < 1.4` for PM stars, sanity-check `M_G` & `plx/pm` vs. `redrock` | [C10 fig4](c010_gaia_agn_interlopers/figures/fig4_desi_blind_benchmark_and_traps.png), [C10 report](c010_gaia_agn_interlopers/reports/color10_final_report.md) |
 | **11** | `iterrows()` / `pd.to_numeric` rounding of 19-digit `source_id` | Python / pandas (Gaia DR3) | Pre-run C11: **54%** missed joins & **1,664** self-matches; primary `source_id` **100% intact** across C1–C12 (4 nullable secondary ID cols in `float64`) | Parse IDs strictly via Python `int`; assert `0` self-matches; avoid `iterrows()` on numeric frames | [C11 step1](c011_gaia_compact_companions/src/step1_fetch_catalogs.py), [C11 report](c011_gaia_compact_companions/reports/c011_final_report.md) |
 | **12** | Heteroscedastic `1/magerr²` deep-eclipse crushing & rational aliases | ZTF DR + BLS / FFT | `CSS J1411` `SNR 29 → 156`, `ZTF J0038` `29 → 106` (C12); **7/8** controls; kills `1/6 f_sid` & `10/3 c/d` aliases | Homoscedastic `med_dy` + Baluev `log10(FAP) < -6` + `P ≤ 1 d` & `n_in ≥ 4` + rational/lunar alias mask | [C12 math](c012_wd_ultrashort_bls_sweep/src/wd_bls_math.py), [C12 fig2](c012_wd_ultrashort_bls_sweep/figures/fig2_bls_snr_sde_and_lono.png) |
+| **13** | `pandas.read_csv()` `"NA"` → `NaN` Classical Nova trap | Python / pandas + AAVSO VSX | Silently corrupted **`V5667 Sgr`** & **`V5933 Sgr`** (`Type = "NA"`, Fast Classical Nova) into `NaN` (C13) | Pass `keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"]` on VSX TSV/CSV reads | [C13 report](c013_gaia_rcb_vetting/reports/c013_final_report.md), [C13 fig1](c013_gaia_rcb_vetting/figures/fig1_rcb_5bucket_breakdown.png) |
 
 ---
 
@@ -222,11 +223,19 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
   # Score top multi-band peaks by (is_multi_night, snr_lono, bls_snr) instead of raw snr alone!
   ```
 
+### 13. `pandas.read_csv()` Silent `"NA"` → `NaN` Corruption of AAVSO VSX Classical Novae
+- **What it looks like:** Confirmed fast classical novae (`Type = "NA"` in AAVSO VSX) silently turn into missing `NaN` labels when loading VSX TSV or CSV files with default `pandas.read_csv()`.
+- **Measured impact (Color #13, `N = 153` all-sky Gaia DR3 ML RCBs):** **`V5667 Sgr`** (`Gaia DR3 4064698332508537728`) and **`V5933 Sgr`** (`Gaia DR3 4064156754278144128`) retained `,NA,` intact in raw `vsx_rcb_matches.csv` yet loaded as `NaN` under default `pandas` settings, miscounting real classical novae as unclassified!
+- **Recipe:** Always disable pandas default NA strings when reading astronomical classification columns:
+  ```python
+  df = pd.read_csv(path, dtype={"vsx_type": str}, keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"])
+  ```
+
 ---
 
 ## Reproducing the Tests
 
-Every mathematical gate above is covered by **172 offline unit tests** across all 12 catalogs:
+Every mathematical gate above is covered by **186 offline unit tests** across all 13 catalogs:
 
 ```bash
 pip install pytest numpy scipy pandas astropy

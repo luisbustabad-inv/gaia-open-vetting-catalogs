@@ -1,0 +1,112 @@
+{
+  "n_total": 153,
+  "sky_regions": {
+    "GALACTIC": 130,
+    "LMC": 21,
+    "SMC": 2
+  },
+  "vsx_provenance": {
+    "VSX_INDEPENDENT": 141,
+    "VSX_GAIA_AUTO": 11,
+    "NOT_IN_VSX": 1
+  },
+  "n_vsx_na_preserved": 3,
+  "final_bucket_counts": {
+    "CONFIRMED_OR_STRONG_RCB": 107,
+    "CANDIDATE_DUSTY_DYPER_OR_RVB_NEEDING_SPECTRA": 18,
+    "PERIODIC_LPV_MIRA_OR_SR_CONTAMINANT": 14,
+    "TRANSIENT_SN_NOVA_OR_YSO_INTERLOPER": 9,
+    "DUSTFREE_BLENDED_OR_OPTICAL_ARTIFACT": 5
+  },
+  "blind_class_counts": {
+    "BLIND_RCB_LIKE": 96,
+    "BLIND_DUSTY_AMBIGUOUS": 25,
+    "BLIND_PERIODIC_LPV": 14,
+    "BLIND_DUSTFREE_NON_RCB": 9,
+    "BLIND_TRANSIENT_SN_NOVA": 7,
+    "BLIND_NEARBY_YSO_OR_DWARF": 2
+  },
+  "blind_benchmark": {
+    "indep_rcb_all_n": 99,
+    "indep_rcb_all_recovered": 77,
+    "indep_rcb_all_pct": 77.78,
+    "indep_rcb_clean_n": 98,
+    "indep_rcb_clean_recovered": 77,
+    "indep_rcb_clean_pct": 78.57,
+    "impostors_non_lpv_n": 12,
+    "impostors_non_lpv_rejected": 12,
+    "impostors_non_lpv_pct": 100.0,
+    "miras_lpv_n": 13,
+    "miras_lpv_rejected": 8,
+    "miras_lpv_pct": 61.54,
+    "all_non_rcb_n": 25,
+    "all_non_rcb_rejected": 20,
+    "all_non_rcb_pct": 80.0,
+    "family_breakdown": {
+      "Indep. RCB\n(excl. HH Per)": {
+        "n": 98,
+        "blind_rcb_like": 77,
+        "blind_rejected": 21,
+        "pct_rcb_like": 78.6,
+        "pct_rejected": 21.4
+      },
+      "SN / Novae\n(N, NA, SN)": {
+        "n": 6,
+        "blind_rcb_like": 0,
+        "blind_rejected": 6,
+        "pct_rcb_like": 0.0,
+        "pct_rejected": 100.0
+      },
+      "YSO / ROT /\nGCAS / *": {
+        "n": 6,
+        "blind_rcb_like": 0,
+        "blind_rejected": 6,
+        "pct_rcb_like": 0.0,
+        "pct_rejected": 100.0
+      },
+      "Miras / SR /\nLPVs": {
+        "n": 13,
+        "blind_rcb_like": 5,
+        "blind_rejected": 8,
+        "pct_rcb_like": 38.5,
+        "pct_rejected": 61.5
+      },
+      "DYPer / RVB\n(cousins)": {
+        "n": 9,
+        "blind_rcb_like": 4,
+        "blind_rejected": 5,
+        "pct_rcb_like": 44.4,
+        "pct_rejected": 55.6
+      }
+    }
+  },
+  "vsx_gaia_auto_audit": {
+    "n_total": 11,
+    "final_buckets": {
+      "CANDIDATE_DUSTY_DYPER_OR_RVB_NEEDING_SPECTRA": 4,
+      "CONFIRMED_OR_STRONG_RCB": 4,
+      "DUSTFREE_BLENDED_OR_OPTICAL_ARTIFACT": 2,
+      "PERIODIC_LPV_MIRA_OR_SR_CONTAMINANT": 1
+    },
+    "blind_classes": {
+      "BLIND_RCB_LIKE": 5,
+      "BLIND_DUSTY_AMBIGUOUS": 3,
+      "BLIND_DUSTFREE_NON_RCB": 2,
+      "BLIND_PERIODIC_LPV": 1
+    }
+  },
+  "n_unvetted_strong_rcb_discoveries": 8,
+  "unvetted_strong_rcb_ids": [
+    "4103018546131501184",
+    "5962697118452441088",
+    "2083760150252527104",
+    "5958492040579687168",
+    "5255601809101588096",
+    "4110411314342811776",
+    "5845550927709092352",
+    "5963691390536273536"
+  ],
+  "n_gaia_nbr_6arcsec_blends": 120,
+  "n_tisserand2020_matches": 43,
+  "n_tisserand2022_matches": 2
+}
