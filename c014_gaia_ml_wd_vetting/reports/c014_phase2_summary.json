@@ -1,0 +1,253 @@
+{
+  "n_total": 910,
+  "vsx_provenance": {
+    "VSX_GAIA_AUTO": 772,
+    "VSX_INDEPENDENT": 132,
+    "NOT_IN_VSX": 6
+  },
+  "final_bucket_counts": {
+    "CONFIRMED_OR_STRONG_WD_PULSATOR": 237,
+    "CONFIRMED_OR_STRONG_WD_BINARY_ROTATOR_OR_CV": 105,
+    "LUMINOUS_HOT_SUBDWARF_OR_NON_WD_INTERLOPER": 88,
+    "BLENDED_HALO_OR_UNCONFIRMED_FLAT_FP": 359,
+    "LOW_ZTF_SOUTHERN_OR_UNRESOLVED_WD_CANDIDATE": 121
+  },
+  "blind_class_counts": {
+    "BLIND_FLAT_NON_VARIABLE": 285,
+    "BLIND_STRIP_MULTIMODE_PULSATOR": 144,
+    "BLIND_LOW_OR_NO_ZTF": 118,
+    "BLIND_ORBITAL_ECL_ROT_OR_CV": 104,
+    "BLIND_LUMINOUS_NON_WD": 91,
+    "BLIND_BLENDED_OR_HALO": 88,
+    "BLIND_COHERENT_PULSATOR": 61,
+    "BLIND_OFFSTRIP_VAR_UNRESOLVED": 19
+  },
+  "instability_strip_counts": {
+    "DAV_ZZ_CETI": 397,
+    "OFF_STRIP_WD": 352,
+    "LUMINOUS_NON_WD": 80,
+    "DBV_V777_HER": 63,
+    "GW_VIR_DOV": 18
+  },
+  "blind_benchmark": {
+    "guidry21_n": 65,
+    "guidry21_puls_recovered": 55,
+    "guidry21_puls_pct": 84.62,
+    "guidry21_var_recovered": 64,
+    "guidry21_var_pct": 98.46,
+    "indep_zz_n": 54,
+    "indep_zz_puls_recovered": 38,
+    "indep_zz_puls_pct": 70.37,
+    "indep_zz_var_recovered": 44,
+    "indep_zz_var_pct": 81.48,
+    "indep_orb_cv_rot_dsct_n": 31,
+    "indep_orb_cv_rot_dsct_recovered": 26,
+    "indep_orb_cv_rot_dsct_pct": 83.87,
+    "indep_orb_cv_rot_dsct_var_recovered": 30,
+    "indep_orb_cv_rot_dsct_var_pct": 96.77,
+    "geier20_hotsd_n": 23,
+    "geier20_hotsd_rejected": 23,
+    "geier20_hotsd_pct": 100.0
+  },
+  "unvetted_discoveries": {
+    "n_unvetted_total": 778,
+    "n_unvetted_coherent_pulsators": 41,
+    "n_unvetted_strip_multimode": 118,
+    "n_unvetted_orb_ecl_rot_cv": 67,
+    "n_unvetted_flat_fp": 271,
+    "n_unvetted_blended_halo": 81,
+    "n_unvetted_luminous_non_wd": 75,
+    "top_15_coherent_pulsators": [
+      {
+        "source_id": "6844375121726139520",
+        "phot_g_mean_mag": 16.41,
+        "abs_mag_g": 13.58,
+        "gf21_teff_h": 7914.0,
+        "instability_strip": "OFF_STRIP_WD",
+        "ztf_puls_period_s": 637.71,
+        "ztf_puls_amp_mag": 0.0436,
+        "ztf_puls_log10_fap": -195.8,
+        "ztf_chi2_trim_comb": 6.11,
+        "c012_bucket": "CONFIRMED_SHORT_PERIOD_PULSATOR_OR_ELLIPSOIDAL"
+      },
+      {
+        "source_id": "4491980748701631616",
+        "phot_g_mean_mag": 16.15,
+        "abs_mag_g": 11.7,
+        "gf21_teff_h": 11753.0,
+        "instability_strip": "DAV_ZZ_CETI",
+        "ztf_puls_period_s": 260.19,
+        "ztf_puls_amp_mag": 0.0185,
+        "ztf_puls_log10_fap": -186.9,
+        "ztf_chi2_trim_comb": 2.54,
+        "c012_bucket": ""
+      },
+      {
+        "source_id": "362222801417874816",
+        "phot_g_mean_mag": 16.31,
+        "abs_mag_g": 10.75,
+        "gf21_teff_h": 10486.0,
+        "instability_strip": "DAV_ZZ_CETI",
+        "ztf_puls_period_s": 472.37,
+        "ztf_puls_amp_mag": 0.0162,
+        "ztf_puls_log10_fap": -138.2,
+        "ztf_chi2_trim_comb": 2.29,
+        "c012_bucket": "FALSE_POSITIVE_ALIAS_BLEND_OR_SINGLE_NIGHT"
+      },
+      {
+        "source_id": "436085007572835072",
+        "phot_g_mean_mag": 16.3,
+        "abs_mag_g": 11.78,
+        "gf21_teff_h": 12058.0,
+        "instability_strip": "DAV_ZZ_CETI",
+        "ztf_puls_period_s": 361.81,
+        "ztf_puls_amp_mag": 0.0212,
+        "ztf_puls_log10_fap": -121.1,
+        "ztf_chi2_trim_comb": 2.99,
+        "c012_bucket": "FALSE_POSITIVE_ALIAS_BLEND_OR_SINGLE_NIGHT"
+      },
+      {
+        "source_id": "3161618477052648192",
+        "phot_g_mean_mag": 17.4,
+        "abs_mag_g": 13.55,
+        "gf21_teff_h": 7595.0,
+        "instability_strip": "OFF_STRIP_WD",
+        "ztf_puls_period_s": 1733.58,
+        "ztf_puls_amp_mag": 0.0272,
+        "ztf_puls_log10_fap": -114.3,
+        "ztf_chi2_trim_comb": 2.12,
+        "c012_bucket": "CONFIRMED_SHORT_PERIOD_PULSATOR_OR_ELLIPSOIDAL"
+      },
+      {
+        "source_id": "1747832062024486912",
+        "phot_g_mean_mag": 16.42,
+        "abs_mag_g": 11.85,
+        "gf21_teff_h": 11311.0,
+        "instability_strip": "DAV_ZZ_CETI",
+        "ztf_puls_period_s": 305.53,
+        "ztf_puls_amp_mag": 0.0247,
+        "ztf_puls_log10_fap": -104.4,
+        "ztf_chi2_trim_comb": 4.75,
+        "c012_bucket": ""
+      },
+      {
+        "source_id": "3937174946624964224",
+        "phot_g_mean_mag": 16.28,
+        "abs_mag_g": 11.74,
+        "gf21_teff_h": 12112.0,
+        "instability_strip": "DAV_ZZ_CETI",
+        "ztf_puls_period_s": 257.77,
+        "ztf_puls_amp_mag": 0.0229,
+        "ztf_puls_log10_fap": -101.3,
+        "ztf_chi2_trim_comb": 3.23,
+        "c012_bucket": "FALSE_POSITIVE_ALIAS_BLEND_OR_SINGLE_NIGHT"
+      },
+      {
+        "source_id": "1215329685816059520",
+        "phot_g_mean_mag": 17.2,
+        "abs_mag_g": 11.79,
+        "gf21_teff_h": 11289.0,
+        "instability_strip": "DAV_ZZ_CETI",
+        "ztf_puls_period_s": 275.0,
+        "ztf_puls_amp_mag": 0.0205,
+        "ztf_puls_log10_fap": -94.9,
+        "ztf_chi2_trim_comb": 2.17,
+        "c012_bucket": "FALSE_POSITIVE_ALIAS_BLEND_OR_SINGLE_NIGHT"
+      },
+      {
+        "source_id": "1669095729418204416",
+        "phot_g_mean_mag": 16.12,
+        "abs_mag_g": 11.28,
+        "gf21_teff_h": 12776.0,
+        "instability_strip": "DAV_ZZ_CETI",
+        "ztf_puls_period_s": 282.65,
+        "ztf_puls_amp_mag": 0.0081,
+        "ztf_puls_log10_fap": -84.5,
+        "ztf_chi2_trim_comb": 1.58,
+        "c012_bucket": "FALSE_POSITIVE_ALIAS_BLEND_OR_SINGLE_NIGHT"
+      },
+      {
+        "source_id": "2861452348130844160",
+        "phot_g_mean_mag": 16.81,
+        "abs_mag_g": 11.85,
+        "gf21_teff_h": 23579.0,
+        "instability_strip": "DBV_V777_HER",
+        "ztf_puls_period_s": 1389.23,
+        "ztf_puls_amp_mag": 0.0324,
+        "ztf_puls_log10_fap": -84.0,
+        "ztf_chi2_trim_comb": 3.35,
+        "c012_bucket": ""
+      },
+      {
+        "source_id": "4250461749665556224",
+        "phot_g_mean_mag": 16.46,
+        "abs_mag_g": 11.9,
+        "gf21_teff_h": 11389.0,
+        "instability_strip": "DAV_ZZ_CETI",
+        "ztf_puls_period_s": 205.74,
+        "ztf_puls_amp_mag": 0.0143,
+        "ztf_puls_log10_fap": -74.8,
+        "ztf_chi2_trim_comb": 2.22,
+        "c012_bucket": ""
+      },
+      {
+        "source_id": "2724714646854018048",
+        "phot_g_mean_mag": 17.5,
+        "abs_mag_g": 10.42,
+        "gf21_teff_h": 22135.0,
+        "instability_strip": "DBV_V777_HER",
+        "ztf_puls_period_s": 280.26,
+        "ztf_puls_amp_mag": 0.0195,
+        "ztf_puls_log10_fap": -49.6,
+        "ztf_chi2_trim_comb": 2.01,
+        "c012_bucket": ""
+      },
+      {
+        "source_id": "3302538209462061696",
+        "phot_g_mean_mag": 17.07,
+        "abs_mag_g": 11.3,
+        "gf21_teff_h": 34058.0,
+        "instability_strip": "OFF_STRIP_WD",
+        "ztf_puls_period_s": 1747.99,
+        "ztf_puls_amp_mag": 0.0748,
+        "ztf_puls_log10_fap": -44.1,
+        "ztf_chi2_trim_comb": 16.09,
+        "c012_bucket": "CANDIDATE_SHALLOW_TRANSIT_OR_ECLIPSER"
+      },
+      {
+        "source_id": "3166867511205072128",
+        "phot_g_mean_mag": 17.22,
+        "abs_mag_g": 11.82,
+        "gf21_teff_h": 11512.0,
+        "instability_strip": "DAV_ZZ_CETI",
+        "ztf_puls_period_s": 453.66,
+        "ztf_puls_amp_mag": 0.0185,
+        "ztf_puls_log10_fap": -40.5,
+        "ztf_chi2_trim_comb": 3.02,
+        "c012_bucket": "FALSE_POSITIVE_ALIAS_BLEND_OR_SINGLE_NIGHT"
+      },
+      {
+        "source_id": "192370146377407872",
+        "phot_g_mean_mag": 17.46,
+        "abs_mag_g": 11.55,
+        "gf21_teff_h": 11882.0,
+        "instability_strip": "DAV_ZZ_CETI",
+        "ztf_puls_period_s": 301.47,
+        "ztf_puls_amp_mag": 0.0156,
+        "ztf_puls_log10_fap": -33.1,
+        "ztf_chi2_trim_comb": 1.82,
+        "c012_bucket": "FALSE_POSITIVE_ALIAS_BLEND_OR_SINGLE_NIGHT"
+      }
+    ]
+  },
+  "n_dsct_mislabeled_wds": 4,
+  "dsct_mislabeled_wd_ids": [
+    "2043899619620928000",
+    "2206722349507123456",
+    "2191618770599895296",
+    "2095490942878080256"
+  ],
+  "n_halo_contaminated_total": 94,
+  "n_sirius_like_companions": 35,
+  "n_flat_clean_ztf": 285
+}

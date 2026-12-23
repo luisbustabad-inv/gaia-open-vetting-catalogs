@@ -2,7 +2,7 @@
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353)) · **GitHub:** [@luisbustabad-inv](https://github.com/luisbustabad-inv)  
 **License:** CC-BY 4.0 (documentation & figures) · MIT (linked code & tests)  
-**Empirical basis:** **62,471 unique audited stars** (**65,601** star-catalog audits across [Colors #1–#11](README.md) + Color #13, plus **`48,487`** `0–200 pc` WDs deepened via 3-engine ultra-short BLS/RFFT/LS in Color #12; `0` SNAD ZTF DR download errors across Colors #8–#11 and Color #13).
+**Empirical basis:** **62,839 unique audited stars** (**66,511** star-catalog audits across [Colors #1–#11](README.md), Color #13, and Color #14, plus **`48,487`** `0–200 pc` WDs deepened via 3-engine ultra-short BLS/RFFT/LS in Color #12; `0` SNAD ZTF DR download errors across Colors #8–#11, #13, and #14).
 
 Large public and machine-learning astronomy catalogs maximize recall at the expense of **20%–98.6% false positives**. This standalone guide collects **13 recurring, empirically quantified systematic traps** uncovered while vetting stars one by one across **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **GALEX**, **AAVSO VSX**, Python/pandas 64-bit ID and `"NA"` parsing, and heteroscedastic BLS/FFT weighting—together with the exact, unit-tested recipes that neutralize each trap.
 
@@ -235,7 +235,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
 
 ## Reproducing the Tests
 
-Every mathematical gate above is covered by **190 offline unit tests** across all 13 catalogs:
+Every mathematical gate above is covered by **208 offline unit tests** across all 14 catalogs:
 
 ```bash
 pip install pytest numpy scipy pandas astropy
@@ -246,7 +246,7 @@ pytest -q
 
 ## Resumen en Español
 
-Esta guía reúne las **13 trampas sistemáticas reales** descubiertas y cuantificadas al revisar **65.601 auditorías estrella-catálogo** (**62.471 estrellas únicas**, más el barrido ultradenso de **`48.487`** enanas blancas en Color #12) entre **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **AAVSO VSX**, el manejo de IDs de 64 bits y etiquetas `"NA"` en `pandas`, y la ponderación `1/magerr²` en BLS, junto con las recetas exactas (y probadas con **190 tests automáticos**) para neutralizarlas:
+Esta guía reúne las **13 trampas sistemáticas reales** descubiertas y cuantificadas al revisar **66.511 auditorías estrella-catálogo** (**62.839 estrellas únicas**, más el barrido ultradenso de **`48.487`** enanas blancas en Color #12) entre **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **AAVSO VSX**, el manejo de IDs de 64 bits y etiquetas `"NA"` en `pandas`, y la ponderación `1/magerr²` en BLS, junto con las recetas exactas (y probadas con **208 tests automáticos**) para neutralizarlas:
 
 1. **Sesgo heterocedástico en el límite de ZTF (`G ≥ 19`):** `4.549` falsas erupciones eliminadas acotando el error de brillo con `max(raw_err, med_err)` y exigiendo `χ²ᵣ ≥ 3.0`.
 2. **Destellos de 1 solo fotograma (asteroides, satélites, rayos cósmicos):** `187` falsos estallidos eliminados en Color #9 con `χ²ₜᵣᵢₘ` (quitando los 2 puntos más extremos).
