@@ -36,14 +36,28 @@ def _md5_file(path: Path) -> str:
 def main() -> None:
     """Assemble ``gaia_dr3_allsky_rcb_vetting_v1.0.zip`` with manifest and metadata."""
     REL_DIR.mkdir(parents=True, exist_ok=True)
+    p1 = json.loads((C13_DIR / "data" / "processed" / "phase1_summary.json").read_text(encoding="utf-8"))
     p2 = json.loads((C13_DIR / "reports" / "c013_phase2_summary.json").read_text(encoding="utf-8"))
+    fc = p1["fetch_coverage"]
     bc = p2["final_bucket_counts"]
     bb = p2["blind_benchmark"]
 
     rel_readme = [
         "# Complete All-Sky Multi-Survey Audit of Gaia DR3 ML R Coronae Borealis Candidates (v1.0)",
         "",
-        f"Audits all **{p2['n_total']}** all-sky `gaiadr3.vari_classifier_result` (`best_class_name = 'RCB'`) candidates across Gaia DR3 (+ `<=30\"` neighbors), AllWISE + 2MASS, 10.5-year NEOWISE-R, unclipped ZTF DR (`dec > -28°`), Tisserand et al. (2020, 2022), and Harvard VizieR AAVSO VSX.",
+        f"Audits all **{p2['n_total']}** all-sky `gaiadr3.vari_classifier_result` (`best_class_name = 'RCB'`) candidates across Gaia DR3 (+ `<=30\"` neighbors), AllWISE + 2MASS (Harvard VizieR `II/328/allwise`), 10.5-year NEOWISE-R (`sep <= 3.0\"` per exposure, W2 upper-limit safe, sub-Nyquist LS on `[366, 1000] d`), unclipped ZTF DR (`dec > -28°`, diurnal alias-masked LS), Tisserand et al. (2020, 2022), and Harvard VizieR AAVSO VSX.",
+        "",
+        "## Important Note When Reading `color13_rcb_master.csv` in Python/pandas",
+        "AAVSO VSX uses **`Type = \"NA\"`** for Fast Classical Novae (`V5667 Sgr` and `V5933 Sgr`). Default `pandas.read_csv()` silently parses `\"NA\"` as missing `NaN`! Always load the table with:",
+        "```python",
+        "import pandas as pd",
+        "df = pd.read_csv(",
+        "    \"data/processed/color13_rcb_master.csv\",",
+        "    dtype={\"source_id\": str, \"vsx_name\": str, \"vsx_type\": str},",
+        "    keep_default_na=False,",
+        "    na_values=[\"\", \"null\", \"NULL\", \"nan\", \"NaN\"],",
+        ")",
+        "```",
         "",
         "- Author: Bustabad Alonso, Luis (ORCID: 0009-0007-7015-0353)",
         "- License: CC-BY 4.0 (data, figures, reports) / MIT (code, tests)",
@@ -61,7 +75,7 @@ def main() -> None:
                 f"R Coronae Borealis (RCB) candidates (gaiadr3.vari_classifier_result; {p2['sky_regions'].get('GALACTIC', 0)} Galactic, "
                 f"{p2['sky_regions'].get('LMC', 0)} LMC, {p2['sky_regions'].get('SMC', 0)} SMC) using Gaia DR3 astrometry and "
                 f"<=30\" neighbor blends, AllWISE + 2MASS colors, 10.5-year NEOWISE-R visit-median light curves "
-                f"(151/153 with >=4 visits, 0 errors), unclipped ZTF DR photometry for dec > -28 deg (61/69 with data, 0 errors), "
+                f"(sep <= 3.0\" per exposure, W2 upper-limit safe, sub-Nyquist LS on [366, 1000] d; {fc['neowise_ge4_visits']}/{p2['n_total']} with >=4 visits, 0 errors), unclipped ZTF DR photometry for dec > -28 deg ({fc['ztf_with_points']}/{fc['ztf_in_footprint_dec_gt_m28']} with data, diurnal alias-masked LS, 0 errors), "
                 f"Tisserand et al. (2020, 2022), and Harvard VizieR AAVSO VSX (strictly excluding 11 VSX_GAIA_AUTO auto-copies from ground truth). "
                 f"Separates: {bc.get('CONFIRMED_OR_STRONG_RCB', 0)} confirmed/strong RCBs, "
                 f"{bc.get('CANDIDATE_DUSTY_DYPER_OR_RVB_NEEDING_SPECTRA', 0)} dusty DYPer/RVB/ambiguous candidates needing spectra (incl. HH Per luminosity outlier), "

@@ -27,6 +27,7 @@ from rcb_vetting_math import (
     compute_neowise_metrics,
     compute_ztf_rcb_metrics,
     in_magellanic_cloud,
+    is_diurnal_alias,
     propagate_ra_dec,
     sanitize_json,
 )
@@ -67,10 +68,10 @@ def test_classify_vsx_provenance_variants() -> None:
 
 
 def test_neowise_metrics_filters_moon_masked_and_detects_mira() -> None:
-    """NEOWISE analyzer should drop moon-masked frames and return high R^2 for a pure Mira sinusoid."""
+    """NEOWISE analyzer should drop moon-masked frames and recover a sub-Nyquist Mira sinusoid."""
     rows = []
     mjds_base = 57000.0 + np.arange(14) * 182.625
-    period = 310.0
+    period = 420.0
     for mv in mjds_base:
         val = 8.0 + 1.1 * np.sin(2.0 * np.pi * (mv - 57000.0) / period)
         for k in range(4):
@@ -100,6 +101,7 @@ def test_neowise_metrics_filters_moon_masked_and_detects_mira() -> None:
     res = compute_neowise_metrics(pd.DataFrame(rows))
     assert res["n_neo_obs"] == 14 * 4
     assert res["n_neo_visits"] == 14
+    assert 366.0 <= res["neo_ls_period_d"] <= 1000.0
     assert res["neo_ls_r2"] > 0.90
     assert math.isclose(res["neo_w1w2_med"], 1.2, abs_tol=0.05)
 
@@ -234,3 +236,113 @@ def test_ztf_empty_returns_zero_counts() -> None:
     res = compute_ztf_rcb_metrics(pd.DataFrame(), 0.0, 0.0, 0.0, 0.0)
     assert res["n_ztf_tot"] == 0
     assert math.isnan(res["ztf_max_fade_r"])
+
+
+def test_neowise_metrics_rejects_outer_cone_neighbors_gt_3arcsec() -> None:
+    """Per-exposure sep <= 3.0 arcsec filter must reject outer-cone neighbors after PM propagation."""
+    ra_g, dec_g, pmra, pmdec = 150.0, -30.0, 120.0, -80.0
+    rows = []
+    for mv in (57000.0, 57200.0, 57400.0, 57600.0):
+        ra_e, dec_e = propagate_ra_dec(ra_g, dec_g, pmra, pmdec, 57388.5, mv)
+        # Target detections within 1.0 arcsec (W1 = 8.5)
+        for k in range(4):
+            rows.append({
+                "ra": ra_e + (0.6 / 3600.0) / math.cos(math.radians(dec_e)),
+                "dec": dec_e,
+                "mjd": mv + k * 0.05,
+                "w1mpro": 8.5, "w1sigmpro": 0.02,
+                "w2mpro": 7.5, "w2sigmpro": 0.02,
+                "qual_frame": 5, "qi_fact": 1, "saa_sep": 20, "moon_masked": "00",
+            })
+        # Outer-cone neighbor at 4.5 arcsec (W1 = 15.0) must be discarded.
+        rows.append({
+            "ra": ra_e,
+            "dec": dec_e + 4.5 / 3600.0,
+            "mjd": mv + 0.5,
+            "w1mpro": 15.0, "w1sigmpro": 0.05,
+            "w2mpro": 14.0, "w2sigmpro": 0.05,
+            "qual_frame": 5, "qi_fact": 1, "saa_sep": 20, "moon_masked": "00",
+        })
+    res = compute_neowise_metrics(
+        pd.DataFrame(rows), ra_g=ra_g, dec_g=dec_g, pmra=pmra, pmdec=pmdec, max_sep_arcsec=3.0
+    )
+    assert res["n_neo_obs"] == 16
+    assert res["n_neo_visits"] == 4
+    assert math.isclose(res["neo_w1_med"], 8.5, abs_tol=1e-6)
+
+
+def test_neowise_metrics_w2_upper_limit_censoring_preserves_w1_visits() -> None:
+    """W2 upper limits must not drop clean W1 visits or bias dust classification when AllWISE is dust-free."""
+    rows = []
+    for i in range(16):
+        mv = 57000.0 + i * 182.625
+        has_w2_det = i < 8
+        for k in range(4):
+            rows.append({
+                "mjd": mv + k * 0.05,
+                "w1mpro": 12.0 if not has_w2_det else 11.2,
+                "w1sigmpro": 0.03,
+                "w2mpro": 11.5 if not has_w2_det else 10.7,
+                "w2sigmpro": float("nan") if not has_w2_det else 0.04,
+                "qual_frame": 5, "qi_fact": 1, "saa_sep": 20, "moon_masked": "00",
+            })
+    res = compute_neowise_metrics(pd.DataFrame(rows))
+    assert res["n_neo_visits"] == 16
+    assert res["n_neo_w2_visits"] == 8
+    assert math.isclose(res["neo_w2_det_frac"], 0.5, abs_tol=1e-6)
+    assert math.isclose(res["neo_w1w2_med"], 0.5, abs_tol=1e-6)
+    row = dict(
+        res,
+        w1_w2=-0.30,
+        w2_w3=3.85,
+        range_mag_g_fov=4.2,
+        skewness_mag_g_fov=0.36,
+    )
+    assert classify_blind_rcb_physics(row)[0] == "BLIND_DUSTFREE_NON_RCB"
+
+
+def test_neowise_eruptive_decay_blocks_strong_rcb_promotion() -> None:
+    """A one-shot IR rise followed by unbroken multi-year monotonic decay must stay in spectra bucket."""
+    mags = [10.3, 9.2, 7.5] + list(np.linspace(7.55, 8.55, 15))
+    rows = []
+    for i, w1 in enumerate(mags):
+        mv = 56700.0 + i * 182.625
+        for k in range(4):
+            rows.append({
+                "mjd": mv + k * 0.05,
+                "w1mpro": w1, "w1sigmpro": 0.02,
+                "w2mpro": w1 - 1.1, "w2sigmpro": 0.02,
+                "qual_frame": 5, "qi_fact": 1, "saa_sep": 20, "moon_masked": "00",
+            })
+    res = compute_neowise_metrics(pd.DataFrame(rows))
+    assert res["neo_is_eruptive_decay"] is True
+    auto_erupt = dict(
+        res,
+        vsx_provenance="VSX_GAIA_AUTO",
+        vsx_type="RCB",
+        t2022_match=False,
+        w1_w2=1.24,
+        w2_w3=1.55,
+        range_mag_g_fov=4.67,
+        skewness_mag_g_fov=3.87,
+        parallax_over_error=0.5,
+        abs_mag_g=float("nan"),
+    )
+    fb, bc, _ = classify_final_rcb_bucket(auto_erupt)
+    assert bc == "BLIND_DUSTY_AMBIGUOUS"
+    assert fb == BUCKET_CANDIDATE_DUSTY_SPECTRA
+
+
+def test_ztf_metrics_masks_diurnal_aliases() -> None:
+    """Diurnal alias mask should flag solar/sidereal aliases while preserving genuine frequencies."""
+    test_f = np.array([1.0 / 3.0, 0.5, 1.0, 1.002738, 2.0, 0.15, 4.35])
+    masked = is_diurnal_alias(test_f)
+    assert list(masked) == [True, True, True, True, True, False, False]
+
+    rng = np.random.default_rng(42)
+    t = 58500.0 + np.arange(80) + rng.uniform(-0.02, 0.02, size=80)
+    y = 16.0 + 0.4 * np.sin(2.0 * np.pi * 1.0 * t)
+    df = pd.DataFrame({"oid": 1, "mjd": t, "mag": y, "magerr": 0.03, "catflags": 0, "filtercode": "zr"})
+    res = compute_ztf_rcb_metrics(df, 100.0, 20.0, 0.0, 0.0)
+    assert math.isfinite(res["ztf_ls_period_d"])
+    assert not bool(is_diurnal_alias(np.array([1.0 / res["ztf_ls_period_d"]]))[0])

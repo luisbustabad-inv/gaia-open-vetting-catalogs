@@ -25,6 +25,7 @@ from rcb_vetting_math import (
     BUCKET_PERIODIC_LPV_MIRA,
     BUCKET_TRANSIENT_SN_NOVA_YSO,
     GAIA_DR3_EPOCH_MJD,
+    _is_unmasked_moon,
     angular_sep_arcsec,
     propagate_ra_dec,
 )
@@ -60,17 +61,32 @@ BUCKET_LABELS = {
 }
 
 
-def _load_neowise_visits(source_id: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Load clean NEOWISE-R semi-annual visit medians (yr, W1, W2) for plotting."""
+def _load_neowise_visits(
+    row: dict[str, Any],
+    max_sep_arcsec: float = 3.0,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Load clean NEOWISE-R semi-annual visit medians matching ``compute_neowise_metrics``.
+
+    Returns ``(yrs, w1_med, w2_det_med, w2_ul_med)`` where ``w2_det_med`` holds real W2
+    detections (``>= 3`` frames with ``w2sigmpro > 0``) and ``w2_ul_med`` holds upper-limit
+    W2 values for visits lacking ``>= 3`` formal W2 detections.
+    """
+    source_id = str(row["source_id"])
     p = NEO_DIR / f"{source_id}.csv"
+    empty = (np.array([]), np.array([]), np.array([]), np.array([]))
     if not p.exists():
-        return np.array([]), np.array([]), np.array([])
+        return empty
     df = pd.read_csv(p)
-    if df.empty or not {"mjd", "w1mpro", "w2mpro"}.issubset(df.columns):
-        return np.array([]), np.array([]), np.array([])
-    for col in ("mjd", "w1mpro", "w2mpro"):
+    if df.empty or not {"mjd", "w1mpro", "w1sigmpro", "w2mpro", "w2sigmpro"}.issubset(df.columns):
+        return empty
+    for col in ("mjd", "w1mpro", "w1sigmpro", "w2mpro", "w2sigmpro"):
         df[col] = pd.to_numeric(df[col], errors="coerce")
-    m = np.isfinite(df["mjd"]) & np.isfinite(df["w1mpro"]) & np.isfinite(df["w2mpro"])
+    m = (
+        np.isfinite(df["mjd"])
+        & np.isfinite(df["w1mpro"])
+        & np.isfinite(df["w1sigmpro"])
+        & (df["w1sigmpro"] > 0.0)
+    )
     if "qual_frame" in df.columns:
         m &= pd.to_numeric(df["qual_frame"], errors="coerce").fillna(0) > 0
     if "qi_fact" in df.columns:
@@ -78,20 +94,40 @@ def _load_neowise_visits(source_id: str) -> tuple[np.ndarray, np.ndarray, np.nda
     if "saa_sep" in df.columns:
         m &= pd.to_numeric(df["saa_sep"], errors="coerce").fillna(0) > 0
     if "moon_masked" in df.columns:
-        m &= df["moon_masked"].map(lambda v: str(v).strip() in ("", "0", "00", "0000") or str(v).strip().startswith("00"))
+        m &= df["moon_masked"].map(_is_unmasked_moon)
+    if {"ra", "dec"}.issubset(df.columns):
+        ra_g = float(row["ra"])
+        dec_g = float(row["dec"])
+        pmra = float(row["pmra"]) if pd.notna(row.get("pmra")) else 0.0
+        pmdec = float(row["pmdec"]) if pd.notna(row.get("pmdec")) else 0.0
+        ra_pts = pd.to_numeric(df["ra"], errors="coerce").to_numpy(float)
+        dec_pts = pd.to_numeric(df["dec"], errors="coerce").to_numpy(float)
+        re, de = propagate_ra_dec(ra_g, dec_g, pmra, pmdec, GAIA_DR3_EPOCH_MJD, df["mjd"].to_numpy(float))
+        sep = angular_sep_arcsec(ra_pts, dec_pts, re, de)
+        m &= np.isfinite(sep) & (sep <= float(max_sep_arcsec))
     df = df[m].sort_values("mjd").reset_index(drop=True)
     if df.empty:
-        return np.array([]), np.array([]), np.array([])
+        return empty
     mjds = df["mjd"].to_numpy(float)
     vid = np.cumsum(np.diff(mjds, prepend=mjds[0]) > 30.0)
-    yrs, w1s, w2s = [], [], []
+    yrs, w1s, w2_det, w2_ul = [], [], [], []
     for _, grp in df.groupby(vid, sort=True):
-        if len(grp) >= 2:
-            mjd_med = float(np.median(grp["mjd"].to_numpy(float)))
-            yrs.append(2000.0 + (mjd_med - 51544.5) / 365.25)
-            w1s.append(float(np.median(grp["w1mpro"].to_numpy(float))))
-            w2s.append(float(np.median(grp["w2mpro"].to_numpy(float))))
-    return np.asarray(yrs), np.asarray(w1s), np.asarray(w2s)
+        if len(grp) < 3:
+            continue
+        mjd_med = float(np.median(grp["mjd"].to_numpy(float)))
+        yrs.append(2000.0 + (mjd_med - 51544.5) / 365.25)
+        w1s.append(float(np.median(grp["w1mpro"].to_numpy(float))))
+        w2_arr = grp["w2mpro"].to_numpy(float)
+        e2_arr = grp["w2sigmpro"].to_numpy(float)
+        ok2 = np.isfinite(w2_arr) & np.isfinite(e2_arr) & (e2_arr > 0.0)
+        if int(ok2.sum()) >= 3:
+            w2_det.append(float(np.median(w2_arr[ok2])))
+            w2_ul.append(float("nan"))
+        else:
+            w2_det.append(float("nan"))
+            fin2 = np.isfinite(w2_arr)
+            w2_ul.append(float(np.median(w2_arr[fin2])) if np.any(fin2) else float("nan"))
+    return np.asarray(yrs), np.asarray(w1s), np.asarray(w2_det), np.asarray(w2_ul)
 
 
 def _load_ztf_clean(row: dict[str, Any]) -> pd.DataFrame:
@@ -212,10 +248,10 @@ def make_fig2(df: pd.DataFrame) -> None:
 
     # Highlight key forensic stars
     callouts_w = [
-        ("4171909821491719680", "4171...9680\n(Auto Impostor\nR²=0.991)", (-0.75, 0.14)),
+        ("4171909821491719680", "4171...9680\n(Auto Dust-Free\nW2 ULs)", (-0.75, 0.14)),
         ("5272719079135450880", "ASASSN-V\nJ082415 (ROT)", (-0.05, -0.35)),
         ("204179897691844096", "HH Per\n(MG=+3.76)", (2.82, 0.90)),
-        ("5255601809101588096", "5255...8096\n(Auto RCB)", (2.15, 1.48)),
+        ("5255601809101588096", "5255...8096\n(2015 Eruption\nNeeds Spectra)", (2.05, 1.48)),
     ]
     for sid, txt, (tx, ty) in callouts_w:
         r = df[df["source_id"] == sid]
@@ -250,7 +286,7 @@ def make_fig2(df: pd.DataFrame) -> None:
         ax1.scatter(sk[ok], rg[ok], s=42, color=BUCKET_COLORS[b], edgecolor="#111111", linewidth=0.35, alpha=0.88, zorder=3)
 
     callouts_s = [
-        ("4122623903580674432", "V2944 Oph (N)", (-2.25, 8.55)),
+        ("4122623903580674432", "V2944 Oph (N)", (-0.82, 9.95)),
         ("4110373660417720192", "V2949 Oph (NA:)", (-2.35, 7.2)),
         ("4064698332508537728", "V5667 Sgr (NA)", (-2.25, 4.1)),
         ("5255601809101588096", "5255...8096\n(2015 rise)", (2.45, 5.7)),
@@ -266,12 +302,12 @@ def make_fig2(df: pd.DataFrame) -> None:
                              arrowprops={"arrowstyle": "->", "color": "#222222", "lw": 0.8},
                              bbox={"boxstyle": "round,pad=0.18", "facecolor": "white", "alpha": 0.88, "edgecolor": "#aaaaaa"}, zorder=5)
 
-    ax1.text(0.03, 0.96, "Brightening eruptions\n(skew < 0: Novae)", transform=ax1.transAxes, va="top", ha="left", fontsize=7.6, color="#b2182b", fontweight="bold")
-    ax1.text(0.97, 0.96, "Fading dips from bright\nbaseline (skew > 0: RCBs)", transform=ax1.transAxes, va="top", ha="right", fontsize=7.6, color="#1b7837", fontweight="bold")
+    ax1.text(0.03, 0.97, "Brightening eruptions\n(skew < 0: Novae)", transform=ax1.transAxes, va="top", ha="left", fontsize=7.6, color="#b2182b", fontweight="bold")
+    ax1.text(0.97, 0.97, "Fading dips from bright\nbaseline (skew > 0: RCBs)", transform=ax1.transAxes, va="top", ha="right", fontsize=7.6, color="#1b7837", fontweight="bold")
     ax1.set_xlabel("Gaia DR3 G-band Skewness (mag)", fontsize=9.8)
     ax1.set_ylabel("Gaia DR3 G-band Range (mag)", fontsize=9.8)
     ax1.set_title("B. Optical Asymmetry: Fading Dips vs. Eruptions (N = 153)", fontsize=11, fontweight="bold", loc="left")
-    ax1.set_ylim(-0.3, 10.9)
+    ax1.set_ylim(-0.3, 11.8)
     ax1.grid(alpha=0.22)
 
     fig.suptitle("Color #13 — Physical Separation of RCBs from Miras, Novae, and Dust-Free Impostors", fontsize=13, fontweight="bold", y=0.98)
@@ -294,8 +330,8 @@ def make_fig3(df: pd.DataFrame) -> None:
     panels = [
         (top_rcb_sid, f"1. Confirmed RCB: {top_rcb_name}", "#1b7837"),
         ("5962697118452441088", "2. Auto-Copy Strong RCB: 5962...1088", "#1b7837"),
-        ("5255601809101588096", "3. Auto-Copy (2015 rise! Check): 5255...8096", "#e08214"),
-        ("4171909821491719680", "4. Auto Impostor (R²=0.991): 4171...9680", "#542788"),
+        ("5255601809101588096", "3. Auto-Copy Eruptive Decay: 5255...8096", "#e08214"),
+        ("4171909821491719680", "4. Auto Dust-Free (W2 ULs): 4171...9680", "#525252"),
         ("4064698332508537728", "5. Classical Nova 'NA': V5667 Sgr", "#b2182b"),
         ("5272719079135450880", "6. 'ROT' w/ 2014 5-mag Dip: J082415", "#525252"),
     ]
@@ -303,23 +339,49 @@ def make_fig3(df: pd.DataFrame) -> None:
     fig, axes = plt.subplots(2, 3, figsize=(14.4, 7.6), dpi=200)
     for ax, (sid, title, tcol) in zip(axes.ravel(), panels):
         row = df[df["source_id"] == sid].iloc[0]
-        yrs, w1, w2 = _load_neowise_visits(sid)
+        yrs, w1, w2_det, w2_ul = _load_neowise_visits(row.to_dict())
         if len(yrs):
             ax.plot(yrs, w1, "o-", color="#1f77b4", ms=4.3, lw=1.2, label="W1 (3.4 µm)")
-            ax.plot(yrs, w2, "s--", color="#d62728", ms=3.8, lw=1.0, alpha=0.9, label="W2 (4.6 µm)")
+            ok_det = np.isfinite(w2_det)
+            if np.any(ok_det):
+                ax.plot(yrs[ok_det], w2_det[ok_det], "s--", color="#d62728", ms=3.8, lw=1.0, alpha=0.9, label="W2 (4.6 µm)")
+            ok_ul = np.isfinite(w2_ul)
+            if np.any(ok_ul):
+                ax.plot(
+                    yrs[ok_ul],
+                    w2_ul[ok_ul],
+                    "v",
+                    markerfacecolor="none",
+                    markeredgecolor="#d62728",
+                    markeredgewidth=1.0,
+                    ms=4.5,
+                    linestyle="none",
+                    label="W2 UL",
+                )
             ax.invert_yaxis()
-            ax.legend(loc="best", fontsize=7.2, framealpha=0.88)
+            ax.legend(loc="best", fontsize=7.0, framealpha=0.88)
         else:
             ax.text(0.5, 0.5, "No clean NEOWISE-R visits", transform=ax.transAxes, ha="center", va="center", fontsize=9)
-        w12 = row.get("neo_w1w2_med")
+        w12_neo = row.get("neo_w1w2_med")
+        w12_all = row.get("w1_w2")
+        w2_frac = row.get("neo_w2_det_frac")
+        n_w2 = row.get("n_neo_w2_visits")
+        n_vis = row.get("n_neo_visits")
         r2 = row.get("neo_ls_r2")
         rng = row.get("neo_w1_range")
-        note = f"W1-W2={w12:.2f} | dW1={rng:.2f}" if pd.notna(w12) and pd.notna(rng) else "dW1=n/a"
+        if pd.notna(w2_frac) and float(w2_frac) < 0.65 and pd.notna(w12_all) and pd.notna(rng):
+            note = f"AllWISE W1-W2={float(w12_all):.2f} (W2 det={int(n_w2)}/{int(n_vis)}) | dW1={float(rng):.2f}"
+        elif pd.notna(w12_neo) and pd.notna(rng):
+            note = f"W1-W2={float(w12_neo):.2f} | dW1={float(rng):.2f}"
+        else:
+            note = "dW1=n/a"
         if pd.notna(r2):
-            note += f" | R²={r2:.2f}"
-        ax.set_title(f"{title}\n{note}", fontsize=8.9, fontweight="bold", color=tcol, loc="left")
+            note += f" | R²={float(r2):.2f}"
+        ax.set_title(f"{title}\n{note}", fontsize=8.4, fontweight="bold", color=tcol, loc="left")
         ax.set_xlabel("Year (NEOWISE-R)", fontsize=8.5)
         ax.set_ylabel("Magnitude (visit median)", fontsize=8.5)
+        if sid == "4064698332508537728":
+            ax.locator_params(axis="x", nbins=5)
         ax.grid(alpha=0.22)
 
     fig.suptitle("Color #13 — 10.5-Year NEOWISE-R Mid-IR Light Curves: True RCBs vs. Caught Impostors", fontsize=13, fontweight="bold", y=0.98)
@@ -384,13 +446,19 @@ def make_fig4(df: pd.DataFrame, summary: dict[str, Any]) -> None:
     plt.close(fig)
 
 
-def write_report(df: pd.DataFrame, summary: dict[str, Any]) -> None:
+def write_report(df: pd.DataFrame, summary: dict[str, Any], phase1_summary: dict[str, Any]) -> None:
     """Write the bilingual final scientific report using exact computed values."""
     REP_DIR.mkdir(parents=True, exist_ok=True)
     bc = summary["final_bucket_counts"]
     bb = summary["blind_benchmark"]
     auto_audit = summary["vsx_gaia_auto_audit"]
+    fc = phase1_summary["fetch_coverage"]
     n_tot = summary["n_total"]
+    n_allwise = int(fc["allwise_matched"])
+    n_neo_ge4 = int(fc["neowise_ge4_visits"])
+    n_ztf_fp = int(fc["ztf_in_footprint_dec_gt_m28"])
+    n_ztf_pts = int(fc["ztf_with_points"])
+    n_vsx_ok = int(summary["vsx_provenance"].get("VSX_INDEPENDENT", 0) + summary["vsx_provenance"].get("VSX_GAIA_AUTO", 0))
 
     lines = [
         "# Color #13 — Complete All-Sky Multi-Survey Audit of Gaia DR3 ML R Coronae Borealis (`RCB`) Candidates (`v1.0`)",
@@ -399,7 +467,7 @@ def write_report(df: pd.DataFrame, summary: dict[str, Any]) -> None:
         "",
         "## Overview",
         f"- **Complete all-sky sample (`gaiadr3.vari_classifier_result`, `best_class_name = 'RCB'`):** **{n_tot}** stars (`{summary['sky_regions'].get('GALACTIC', 0)}` Galactic, `{summary['sky_regions'].get('LMC', 0)}` LMC, `{summary['sky_regions'].get('SMC', 0)}` SMC)",
-        f"- **Multi-survey coverage:** `153/153` Gaia DR3 + `<= 30\"` GAVO neighbors (`{summary['n_gaia_nbr_6arcsec_blends']}` with `< 6\"` WISE blend neighbors), `145/153` AllWISE + 2MASS (Harvard VizieR `II/328/allwise`), `151/153` with `>= 4` clean 10.5-yr NEOWISE-R visits (**`0` errors**), `61/69` `dec > -28°` with unclipped ZTF DR (**`0` errors**), `152/153` Harvard VizieR AAVSO VSX (**`0` errors**), `{summary['n_tisserand2020_matches']}` Tisserand+2020, `{summary['n_tisserand2022_matches']}` Tisserand+2022.",
+        f"- **Multi-survey coverage:** `{n_tot}/{n_tot}` Gaia DR3 + `<= 30\"` GAVO neighbors (`{summary['n_gaia_nbr_6arcsec_blends']}` with `< 6\"` WISE blend neighbors), `{n_allwise}/{n_tot}` AllWISE + 2MASS (Harvard VizieR `II/328/allwise`), `{n_neo_ge4}/{n_tot}` with `>= 4` clean 10.5-yr NEOWISE-R visits (`sep <= 3.0\"` per exposure, W2 upper-limit safe, sub-Nyquist LS on `[366, 1000] d`, **`0` errors**), `{n_ztf_pts}/{n_ztf_fp}` `dec > -28°` with unclipped ZTF DR (diurnal/rational alias-masked LS, **`0` errors**), `{n_vsx_ok}/{n_tot}` Harvard VizieR AAVSO VSX (**`0` errors**), `{summary['n_tisserand2020_matches']}` Tisserand+2020, `{summary['n_tisserand2022_matches']}` Tisserand+2022.",
         f"- **VSX provenance:** `{summary['vsx_provenance'].get('VSX_INDEPENDENT', 0)}` independent VSX entries, **`{summary['vsx_provenance'].get('VSX_GAIA_AUTO', 0)}` `Gaia DR2/DR3 ...` auto-copies** (strictly excluded from ground truth!), `{summary['vsx_provenance'].get('NOT_IN_VSX', 0)}` absent from VSX.",
         f"- **Trap #13 discovered & fixed (`pandas` `\"NA\"` → `NaN`):** Default `pandas.read_csv()` silently converted AAVSO VSX fast classical nova **`Type = \"NA\"`** labels (`V5667 Sgr`, `V5933 Sgr`; `{summary['n_vsx_na_preserved']}` total `NA*` novae) into missing `NaN` values. Fixed with `keep_default_na=False`.",
         "",
@@ -432,7 +500,9 @@ def write_report(df: pd.DataFrame, summary: dict[str, Any]) -> None:
                 return f"{fv:{fmt}}" if math.isfinite(fv) else "—"
             except (TypeError, ValueError):
                 return "—"
-        t20 = str(r.get("t2020_sname", "") or "").strip() or "—"
+        raw_t20 = r.get("t2020_sname")
+        t20_s = "" if (raw_t20 is None or (isinstance(raw_t20, float) and not math.isfinite(raw_t20))) else str(raw_t20).strip()
+        t20 = t20_s if (t20_s and t20_s.lower() != "nan") else "—"
         lines.append(
             f"| `{r['source_id']}` | `{r['vsx_name']}` | `{r['final_bucket']}` | `{r['blind_class']}` | "
             f"{_f(r.get('w1_w2'))} | {_f(r.get('w2_w3'))} | {_f(r.get('range_mag_g_fov'))} | "
@@ -453,7 +523,7 @@ def write_report(df: pd.DataFrame, summary: dict[str, Any]) -> None:
         ("V5667 Sgr", "4064698332508537728", "Fast classical nova (`NA`); **rescued from pandas `NaN` parsing trap!**"),
         ("V5933 Sgr", "4064156754278144128", "Fast classical nova (`NA`); **rescued from pandas `NaN` parsing trap!**"),
         ("ASASSN-V J082415.63-664722.1", "5272719079135450880", "`ROT` giant w/ `5.18 mag` Gaia dip, `plx/err=23.5`, flat IR baseline (`W1-W2=0.01`, `dW1=0.15`) **plus a single sharp 5-mag NEOWISE-R dip in 2014.5** (rare long-period eclipsing disk binary!)"),
-        ("Gaia DR3 5255601809101588096", "5255601809101588096", "`VSX_GAIA_AUTO` passing warm-dust/RCB cuts, **but visual 10.5-yr NEOWISE-R shows a 2014–2015 rise (`10.3→7.5`) followed by 9-yr smooth decay** — verify spectroscopically (FUor/slow nova vs. RCB recovery!)"),
+        ("Gaia DR3 5255601809101588096", "5255601809101588096", "`VSX_GAIA_AUTO` passing warm-dust cuts, **flagged by `neo_is_eruptive_decay` for its 2014–2015 rise (`10.3→7.5`) followed by unbroken 9-yr monotonic decay** — retained in `CANDIDATE_DUSTY_DYPER_OR_RVB_NEEDING_SPECTRA` for spectroscopy (FUor/slow nova vs. RCB recovery)"),
         ("HH Per", "204179897691844096", "VSX `RCB` luminosity outlier (`M_G=+3.76`, `plx/err=29.4`, `dW1=0.29`); ZTF shows bumpy 2022–2023 dip typical of UXOR/YSO"),
     ]
     for name, sid, note in highlights:
@@ -462,6 +532,11 @@ def write_report(df: pd.DataFrame, summary: dict[str, Any]) -> None:
             r = m.iloc[0]
             lines.append(f"| **{name}** | `{sid}` | `{r['vsx_type']}` | `{r['final_bucket']}` | {note} |")
 
+    r417 = df[df["source_id"] == "4171909821491719680"].iloc[0]
+    w12_417 = float(r417["w1_w2"])
+    r2_417 = float(r417["neo_ls_r2"])
+    nw2_417 = int(r417["n_neo_w2_visits"])
+    nv_417 = int(r417["n_neo_visits"])
     lines.extend([
         "",
         "## Figures",
@@ -471,9 +546,9 @@ def write_report(df: pd.DataFrame, summary: dict[str, Any]) -> None:
         "- [fig4_ztf_and_blind_benchmark.png](../figures/fig4_ztf_and_blind_benchmark.png)",
         "",
         "## Resumen en Español",
-        f"Auditoría completa en todo el cielo de las **{n_tot} candidatas a estrellas R Coronae Borealis (`RCB`)** del clasificador de *machine learning* de Gaia DR3 (`130` galácticas, `21` LMC, `2` SMC), cruzadas con **AllWISE + 2MASS**, **10.5 años de NEOWISE-R** (`151/153` con `≥ 4` visitas, `0` errores), **ZTF DR** (`61/69` en `dec > -28°`, `0` errores), **Tisserand et al. (2020, 2022)** y **AAVSO VSX** (`0` errores).",
+        f"Auditoría completa en todo el cielo de las **{n_tot} candidatas a estrellas R Coronae Borealis (`RCB`)** del clasificador de *machine learning* de Gaia DR3 (`130` galácticas, `21` LMC, `2` SMC), cruzadas con **AllWISE + 2MASS**, **10.5 años de NEOWISE-R** (`{n_neo_ge4}/{n_tot}` con `≥ 4` visitas limpias a `sep ≤ 3.0\"`, manejo seguro de límites superiores en W2 y LS sub-Nyquist en `[366, 1000] d`, `0` errores), **ZTF DR** (`{n_ztf_pts}/{n_ztf_fp}` en `dec > -28°`, LS con máscara de alias diurnos, `0` errores), **Tisserand et al. (2020, 2022)** y **AAVSO VSX** (`0` errores).",
         f"- **Recuperación ciega (solo física, sin VSX):** `{bb['indep_rcb_clean_recovered']}/{bb['indep_rcb_clean_n']} ({bb['indep_rcb_clean_pct']:.1f}%)` de las `RCB` confirmadas (excluyendo `HH Per`), rechazando **`{bb['impostors_non_lpv_rejected']}/{bb['impostors_non_lpv_n']} ({bb['impostors_non_lpv_pct']:.1f}%)`** de los impostores no-LPV (`SN II`, `SN Ib`, novas clásicas, `YSO`, `ROT`, `GCAS:`).",
-        f"- **11 autocopias `VSX_GAIA_AUTO` auditadas:** separadas estrictamente del *ground truth* — se detectan impostores claros sin polvo (como `4171909821491719680`, `R² = 0.991`, `W1-W2 = -0.30`) junto a candidatas muy polvorientas y prometedoras.",
+        f"- **11 autocopias `VSX_GAIA_AUTO` auditadas:** separadas estrictamente del *ground truth* — se detectan impostores sin polvo (como `4171909821491719680`, AllWISE `W1-W2 = {w12_417:.2f}` con solo `{nw2_417}/{nv_417}` visitas detectadas en W2 —el resto límites superiores— y `R² = {r2_417:.2f}` sub-Nyquist), se retiene la erupción con decaimiento monótono `5255601809101588096` para espectroscopía y se recuperan candidatas polvorientas prometedoras.",
         "- **Trampa #13 documentada (`pandas` `\"NA\"` → `NaN`):** `pandas.read_csv()` convertía silenciosamente el tipo VSX `\"NA\"` (nova clásica rápida) en `NaN`, afectando a `V5667 Sgr` y `V5933 Sgr`. Corregido con `keep_default_na=False`.",
     ])
 
@@ -490,11 +565,12 @@ def main() -> None:
         na_values=SAFE_NA_VALUES,
     )
     summary = json.loads(SUMMARY_JSON.read_text(encoding="utf-8"))
+    phase1_summary = json.loads((PROC_DIR / "phase1_summary.json").read_text(encoding="utf-8"))
     make_fig1(df, summary)
     make_fig2(df)
     make_fig3(df)
     make_fig4(df, summary)
-    write_report(df, summary)
+    write_report(df, summary, phase1_summary)
     print("Generated 4 figures and reports/c013_final_report.md OK.")
 
 

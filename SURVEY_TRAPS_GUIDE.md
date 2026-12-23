@@ -2,9 +2,9 @@
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353)) · **GitHub:** [@luisbustabad-inv](https://github.com/luisbustabad-inv)  
 **License:** CC-BY 4.0 (documentation & figures) · MIT (linked code & tests)  
-**Empirical basis:** **62,318 unique audited stars** (**65,448** star-catalog audits across [Colors #1–#11](README.md), plus **`48,487`** `0–200 pc` WDs deepened via 3-engine ultra-short BLS/RFFT/LS in Color #12; `0` SNAD ZTF DR download errors across Colors #8–#11).
+**Empirical basis:** **62,471 unique audited stars** (**65,601** star-catalog audits across [Colors #1–#11](README.md) + Color #13, plus **`48,487`** `0–200 pc` WDs deepened via 3-engine ultra-short BLS/RFFT/LS in Color #12; `0` SNAD ZTF DR download errors across Colors #8–#11 and Color #13).
 
-Large public and machine-learning astronomy catalogs maximize recall at the expense of **20%–98.6% false positives**. This standalone guide collects **12 recurring, empirically quantified systematic traps** uncovered while vetting stars one by one across **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **GALEX**, **AAVSO VSX**, Python/pandas 64-bit ID handling, and heteroscedastic BLS/FFT weighting—together with the exact, unit-tested recipes that neutralize each trap.
+Large public and machine-learning astronomy catalogs maximize recall at the expense of **20%–98.6% false positives**. This standalone guide collects **13 recurring, empirically quantified systematic traps** uncovered while vetting stars one by one across **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **GALEX**, **AAVSO VSX**, Python/pandas 64-bit ID and `"NA"` parsing, and heteroscedastic BLS/FFT weighting—together with the exact, unit-tested recipes that neutralize each trap.
 
 ---
 
@@ -235,7 +235,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
 
 ## Reproducing the Tests
 
-Every mathematical gate above is covered by **186 offline unit tests** across all 13 catalogs:
+Every mathematical gate above is covered by **190 offline unit tests** across all 13 catalogs:
 
 ```bash
 pip install pytest numpy scipy pandas astropy
@@ -246,7 +246,7 @@ pytest -q
 
 ## Resumen en Español
 
-Esta guía reúne las **12 trampas sistemáticas reales** descubiertas y cuantificadas al revisar **65.448 estrellas únicas una por una** (más el barrido ultradenso de **`48.487`** enanas blancas en Color #12) entre **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **AAVSO VSX**, el manejo de IDs de 64 bits en `pandas` y la ponderación `1/magerr²` en BLS, junto con las recetas exactas (y probadas con **164 tests automáticos**) para neutralizarlas:
+Esta guía reúne las **13 trampas sistemáticas reales** descubiertas y cuantificadas al revisar **65.601 auditorías estrella-catálogo** (**62.471 estrellas únicas**, más el barrido ultradenso de **`48.487`** enanas blancas en Color #12) entre **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **AAVSO VSX**, el manejo de IDs de 64 bits y etiquetas `"NA"` en `pandas`, y la ponderación `1/magerr²` en BLS, junto con las recetas exactas (y probadas con **190 tests automáticos**) para neutralizarlas:
 
 1. **Sesgo heterocedástico en el límite de ZTF (`G ≥ 19`):** `4.549` falsas erupciones eliminadas acotando el error de brillo con `max(raw_err, med_err)` y exigiendo `χ²ᵣ ≥ 3.0`.
 2. **Destellos de 1 solo fotograma (asteroides, satélites, rayos cósmicos):** `187` falsos estallidos eliminados en Color #9 con `χ²ₜᵣᵢₘ` (quitando los 2 puntos más extremos).
@@ -259,4 +259,5 @@ Esta guía reúne las **12 trampas sistemáticas reales** descubiertas y cuantif
 9. **Mezclas y desplazamientos de centroide en `WISE W3` (`12 µm`):** el **60,3%** de las enanas M con exceso extremo en TW17 son galaxias/vecinos mezclados y otro **3,9%** muestran centroides `unWISE W3` desplazados (`> 2,0″`, `> 4σ`), frente a `11/11` discos reales de Upper Sco dentro de `≤ 1,4″`.
 10. **Trampa PostgreSQL `NaN >= 3.0`, blazares con movimiento propio fantasma y enana blanca etiquetada como cuásar por DESI `redrock`:** Color #10 filtró `224` filas `NaN` de PostgreSQL, demostró que blazares reales como `MRK 501` (`13,2σ`) tienen `PM` espurio con `RUWE ≥ 1,4`, y detectó la enana blanca a `141 pc` **`2534988314843345536`** etiquetada como `QSO z = 1,57` tanto por Gaia DR3 como por DESI DR1.
 11. **Redondeo silencioso a `float64` de `source_id` (19 dígitos) con `pandas.DataFrame.iterrows()` / `pd.to_numeric`:** en DataFrames puramente numéricos, `iterrows()` convierte `int64` a `float64` (53 bits), perdiendo el ~54 % de los cruces exactos y provocando auto-emparejamientos (`sep = 0,0″`). Se detectó y corrigió antes de calcular `c011` (`3.198/3.199` por VizieR y `0` auto-emparejamientos), y una auditoría confirmó **0 catálogos afectados** en `c001`–`c010`.
-12. **Ponderación `1/magerr²` aplastando eclipses profundos en BLS/FFT y alias racionales/lunares:** en el fondo de un eclipse profundo de una enana blanca, `magerr` se dispara ~10× y reduce su peso `1/magerr²` unas ~100×. Al usar `med_dy` homocedástico + refinamiento sub-armónico + selección por `snr_lono`, `CSS J1411` subió de `SNR = 29,5` (periodo incorrecto) a **`SNR = 156,2` (exacto a 6 decimales)**, recuperando **7/7 controles positivos** y eliminando **625 alias racionales/lunares** en Color #12.
+12. **Ponderación `1/magerr²` aplastando eclipses profundos en BLS/FFT y alias racionales/lunares:** en el fondo de un eclipse profundo de una enana blanca, `magerr` se dispara ~10× y reduce su peso `1/magerr²` unas ~100×. Al usar `med_dy` homocedástico + refinamiento sub-armónico + selección por `snr_lono`, `CSS J1411` subió de `SNR = 29,5` (periodo incorrecto) a **`SNR = 156,2` (exacto a 6 decimales)**, recuperando **7/8 controles positivos** (`WD 1856+534 b` queda fuera de la ventana `≤ 1 d`) y eliminando **625 alias racionales/lunares** en Color #12.
+13. **Corrupción silenciosa `"NA"` → `NaN` de `pandas.read_csv()` en novas clásicas rápidas de AAVSO VSX:** al leer archivos TSV/CSV de VSX con la configuración por defecto de `pandas`, el tipo legítimo `"NA"` (*Fast Classical Nova*) se convierte en `NaN` (afectando a **`V5667 Sgr`** y **`V5933 Sgr`** en Color #13). Se evita siempre pasando `keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"]`.

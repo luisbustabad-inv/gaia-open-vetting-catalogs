@@ -3,7 +3,7 @@
 Crossmatches ``gaiadr3.vari_classifier_result`` (``best_class_name = 'RCB'``) against:
 1. Gaia DR3 (``gaia_source``, ``vari_summary``, ``vari_long_period_variable``, ``vari_eclipsing_binary``)
 2. Gaia DR3 neighbors within 30 arcsec (GAVO ``gaia.dr3lite``) for WISE-blend & halo checks
-3. IRSA AllWISE + 2MASS photometry (5 arcsec radius around J2000 coordinates)
+3. Harvard VizieR AllWISE (``II/328/allwise``) + 2MASS photometry (5 arcsec radius around J2000 coordinates)
 4. IRSA 10.5-year NEOWISE-R single-exposure IR light curves (visit-median & LPV LS metrics)
 5. Unclipped SNAD ZTF DR optical light curves for ``dec > -28 deg``
 6. Tisserand et al. (2020 ``J/A+A/635/A14``, 2022 ``J/A+A/667/A83``) and Harvard VizieR AAVSO VSX
@@ -280,11 +280,11 @@ def _fetch_one_allwise(item: tuple[str, float, float]) -> dict[str, Any]:
 
 
 def fetch_allwise(df: pd.DataFrame) -> pd.DataFrame:
-    """Fetch and cache IRSA AllWISE + 2MASS photometry for all 153 candidates."""
+    """Fetch and cache Harvard VizieR AllWISE (``II/328/allwise``) + 2MASS photometry for all 153 candidates."""
     if ALLWISE_CSV.exists() and ALLWISE_CSV.stat().st_size > 200:
         da = pd.read_csv(ALLWISE_CSV, dtype={"source_id": str})
         if len(da) == len(df):
-            print(f"[3/6] IRSA AllWISE cached: {int(da['w1mpro'].notna().sum())}/{len(da)} matched")
+            print(f"[3/6] Harvard VizieR AllWISE (II/328/allwise) cached: {int(da['w1mpro'].notna().sum())}/{len(da)} matched")
             return da
 
     items = list(zip(df["source_id"].astype(str), df["ra_j2000"].to_numpy(float), df["dec_j2000"].to_numpy(float)))
@@ -303,7 +303,7 @@ def fetch_allwise(df: pd.DataFrame) -> pd.DataFrame:
     da["j_k"] = da.get("j_m_2mass", np.nan) - da.get("k_m_2mass", np.nan)
     da["k_w2"] = da.get("k_m_2mass", np.nan) - da.get("w2mpro", np.nan)
     da.to_csv(ALLWISE_CSV, index=False)
-    print(f"[3/6] IRSA AllWISE fetched: {int(da['w1mpro'].notna().sum())}/{len(da)} matched")
+    print(f"[3/6] Harvard VizieR AllWISE (II/328/allwise) fetched: {int(da['w1mpro'].notna().sum())}/{len(da)} matched")
     return da
 
 
@@ -346,7 +346,14 @@ def _fetch_one_neowise(item: tuple[str, float, float, float, float]) -> dict[str
             status = f"err:{type(exc).__name__}"
             df_neo = None
 
-    m = compute_neowise_metrics(df_neo)
+    m = compute_neowise_metrics(
+        df_neo,
+        ra_g=ra_g,
+        dec_g=dec_g,
+        pmra=pmra,
+        pmdec=pmdec,
+        max_sep_arcsec=3.0,
+    )
     m["source_id"] = sid
     m["neo_status"] = status
     return m

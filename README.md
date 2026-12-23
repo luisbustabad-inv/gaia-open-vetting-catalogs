@@ -24,7 +24,7 @@ Independent, reproducible, unit-tested open-data astronomy catalogs built with a
 | **10** | [`c010_gaia_agn_interlopers/`](c010_gaia_agn_interlopers/) | **Gaia DR3 Variable AGN Astrometric Interlopers** (`v1.0`, `N = 2,279` finite `≥3σ`) | **0** ZTF errors; drops **224** PostgreSQL `NaN >= 3.0` rows; finds **51.6%** (`1,177/2,279`) Gaia `≤30″` blends/halos; documents blazars w/ bogus PM (`MRK 501` `13.2σ`, `MRK 421`, `NGC 1275`); catches **141 pc WD `2534988314843345536`** labeled `z=1.57` QSO by *both* Gaia & DESI DR1! Blind DESI benchmark: `81.8%` acc, `83.3%` star prec | Published: [10.5281/zenodo.25522091](https://doi.org/10.5281/zenodo.25522091) |
 | **11** | [`c011_gaia_compact_companions/`](c011_gaia_compact_companions/) | **Gaia DR3 Compact Companion Candidates (`I/358/vcc`)** (`v1.0`, `N = 3,178` ZTF-visible of `6,306` all-sky) | **0** ZTF errors; **177** clean ellipsoidal compact-companion candidates (**168** absent from indep. VSX: `1` not in VSX + `167` Gaia auto-copies), **1,144** `EW/EA/EB` eclipsers, **141** pulsators/rotators, **1,583** blends/halos/aliases/FPs (**301** diurnal/rational aliases incl. `10/3 c/d`), **133** unresolved; **80.27%** (`1,330/1,657`) blind VSX contaminant rejection | Published: [10.5281/zenodo.25558480](https://doi.org/10.5281/zenodo.25558480) |
 | **12** | [`c012_wd_ultrashort_bls_sweep/`](c012_wd_ultrashort_bls_sweep/) | **0–200 pc WD Blind Sub-Day & Ultra-Short BLS/RFFT/LS Sweep** (`v1.0`, `N = 48,487` cached `n ≥ 60` WDs from C8+C9) | 100% local 3-engine search w/ real `pmra, pmdec` (**0** dropped); **`7/8`** controls recovered (`6` exact + `MGAB-V3780` `3×`; `WD 1856+534 b` outside `≤ 1 d` gate); **48** strong sub-day eclipsers (`P ≤ 1 d, n_in ≥ 4` dual-band), **201** candidate transits/eclipsers, **25** ironclad Baluev `FAP < 10⁻⁶` short-period pulsators/rotators (**162** rescued from prior `QUIET`, **249/274** absent from indep. VSX, incl. **G 49-7** `36.5 pc / 63.06 min` & **5 more unpublished WDs** in [VSX dossier](c012_wd_ultrashort_bls_sweep/reports/VSX_SUBMISSION_C012_6WDS.md)); kills **5,046** FPs | Published: [10.5281/zenodo.25558495](https://doi.org/10.5281/zenodo.25558495) |
-| **13** | [`c013_gaia_rcb_vetting/`](c013_gaia_rcb_vetting/) | **All-Sky Gaia DR3 ML R Coronae Borealis (`RCB`) Candidates** (`v1.0`, `N = 153`: `130` Gal, `21` LMC, `2` SMC) | `0` NEOWISE/ZTF/VSX errors; **107** confirmed/strong RCBs, **18** dusty DYPer/RVB/spectra (incl. `HH Per` `M_G=+3.76`), **14** Miras/SR/LPVs, **9** transients (`SN II`, `SN Ib`, `V2944/V2949 Oph`, `V5667/V5933 Sgr`), **5** dust-free (`J082415` 2014 5-mag dip!); blind **`78.6%`** RCB recovery & **`100%` (`12/12`)** non-LPV impostor rejection; documents **`pandas` `"NA"` → `NaN` trap** & audits 11 `VSX_GAIA_AUTO` | Ready for Zenodo upload (`gaia_dr3_allsky_rcb_vetting_v1.0.zip`) |
+| **13** | [`c013_gaia_rcb_vetting/`](c013_gaia_rcb_vetting/) | **All-Sky Gaia DR3 ML R Coronae Borealis (`RCB`) Candidates** (`v1.0`, `N = 153`: `130` Gal, `21` LMC, `2` SMC) | `0` NEOWISE/ZTF/VSX errors (`sep ≤ 3.0″`, sub-Nyquist `[366, 1000] d` LS, W2 UL-safe, ZTF alias-masked); **107** confirmed/strong RCBs, **19** dusty DYPer/RVB/spectra (incl. `HH Per` `M_G=+3.76`, `5255601809101588096` eruptive decay), **13** Miras/SR/LPVs, **9** transients (`SN II`, `SN Ib`, `V2944/V2949 Oph`, `V5667/V5933 Sgr`), **5** dust-free (`J082415` 2014 5-mag dip, `4171909821491719680`); blind **`87.8%` (`86/98`)** RCB recovery & **`100%` (`12/12`)** non-LPV rejection; **`pandas` `"NA"` → `NaN` trap** | Draft on Zenodo (`10.5281/zenodo.25565850`) |
 
 ---
 
@@ -54,7 +54,7 @@ Across all **62,471 unique audited stars** (**65,601** star-catalog audits acros
 
 ```text
 .
-├── SURVEY_TRAPS_GUIDE.md              # Standalone guide to all 12 empirical cross-survey traps
+├── SURVEY_TRAPS_GUIDE.md              # Standalone guide to all 13 empirical cross-survey traps
 ├── c001_hr_valley_eclipsers/        # Color #1: Gaia DR3 H-R valley eclipsers (12 tests)
 ├── c002_wd_ir/                      # Color #2: 100 pc WD IR excess (8 tests)
 ├── c003_gaia_eb_vetting/            # Color #3: d <= 200 pc Gaia DR3 EBs (10 tests)
@@ -67,8 +67,8 @@ Across all **62,471 unique audited stars** (**65,601** star-catalog audits acros
 ├── c010_gaia_agn_interlopers/      # Color #10: Gaia DR3 variable AGN interlopers (16 tests)
 ├── c011_gaia_compact_companions/    # Color #11: Gaia DR3 compact companions I/358/vcc (19 tests)
 ├── c012_wd_ultrashort_bls_sweep/    # Color #12: 48,487 WD ultra-short BLS/RFFT/LS (24 tests)
-├── c013_gaia_rcb_vetting/           # Color #13: 153 all-sky Gaia DR3 ML RCBs (14 tests)
-├── pytest.ini                         # Discovers all 186 offline unit tests across 13 colors
+├── c013_gaia_rcb_vetting/           # Color #13: 153 all-sky Gaia DR3 ML RCBs (18 tests)
+├── pytest.ini                         # Discovers all 190 offline unit tests across 13 colors
 ├── CITATION.cff                 # Standard software citation metadata
 ├── LICENSE                      # MIT License (code)
 └── requirements.txt             # Pinned Windows environment snapshot
@@ -80,7 +80,7 @@ Across all **62,471 unique audited stars** (**65,601** star-catalog audits acros
 
 ## Quickstart & Running Unit Tests
 
-All **186 mathematical and classification unit tests** across all 13 catalogs run completely offline:
+All **190 mathematical and classification unit tests** across all 13 catalogs run completely offline:
 
 ```bash
 python -m venv .venv
@@ -116,9 +116,9 @@ Have a noisy catalog you'd like vetted next, or spectroscopic follow-up on one o
 
 ## Resumen en Español
 
-Este repositorio reúne una serie de **12 catálogos abiertos, independientes y reproducibles** que revisan **estrella por estrella** listados públicos o automáticos de **Gaia DR3** y otros sondeos (**ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / NEOWISE-R**, **GALEX**, **AAVSO VSX**, **Akras+19**, **Belczynski+00** y **Ritter & Kolb**), ordenándolos en etiquetas claras y fáciles de reutilizar por otros investigadores y aficionados.
+Este repositorio reúne una serie de **13 catálogos abiertos, independientes y reproducibles** que revisan **estrella por estrella** listados públicos o automáticos de **Gaia DR3** y otros sondeos (**ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / NEOWISE-R**, **GALEX**, **AAVSO VSX**, **Tisserand+20/22**, **Akras+19**, **Belczynski+00** y **Ritter & Kolb**), ordenándolos en etiquetas claras y fáciles de reutilizar por otros investigadores y aficionados.
 
-- **Guía de trampas sistemáticas:** [`SURVEY_TRAPS_GUIDE.md`](SURVEY_TRAPS_GUIDE.md) recopila y cuantifica las **12 trampas reales** detectadas en **Gaia DR3**, **ZTF DR**, **DESI DR1**, **WISE / Legacy Survey**, **AAVSO VSX**, `pandas`/`float64` y ponderación `1/magerr²` en BLS (con fórmulas, fragmentos de código y figuras forenses).
+- **Guía de trampas sistemáticas:** [`SURVEY_TRAPS_GUIDE.md`](SURVEY_TRAPS_GUIDE.md) recopila y cuantifica las **13 trampas reales** detectadas en **Gaia DR3**, **ZTF DR**, **DESI DR1**, **WISE / Legacy Survey**, **AAVSO VSX**, `pandas` (`float64` y `"NA"` → `NaN`) y ponderación `1/magerr²` en BLS (con fórmulas, fragmentos de código y figuras forenses).
 - El código está bajo licencia **MIT** y las tablas, informes y figuras bajo **CC-BY 4.0**.
-- Las **172 pruebas unitarias** se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
+- Las **190 pruebas unitarias** se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
 - Las cachés crudas (`data/raw/`) y los `.zip` de Zenodo no se suben a Git para mantener el repositorio ligero; las versiones definitivas con DOI están archivadas en Zenodo.

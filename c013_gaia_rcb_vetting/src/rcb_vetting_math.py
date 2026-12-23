@@ -15,6 +15,7 @@ import pandas as pd
 from astropy.timeseries import LombScargle
 
 DAYS_PER_JULIAN_YEAR = 365.25
+SIDEREAL_FREQ_INV_DAY = 1.002737909350795
 GAIA_DR3_EPOCH_MJD = 57388.5  # J2016.0
 J2000_EPOCH_MJD = 51544.5  # J2000.0
 ZTF_MEAN_EPOCH_MJD = 59215.0  # ~2021.0
@@ -143,16 +144,72 @@ def _fit_sinusoid_r2(t: np.ndarray, y: np.ndarray, dy: np.ndarray, period_d: flo
     return float(np.clip(1.0 - ss_res / ss_tot, 0.0, 1.0))
 
 
-def compute_neowise_metrics(df_neo: pd.DataFrame | None) -> dict[str, Any]:
-    """Compute 10.5-year NEOWISE-R visit-median variability and LPV periodicity metrics.
+def is_diurnal_alias(freqs: np.ndarray, tol: float = 0.025) -> np.ndarray:
+    """Flag frequencies close to solar or sidereal diurnal and low-order rational aliases.
+
+    Masks integer and selected rational multiples ``k`` in ``(1/3, 0.5, 2/3, 1, 4/3, 1.5, 2..20)``
+    cycles/day around both solar (``1.0``) and sidereal (``1.0027379``) cadences, using a tighter
+    half-width (``min(tol, 0.012)``) above ``4 c/d`` to preserve genuine short-period variables.
+    """
+    f = np.asarray(freqs, dtype=np.float64)
+    bad = np.zeros_like(f, dtype=bool)
+    multipliers = (
+        1.0 / 3.0,
+        0.5,
+        2.0 / 3.0,
+        1.0,
+        4.0 / 3.0,
+        1.5,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0,
+        7.0,
+        8.0,
+        9.0,
+        10.0,
+        11.0,
+        12.0,
+        13.0,
+        14.0,
+        15.0,
+        16.0,
+        17.0,
+        18.0,
+        19.0,
+        20.0,
+    )
+    for k in multipliers:
+        t_k = tol if k <= 4.0 else min(tol, 0.012)
+        bad |= (np.abs(f - k) <= t_k) | (np.abs(f - k * SIDEREAL_FREQ_INV_DAY) <= t_k)
+    return bad
+
+
+def compute_neowise_metrics(
+    df_neo: pd.DataFrame | None,
+    ra_g: float | None = None,
+    dec_g: float | None = None,
+    pmra: float = 0.0,
+    pmdec: float = 0.0,
+    max_sep_arcsec: float = 3.0,
+) -> dict[str, Any]:
+    """Compute 10.5-year NEOWISE-R visit-median variability, sub-Nyquist LPV, and eruption metrics.
 
     Filters ``qual_frame > 0``, ``qi_fact > 0``, ``saa_sep > 0``, unmasked W1/W2 moon flags,
-    and finite W1/W2 magnitudes and errors. Groups single exposures into semi-annual visits
-    separated by gaps ``> 30 d``, retaining visits with ``>= 3`` clean frames.
+    and finite W1 magnitudes/errors, plus per-exposure ``sep <= max_sep_arcsec`` around the
+    proper-motion-propagated Gaia DR3 position when ``ra_g`` and ``dec_g`` are supplied. W2
+    upper limits (``w2sigmpro`` missing/non-positive) do NOT drop clean W1 visits; W2 medians
+    and colors are computed strictly over real W2 detections (``>= 3`` detected frames per visit).
+    Groups exposures into semi-annual visits separated by gaps ``> 30 d`` (``>= 3`` frames).
+    Restricts Lomb-Scargle periodogram searches to ``[366.0, 1000.0] d`` (strictly below the
+    semi-annual Nyquist frequency ``1 / 365.25 d``).
     """
     empty: dict[str, Any] = {
         "n_neo_obs": 0,
         "n_neo_visits": 0,
+        "n_neo_w2_visits": 0,
+        "neo_w2_det_frac": float("nan"),
         "neo_baseline_yr": float("nan"),
         "neo_w1_med": float("nan"),
         "neo_w2_med": float("nan"),
@@ -166,6 +223,11 @@ def compute_neowise_metrics(df_neo: pd.DataFrame | None) -> dict[str, Any]:
         "neo_ls_period_d": float("nan"),
         "neo_ls_power": float("nan"),
         "neo_ls_r2": float("nan"),
+        "neo_rise_before_peak": 0.0,
+        "neo_n_post_peak": 0,
+        "neo_post_peak_mono_fade_frac": 0.0,
+        "neo_post_peak_fade_mag": 0.0,
+        "neo_is_eruptive_decay": False,
     }
     if df_neo is None or df_neo.empty:
         return empty
@@ -181,10 +243,7 @@ def compute_neowise_metrics(df_neo: pd.DataFrame | None) -> dict[str, Any]:
         np.isfinite(df["mjd"])
         & np.isfinite(df["w1mpro"])
         & np.isfinite(df["w1sigmpro"])
-        & np.isfinite(df["w2mpro"])
-        & np.isfinite(df["w2sigmpro"])
         & (df["w1sigmpro"] > 0.0)
-        & (df["w2sigmpro"] > 0.0)
     )
     if "qual_frame" in df.columns:
         mask &= pd.to_numeric(df["qual_frame"], errors="coerce").fillna(0) > 0
@@ -194,6 +253,22 @@ def compute_neowise_metrics(df_neo: pd.DataFrame | None) -> dict[str, Any]:
         mask &= pd.to_numeric(df["saa_sep"], errors="coerce").fillna(0) > 0
     if "moon_masked" in df.columns:
         mask &= df["moon_masked"].map(_is_unmasked_moon)
+
+    if (
+        ra_g is not None
+        and dec_g is not None
+        and math.isfinite(float(ra_g))
+        and math.isfinite(float(dec_g))
+        and {"ra", "dec"}.issubset(df.columns)
+    ):
+        ra_pts = pd.to_numeric(df["ra"], errors="coerce").to_numpy(dtype=np.float64)
+        dec_pts = pd.to_numeric(df["dec"], errors="coerce").to_numpy(dtype=np.float64)
+        mjd_pts = df["mjd"].to_numpy(dtype=np.float64)
+        ra_exp, dec_exp = propagate_ra_dec(
+            float(ra_g), float(dec_g), float(pmra), float(pmdec), GAIA_DR3_EPOCH_MJD, mjd_pts
+        )
+        sep = angular_sep_arcsec(ra_pts, dec_pts, ra_exp, dec_exp)
+        mask &= np.isfinite(sep) & (sep <= float(max_sep_arcsec))
 
     df = df[mask].sort_values("mjd").reset_index(drop=True)
     n_obs = int(len(df))
@@ -210,13 +285,21 @@ def compute_neowise_metrics(df_neo: pd.DataFrame | None) -> dict[str, Any]:
         if len(grp) < 3:
             continue
         w1 = grp["w1mpro"].to_numpy(dtype=np.float64)
-        w2 = grp["w2mpro"].to_numpy(dtype=np.float64)
         e1 = grp["w1sigmpro"].to_numpy(dtype=np.float64)
+        w2_arr = grp["w2mpro"].to_numpy(dtype=np.float64)
+        e2_arr = grp["w2sigmpro"].to_numpy(dtype=np.float64)
+        ok2 = np.isfinite(w2_arr) & np.isfinite(e2_arr) & (e2_arr > 0.0)
+        if int(ok2.sum()) >= 3:
+            w2_med_v = float(np.median(w2_arr[ok2]))
+            col_med_v = float(np.median(w1[ok2] - w2_arr[ok2]))
+        else:
+            w2_med_v = float("nan")
+            col_med_v = float("nan")
         v_rows.append((
             float(np.median(grp["mjd"].to_numpy(dtype=np.float64))),
             float(np.median(w1)),
-            float(np.median(w2)),
-            float(np.median(w1 - w2)),
+            w2_med_v,
+            col_med_v,
             float(max(np.std(w1, ddof=1) / math.sqrt(len(w1)), np.median(e1) / math.sqrt(len(w1)))),
         ))
 
@@ -228,10 +311,13 @@ def compute_neowise_metrics(df_neo: pd.DataFrame | None) -> dict[str, Any]:
     arr = np.asarray(v_rows, dtype=np.float64)
     t_ep, w1_ep, w2_ep, col_ep, e1_ep = arr[:, 0], arr[:, 1], arr[:, 2], arr[:, 3], arr[:, 4]
     n_vis = int(len(t_ep))
+    ok_w2 = np.isfinite(w2_ep) & np.isfinite(col_ep)
+    n_w2_vis = int(np.sum(ok_w2))
+    w2_det_frac = float(n_w2_vis / n_vis) if n_vis > 0 else float("nan")
 
     ls_p, ls_pow, ls_r2 = float("nan"), float("nan"), float("nan")
     if n_vis >= 8 and float(np.max(t_ep) - np.min(t_ep)) > 150.0 and float(np.std(w1_ep)) > 0.0:
-        freqs = np.linspace(1.0 / 1000.0, 1.0 / 80.0, 10_000)
+        freqs = np.linspace(1.0 / 1000.0, 1.0 / 366.0, 10_000)
         ls = LombScargle(t_ep, w1_ep, np.clip(e1_ep, 0.01, None), nterms=1)
         pows = ls.power(freqs)
         idx = int(np.argmax(pows))
@@ -239,22 +325,52 @@ def compute_neowise_metrics(df_neo: pd.DataFrame | None) -> dict[str, Any]:
         ls_pow = float(pows[idx])
         ls_r2 = _fit_sinusoid_r2(t_ep, w1_ep, np.clip(e1_ep, 0.01, None), ls_p)
 
+    # One-shot eruptive rise followed by unbroken multi-year monotonic fading (e.g., FUor/slow nova)
+    i_peak = int(np.argmin(w1_ep))
+    rise_before = float(w1_ep[0] - w1_ep[i_peak]) if i_peak >= 1 else 0.0
+    post_peak = w1_ep[i_peak:]
+    n_post = int(len(post_peak))
+    if n_post >= 4:
+        diffs = np.diff(post_peak)
+        mono_fade_frac = float(np.mean(diffs >= -0.05))
+        post_fade = float(post_peak[-1] - post_peak[0])
+    else:
+        mono_fade_frac = 0.0
+        post_fade = 0.0
+    is_eruptive_decay = bool(
+        n_vis >= 8 and rise_before >= 1.5 and n_post >= 12 and mono_fade_frac >= 0.90 and post_fade >= 0.50
+    )
+
+    if n_w2_vis >= 2:
+        w1w2_range = float(np.percentile(col_ep[ok_w2], 95) - np.percentile(col_ep[ok_w2], 5))
+    elif n_w2_vis == 1:
+        w1w2_range = 0.0
+    else:
+        w1w2_range = float("nan")
+
     return {
         "n_neo_obs": n_obs,
         "n_neo_visits": n_vis,
+        "n_neo_w2_visits": n_w2_vis,
+        "neo_w2_det_frac": w2_det_frac,
         "neo_baseline_yr": float((np.max(t_ep) - np.min(t_ep)) / DAYS_PER_JULIAN_YEAR) if n_vis >= 2 else 0.0,
         "neo_w1_med": float(np.median(w1_ep)),
-        "neo_w2_med": float(np.median(w2_ep)),
-        "neo_w1w2_med": float(np.median(col_ep)),
+        "neo_w2_med": float(np.median(w2_ep[ok_w2])) if n_w2_vis >= 1 else float("nan"),
+        "neo_w1w2_med": float(np.median(col_ep[ok_w2])) if n_w2_vis >= 1 else float("nan"),
         "neo_w1_range": float(np.percentile(w1_ep, 95) - np.percentile(w1_ep, 5)) if n_vis >= 2 else 0.0,
         "neo_w1_max_min": float(np.max(w1_ep) - np.min(w1_ep)) if n_vis >= 2 else 0.0,
         "neo_w1_std": float(np.std(w1_ep, ddof=1)) if n_vis >= 2 else 0.0,
         "neo_w1_skew": _skewness(w1_ep),
         "neo_w1_max_fade": float(np.max(w1_ep) - np.percentile(w1_ep, 10)) if n_vis >= 2 else 0.0,
-        "neo_w1w2_range": float(np.percentile(col_ep, 95) - np.percentile(col_ep, 5)) if n_vis >= 2 else 0.0,
+        "neo_w1w2_range": w1w2_range,
         "neo_ls_period_d": ls_p,
         "neo_ls_power": ls_pow,
         "neo_ls_r2": ls_r2,
+        "neo_rise_before_peak": rise_before,
+        "neo_n_post_peak": n_post,
+        "neo_post_peak_mono_fade_frac": mono_fade_frac,
+        "neo_post_peak_fade_mag": post_fade,
+        "neo_is_eruptive_decay": is_eruptive_decay,
     }
 
 
@@ -341,14 +457,16 @@ def compute_ztf_rcb_metrics(
         freqs_low = np.linspace(1.0 / 600.0, 0.5, 4_000)
         freqs_hi = np.linspace(0.5, 20.0, 6_000)
         freqs = np.concatenate([freqs_low, freqs_hi])
-        # Use homoscedastic median uncertainty so deep RCB dips do not get downweighted.
-        dy_hom = np.full_like(dy, max(float(np.median(dy)), 0.02))
-        ls = LombScargle(t, y, dy_hom, nterms=1)
-        pows = ls.power(freqs)
-        idx = int(np.argmax(pows))
-        ls_p = float(1.0 / freqs[idx])
-        ls_pow = float(pows[idx])
-        ls_r2 = _fit_sinusoid_r2(t, y, dy_hom, ls_p)
+        freqs = freqs[~is_diurnal_alias(freqs)]
+        if len(freqs) > 0:
+            # Use homoscedastic median uncertainty so deep RCB dips do not get downweighted.
+            dy_hom = np.full_like(dy, max(float(np.median(dy)), 0.02))
+            ls = LombScargle(t, y, dy_hom, nterms=1)
+            pows = ls.power(freqs)
+            idx = int(np.argmax(pows))
+            ls_p = float(1.0 / freqs[idx])
+            ls_pow = float(pows[idx])
+            ls_r2 = _fit_sinusoid_r2(t, y, dy_hom, ls_p)
 
     return {
         "n_ztf_tot": n_tot,
@@ -415,6 +533,18 @@ def _max_finite(a: float, b: float) -> float:
     return float("nan")
 
 
+def _effective_warm_dust_color(w1_w2: float, neo_w1w2: float, neo_w2_det_frac: float) -> float:
+    """Select warm IR dust color while guarding against W2 upper-limit censoring bias.
+
+    When AllWISE ``w1_w2`` is finite and fewer than 65% of clean NEOWISE-R W1 visits have
+    real W2 detections, trusts AllWISE rather than ``max(w1_w2, neo_w1w2)`` so faint stars
+    detected in W2 only during occasional brightening spikes do not appear artificially dusty.
+    """
+    if math.isfinite(w1_w2) and math.isfinite(neo_w2_det_frac) and neo_w2_det_frac < 0.65:
+        return w1_w2
+    return _max_finite(w1_w2, neo_w1w2)
+
+
 def classify_blind_rcb_physics(row: dict[str, Any]) -> tuple[str, str]:
     """Classify an RCB candidate strictly from Gaia/WISE/NEOWISE/ZTF physics (zero VSX labels).
 
@@ -424,17 +554,19 @@ def classify_blind_rcb_physics(row: dict[str, Any]) -> tuple[str, str]:
     w1_w2 = _to_float(row.get("w1_w2"))
     w2_w3 = _to_float(row.get("w2_w3"))
     neo_w1w2 = _to_float(row.get("neo_w1w2_med"))
+    neo_w2_det_frac = _to_float(row.get("neo_w2_det_frac"))
     neo_w1_range = _to_float(row.get("neo_w1_range"))
     neo_ls_r2 = _to_float(row.get("neo_ls_r2"))
     n_neo_vis = _to_float(row.get("n_neo_visits"))
     n_neo_vis_i = int(n_neo_vis) if math.isfinite(n_neo_vis) else 0
+    is_eruptive_decay = str(row.get("neo_is_eruptive_decay", "")).strip().lower() in ("true", "1", "1.0")
     range_g = _to_float(row.get("range_mag_g_fov"))
     skew_g = _to_float(row.get("skewness_mag_g_fov"))
     ztf_fade = _to_float(row.get("ztf_max_fade_r"))
     plx_snr = _to_float(row.get("parallax_over_error"))
     abs_g = _to_float(row.get("abs_mag_g"))
 
-    warm_dust_color = _max_finite(w1_w2, neo_w1w2)
+    warm_dust_color = _effective_warm_dust_color(w1_w2, neo_w1w2, neo_w2_det_frac)
     has_warm_carbon_dust = (
         math.isfinite(warm_dust_color)
         and warm_dust_color >= 0.65
@@ -458,6 +590,8 @@ def classify_blind_rcb_physics(row: dict[str, Any]) -> tuple[str, str]:
         return "BLIND_NEARBY_YSO_OR_DWARF", f"nearby_low_lum_MG={abs_g:.2f}_plxSNR={plx_snr:.1f}"
     if is_periodic_lpv:
         return "BLIND_PERIODIC_LPV", f"periodic_neowise_R2={neo_ls_r2:.3f}"
+    if is_eruptive_decay:
+        return "BLIND_DUSTY_AMBIGUOUS", "one_shot_ir_rise_and_monotonic_decay_needs_spectra"
     if has_warm_carbon_dust and has_rcb_fade and has_neo_dust_var:
         return "BLIND_RCB_LIKE", f"warm_dust={warm_dust_color:.2f}_fade_and_neo_var={neo_w1_range:.2f}"
     return "BLIND_DUSTY_AMBIGUOUS", "dusty_or_moderate_amp_needs_spectra"
@@ -479,12 +613,13 @@ def classify_final_rcb_bucket(row: dict[str, Any]) -> tuple[str, str, str]:
     w1_w2 = _to_float(row.get("w1_w2"))
     w2_w3 = _to_float(row.get("w2_w3"))
     neo_w1w2 = _to_float(row.get("neo_w1w2_med"))
+    neo_w2_det_frac = _to_float(row.get("neo_w2_det_frac"))
     neo_w1_range = _to_float(row.get("neo_w1_range"))
     neo_ls_r2 = _to_float(row.get("neo_ls_r2"))
     plx_snr = _to_float(row.get("parallax_over_error"))
     abs_g = _to_float(row.get("abs_mag_g"))
 
-    warm_dust_color = _max_finite(w1_w2, neo_w1w2)
+    warm_dust_color = _effective_warm_dust_color(w1_w2, neo_w1w2, neo_w2_det_frac)
     has_warm_carbon_dust = (
         math.isfinite(warm_dust_color)
         and warm_dust_color >= 0.65
