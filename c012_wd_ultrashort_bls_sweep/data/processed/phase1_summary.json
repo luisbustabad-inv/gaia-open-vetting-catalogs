@@ -1,0 +1,11 @@
+{
+  "n_c008_total": 11391,
+  "n_c009_total": 42231,
+  "n_combined_unique": 53622,
+  "n_eligible_ge_60": 48487,
+  "n_eligible_c008": 10012,
+  "n_eligible_c009": 38475,
+  "n_prev_quiet": 37287,
+  "n_with_prev_halo_label": 48487,
+  "n_with_prev_vsx_name": 50
+}

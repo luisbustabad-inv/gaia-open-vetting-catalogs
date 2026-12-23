@@ -1,0 +1,136 @@
+{
+  "n_total_searched": 48487,
+  "wall_time_min": 4.47,
+  "n_raw_alerts": 6684,
+  "final_bucket_counts": {
+    "CONFIRMED_OR_STRONG_ULTRASHORT_ECLIPSER": 55,
+    "CANDIDATE_SHALLOW_TRANSIT_OR_ECLIPSER": 781,
+    "CONFIRMED_SHORT_PERIOD_PULSATOR_OR_ELLIPSOIDAL": 111,
+    "FALSE_POSITIVE_ALIAS_BLEND_OR_SINGLE_NIGHT": 5737,
+    "QUIET_NO_ULTRASHORT_DETECTION": 41803
+  },
+  "decision_reason_counts": {
+    "QUIET": 41803,
+    "SINGLE_BAND_LS_GLITCH": 3899,
+    "BLS_CANDIDATE_MULTI_NIGHT": 781,
+    "DIURNAL_ALIAS": 625,
+    "GAIA_NEIGHBOR_BLEND_2P5ARC": 414,
+    "FAILED_VETTING_GATE": 320,
+    "GAIA_WING_BLEND_6ARC": 224,
+    "SINGLE_NIGHT_OR_LOW_LONO": 115,
+    "BRIGHT_STAR_HALO_GLARE_30ARC": 112,
+    "LS_DUAL_BAND_HIGHFREQ": 111,
+    "BLS_STRONG_DUAL_BAND": 55,
+    "OID_OFFSET_ARTIFACT": 28
+  },
+  "bls_engine_counts": {
+    "RFFT_BLS": 36282,
+    "DENSE_BLS": 12095,
+    "NONE": 110
+  },
+  "n_clean_discoveries_total": 947,
+  "n_rescued_from_prev_quiet": 733,
+  "n_rescued_strong_or_transit_from_quiet": 632,
+  "n_rescued_puls_ell_from_quiet": 101,
+  "n_clean_absent_from_vsx": 902,
+  "n_gavo_halos_queried": 1461,
+  "n_vsx_queried": 1537,
+  "positive_controls": [
+    {
+      "source_id": "2146576589564898688",
+      "name": "WD 1856+534 b",
+      "true_period_d": 1.4079405,
+      "bls_period_d": 0.07780186680562284,
+      "period_agree": false,
+      "bls_snr": 5.35,
+      "bls_sde": 5.83,
+      "n_in_eclipse_nights": 4,
+      "snr_lono": 4.38,
+      "final_bucket": "QUIET_NO_ULTRASHORT_DETECTION"
+    },
+    {
+      "source_id": "1246281350455075840",
+      "name": "CSS J1411+2009",
+      "true_period_d": 0.08453275,
+      "bls_period_d": 0.08453276103199145,
+      "period_agree": true,
+      "bls_snr": 156.19,
+      "bls_sde": 26.25,
+      "n_in_eclipse_nights": 14,
+      "snr_lono": 147.68,
+      "final_bucket": "CONFIRMED_OR_STRONG_ULTRASHORT_ECLIPSER"
+    },
+    {
+      "source_id": "2795599233783831936",
+      "name": "ZTF J0038+2030",
+      "true_period_d": 0.431921,
+      "bls_period_d": 0.431920682290476,
+      "period_agree": true,
+      "bls_snr": 106.23,
+      "bls_sde": 21.21,
+      "n_in_eclipse_nights": 5,
+      "snr_lono": 63.65,
+      "final_bucket": "CONFIRMED_OR_STRONG_ULTRASHORT_ECLIPSER"
+    },
+    {
+      "source_id": "1971700360386980864",
+      "name": "MGAB-V3445",
+      "true_period_d": 0.071636,
+      "bls_period_d": 0.07159138161502165,
+      "period_agree": true,
+      "bls_snr": 29.02,
+      "bls_sde": 28.77,
+      "n_in_eclipse_nights": 9,
+      "snr_lono": 21.87,
+      "final_bucket": "CONFIRMED_OR_STRONG_ULTRASHORT_ECLIPSER"
+    },
+    {
+      "source_id": "2154363086096593536",
+      "name": "MGAB-V1142",
+      "true_period_d": 0.5733,
+      "bls_period_d": 0.57328030560487,
+      "period_agree": true,
+      "bls_snr": 53.14,
+      "bls_sde": 26.81,
+      "n_in_eclipse_nights": 7,
+      "snr_lono": 36.28,
+      "final_bucket": "CONFIRMED_OR_STRONG_ULTRASHORT_ECLIPSER"
+    },
+    {
+      "source_id": "3043990932113003648",
+      "name": "MGAB-V3780",
+      "true_period_d": 0.1128,
+      "bls_period_d": 0.22568116767000881,
+      "period_agree": true,
+      "bls_snr": 96.27,
+      "bls_sde": 22.72,
+      "n_in_eclipse_nights": 2,
+      "snr_lono": 68.3,
+      "final_bucket": "CANDIDATE_SHALLOW_TRANSIT_OR_ECLIPSER"
+    },
+    {
+      "source_id": "855167540988615296",
+      "name": "IY UMa",
+      "true_period_d": 0.0739,
+      "bls_period_d": 0.07390891354568106,
+      "period_agree": true,
+      "bls_snr": 518.21,
+      "bls_sde": 35.15,
+      "n_in_eclipse_nights": 54,
+      "snr_lono": 499.67,
+      "final_bucket": "CONFIRMED_OR_STRONG_ULTRASHORT_ECLIPSER"
+    },
+    {
+      "source_id": "1289860214647954816",
+      "name": "NZ Boo",
+      "true_period_d": 0.0589,
+      "bls_period_d": 0.05890947228241958,
+      "period_agree": true,
+      "bls_snr": 749.29,
+      "bls_sde": 54.85,
+      "n_in_eclipse_nights": 113,
+      "snr_lono": 751.99,
+      "final_bucket": "CONFIRMED_OR_STRONG_ULTRASHORT_ECLIPSER"
+    }
+  ]
+}

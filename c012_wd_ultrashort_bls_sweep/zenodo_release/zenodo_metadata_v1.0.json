@@ -1,0 +1,34 @@
+{
+  "metadata": {
+    "title": "Blind Ultra-Short-Period BLS, Harmonic-RFFT, and Lomb-Scargle Sweep of 0-200 pc Gaia DR3 White Dwarfs in ZTF DR (v1.0)",
+    "upload_type": "dataset",
+    "version": "1.0",
+    "description": "Reproducible open-data catalog from a 100% local three-engine blind search for ultra-short-period white dwarf eclipses, planetary transits, and short-period pulsators/ellipsoidals (P = 2 min to 5 d) across all 48,487 cached 0-200 pc Gaia DR3 white dwarfs (n_ztf >= 60) from Colors #8 and #9. Using homoscedastic quiescent noise weighting to defeat the 1/magerr^2 deep-eclipse down-weighting trap, leave-one-night-out (snr_lono) glint rejection, GAVO Gaia DR3 <=30\" halo vetting, and Harvard VizieR AAVSO VSX cross-matching: 55 strong ultra-short eclipsers, 781 candidate shallow transits/eclipsers, 111 short-period pulsators/ellipsoidals, 5737 rejected aliases/blends/single-night FPs, and 41803 quiet WDs (733 clean detections rescued from prior QUIET WDs).",
+    "creators": [
+      {
+        "name": "Bustabad Alonso, Luis",
+        "orcid": "0009-0007-7015-0353"
+      }
+    ],
+    "access_right": "open",
+    "license": "cc-by-4.0",
+    "keywords": [
+      "Gaia DR3",
+      "ZTF",
+      "white dwarfs",
+      "Box Least Squares",
+      "ultrashort eclipsing binaries",
+      "planetary transits",
+      "ZZ Ceti",
+      "LISA verification binaries",
+      "open data"
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs",
+        "relation": "isSupplementedBy",
+        "resource_type": "software"
+      }
+    ]
+  }
+}

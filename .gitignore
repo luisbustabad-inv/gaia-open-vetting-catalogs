@@ -40,6 +40,8 @@ c009_100_200pc_wd_eclipse_sweep/data/processed/pilot_run.csv
 c009_100_200pc_wd_eclipse_sweep/data/processed/wd_100_200pc_sample.csv
 c009_100_200pc_wd_eclipse_sweep/data/processed/color9_wd_sweep_all.csv
 c009_100_200pc_wd_eclipse_sweep/data/processed/color9_100_200pc_wd_master.csv
+c012_wd_ultrashort_bls_sweep/data/processed/c012_full_48k_metrics.csv
+c012_wd_ultrashort_bls_sweep/data/processed/c012_parent_index.csv
 
 # OS / IDE artifacts
 .DS_Store

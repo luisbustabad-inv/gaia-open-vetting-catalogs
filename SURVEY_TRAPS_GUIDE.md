@@ -2,9 +2,9 @@
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353)) · **GitHub:** [@luisbustabad-inv](https://github.com/luisbustabad-inv)  
 **License:** CC-BY 4.0 (documentation & figures) · MIT (linked code & tests)  
-**Empirical basis:** **65,448 audited stars** across [Colors #1–#11](README.md) (**53,622** Gaia DR3 white dwarfs out to `200 pc` + **3,178** `I/358/vcc` compact-companion candidates + **2,279** `vari_agn` astrometric interlopers + **6,369** targeted/ML catalog sources; `0` SNAD ZTF DR download errors across Colors #8–#11).
+**Empirical basis:** **65,448 unique audited stars** across [Colors #1–#12](README.md) (with **`48,487`** `0–200 pc` WDs deepened via 3-engine ultra-short BLS/RFFT/LS in Color #12; `0` SNAD ZTF DR download errors across Colors #8–#11).
 
-Large public and machine-learning astronomy catalogs maximize recall at the expense of **20%–98.6% false positives**. This standalone guide collects **11 recurring, empirically quantified systematic traps** uncovered while vetting stars one by one across **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **GALEX**, **AAVSO VSX**, and Python/pandas 64-bit ID handling—together with the exact, unit-tested recipes that neutralize each trap.
+Large public and machine-learning astronomy catalogs maximize recall at the expense of **20%–98.6% false positives**. This standalone guide collects **12 recurring, empirically quantified systematic traps** uncovered while vetting stars one by one across **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **GALEX**, **AAVSO VSX**, Python/pandas 64-bit ID handling, and heteroscedastic BLS/FFT weighting—together with the exact, unit-tested recipes that neutralize each trap.
 
 ---
 
@@ -23,6 +23,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
 | **9** | WISE `W3` (`12 µm`) beam blends & unseen centroid shifts | AllWISE / unWISE + Legacy Survey | **352 / 584 (60.3%)** TW17 blends + **23 / 584 (3.9%)** shifted `W3` centroids | LS-DR10/DR9 Tractor deblending + epoch-2010.4 `unWISE W3` sub-pixel centroiding (`> 2.0″`, `> 4σ`) | [C4 fig2](c004_debris_disk_vetting/figures/fig2_w3_centroid_calibration.png), [C4 fig4](c004_debris_disk_vetting/figures/fig4_cutout_gallery.png) |
 | **10** | PostgreSQL `NaN >= 3.0`, blazar PM & `redrock` QSO mislabels | NOIRLab TAP + Gaia + DESI DR1 | **224** `NaN` rows (C10); **`MRK 501` `13.2σ` PM**; **141 pc WD** as `z=1.57` QSO | Bound SQL `< 1e9`, require `RUWE < 1.4` for PM stars, sanity-check `M_G` & `plx/pm` vs. `redrock` | [C10 fig4](c010_gaia_agn_interlopers/figures/fig4_desi_blind_benchmark_and_traps.png), [C10 report](c010_gaia_agn_interlopers/reports/color10_final_report.md) |
 | **11** | `iterrows()` / `pd.to_numeric` rounding of 19-digit `source_id` | Python / pandas (Gaia DR3) | Pre-run C11: **54%** missed joins & **1,664** self-matches (`sep = 0.0″`); **0** affected in C1–C10 | Parse `source_id` strictly via Python `int`; assert `0` self-matches; avoid `iterrows()` on numeric frames | [C11 step1](c011_gaia_compact_companions/src/step1_fetch_catalogs.py), [C11 report](c011_gaia_compact_companions/reports/c011_final_report.md) |
+| **12** | Heteroscedastic `1/magerr²` deep-eclipse crushing & rational aliases | ZTF DR + BLS / FFT | `CSS J1411` `SNR 29 → 156`, `ZTF J0038` `29 → 106` (C12); **625** rational/lunar aliases killed | Homoscedastic quiescent `med_dy` + multi-peak `snr_lono` + rational/lunar alias mask | [C12 math](c012_wd_ultrashort_bls_sweep/src/wd_bls_math.py), [C12 fig2](c012_wd_ultrashort_bls_sweep/figures/fig2_bls_snr_sde_and_lono.png) |
 
 ---
 
@@ -209,11 +210,23 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
   # In neighbor/halo joins, assert int((out["halo_nb_sep_arcsec"] < 0.02).sum()) == 0.
   ```
 
+### 12. Heteroscedastic `1/magerr²` Deep-Eclipse Crushing in BLS/FFT & Rational Diurnal/Lunar Aliases
+- **What it looks like:** Textbook 2–3 mag eclipsing white dwarfs (like `CSS J1411+2009` or `ZTF J0038+2030`) either collapse to weak `SNR ~ 28` detections or lock onto wrong beat periods in standard inverse-variance-weighted `BoxLeastSquares`, while `48,487`-star blind searches flood with fake periods at `0.665 d` (`2/3 d`), `2.995 d` (`3 d`), and `1.035 d` (`1 ± 1/29.53 d`).
+- **Root cause:** At the bottom of a deep white-dwarf eclipse, the star drops 2–3.6 mag fainter so its reported `magerr` inflates ~10×, cutting `1/magerr²` weights by **~100×** right inside the eclipse you are trying to detect! Meanwhile, ZTF's nightly + lunar cadence generates sharp rational diurnal and synodic aliases outside integer `1..8 c/d`.
+- **Measured impact (Color #12, `N = 48,487` cached `0–200 pc` WDs):** Switching to homoscedastic quiescent `med_dy = median(dy)` weighting + sub-harmonic RFFT refinement + multi-peak `snr_lono` selection boosted **`CSS J1411+2009`** from `SNR = 29.5` (wrong `P = 1.218 d`) to **`SNR = 156.2`** (`P = 0.084533 d`, **exact to 6 digits**, `14` nights, `LONO = 147.7`), and recovered **7/7** real eclipsing WD positive controls (`NZ Boo` `SNR = 749.3`, `IY UMa` `518.2`, `ZTF J0038` `106.2`, `MGAB-V1142` `53.1`, `MGAB-V3780` `96.3`, `MGAB-V3445` `29.0`). Adding rational (`1/5, 1/4, 1/3, 2/3, 3/2, 5/2`) and lunar synodic (`1, 2 ± 1/29.5306 c/d`) masks killed **`625`** cadence aliases.
+- **Recipe** (`analyze_wd_ultrashort` & `is_diurnal_alias` in [`wd_bls_math.py`](c012_wd_ultrashort_bls_sweep/src/wd_bls_math.py)):
+  ```python
+  sigma = max(float(np.median(dy)), 0.015)
+  dy_hom = np.full_like(y_rel, sigma)
+  bls = BoxLeastSquares(t, -np.clip(y_rel, -0.5, 4.0), dy_hom)
+  # Score top multi-band peaks by (is_multi_night, snr_lono, bls_snr) instead of raw snr alone!
+  ```
+
 ---
 
 ## Reproducing the Tests
 
-Every mathematical gate above is covered by **145 offline unit tests** across all 11 catalogs:
+Every mathematical gate above is covered by **164 offline unit tests** across all 12 catalogs:
 
 ```bash
 pip install pytest numpy scipy pandas astropy
@@ -224,7 +237,7 @@ pytest -q
 
 ## Resumen en Español
 
-Esta guía reúne las **11 trampas sistemáticas reales** descubiertas y cuantificadas al revisar **65.448 estrellas una por una** entre **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **AAVSO VSX** y el manejo de IDs de 64 bits en `pandas`, junto con las recetas exactas (y probadas con **145 tests automáticos**) para neutralizarlas:
+Esta guía reúne las **12 trampas sistemáticas reales** descubiertas y cuantificadas al revisar **65.448 estrellas únicas una por una** (más el barrido ultradenso de **`48.487`** enanas blancas en Color #12) entre **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **AAVSO VSX**, el manejo de IDs de 64 bits en `pandas` y la ponderación `1/magerr²` en BLS, junto con las recetas exactas (y probadas con **164 tests automáticos**) para neutralizarlas:
 
 1. **Sesgo heterocedástico en el límite de ZTF (`G ≥ 19`):** `4.549` falsas erupciones eliminadas acotando el error de brillo con `max(raw_err, med_err)` y exigiendo `χ²ᵣ ≥ 3.0`.
 2. **Destellos de 1 solo fotograma (asteroides, satélites, rayos cósmicos):** `187` falsos estallidos eliminados en Color #9 con `χ²ₜᵣᵢₘ` (quitando los 2 puntos más extremos).
@@ -237,3 +250,4 @@ Esta guía reúne las **11 trampas sistemáticas reales** descubiertas y cuantif
 9. **Mezclas y desplazamientos de centroide en `WISE W3` (`12 µm`):** el **60,3%** de las enanas M con exceso extremo en TW17 son galaxias/vecinos mezclados y otro **3,9%** muestran centroides `unWISE W3` desplazados (`> 2,0″`, `> 4σ`), frente a `11/11` discos reales de Upper Sco dentro de `≤ 1,4″`.
 10. **Trampa PostgreSQL `NaN >= 3.0`, blazares con movimiento propio fantasma y enana blanca etiquetada como cuásar por DESI `redrock`:** Color #10 filtró `224` filas `NaN` de PostgreSQL, demostró que blazares reales como `MRK 501` (`13,2σ`) tienen `PM` espurio con `RUWE ≥ 1,4`, y detectó la enana blanca a `141 pc` **`2534988314843345536`** etiquetada como `QSO z = 1,57` tanto por Gaia DR3 como por DESI DR1.
 11. **Redondeo silencioso a `float64` de `source_id` (19 dígitos) con `pandas.DataFrame.iterrows()` / `pd.to_numeric`:** en DataFrames puramente numéricos, `iterrows()` convierte `int64` a `float64` (53 bits), perdiendo el ~54 % de los cruces exactos y provocando auto-emparejamientos (`sep = 0,0″`). Se detectó y corrigió antes de calcular `c011` (`3.198/3.199` por VizieR y `0` auto-emparejamientos), y una auditoría confirmó **0 catálogos afectados** en `c001`–`c010`.
+12. **Ponderación `1/magerr²` aplastando eclipses profundos en BLS/FFT y alias racionales/lunares:** en el fondo de un eclipse profundo de una enana blanca, `magerr` se dispara ~10× y reduce su peso `1/magerr²` unas ~100×. Al usar `med_dy` homocedástico + refinamiento sub-armónico + selección por `snr_lono`, `CSS J1411` subió de `SNR = 29,5` (periodo incorrecto) a **`SNR = 156,2` (exacto a 6 decimales)**, recuperando **7/7 controles positivos** y eliminando **625 alias racionales/lunares** en Color #12.
