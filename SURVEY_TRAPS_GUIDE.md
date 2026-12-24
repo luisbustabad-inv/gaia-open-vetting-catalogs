@@ -251,7 +251,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
 
 ## Reproducing the Tests
 
-Every mathematical gate above is covered by **231 offline unit tests** across all 15 catalogs:
+Every mathematical gate above is covered by **232 offline unit tests** across all 15 catalogs:
 
 ```bash
 pip install pytest numpy scipy pandas astropy
@@ -262,7 +262,7 @@ pytest -q
 
 ## Resumen en Español
 
-Esta guía reúne las **14 trampas sistemáticas reales** descubiertas y cuantificadas al revisar **66.511 auditorías estrella-catálogo** (**62.839 estrellas únicas**, más los barridos ultradensos sobre **`48.487`** enanas blancas en Color #12 y `1.025–30 d` en Color #15) entre **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **AAVSO VSX**, el manejo de IDs de 64 bits y etiquetas `"NA"` en `pandas`, la ponderación `1/magerr²` en BLS y el batido lunar quincenal `1.0726 d`, junto con las recetas exactas (y probadas con **231 tests automáticos**) para neutralizarlas:
+Esta guía reúne las **14 trampas sistemáticas reales** descubiertas y cuantificadas al revisar **66.511 auditorías estrella-catálogo** (**62.839 estrellas únicas**, más los barridos ultradensos sobre **`48.487`** enanas blancas en Color #12 y `1.025–30 d` en Color #15) entre **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **AAVSO VSX**, el manejo de IDs de 64 bits y etiquetas `"NA"` en `pandas`, la ponderación `1/magerr²` en BLS y el batido lunar quincenal `1.0726 d`, junto con las recetas exactas (y probadas con **232 tests automáticos**) para neutralizarlas:
 
 1. **Sesgo heterocedástico en el límite de ZTF (`G ≥ 19`):** `4.549` falsas erupciones eliminadas acotando el error de brillo con `max(raw_err, med_err)` y exigiendo `χ²ᵣ ≥ 3.0`.
 2. **Destellos de 1 solo fotograma (asteroides, satélites, rayos cósmicos):** `187` falsos estallidos eliminados en Color #9 con `χ²ₜᵣᵢₘ` (quitando los 2 puntos más extremos).

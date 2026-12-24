@@ -602,7 +602,7 @@ def main() -> None:
     n_absent_indep_vsx = int((clean_df["vsx_provenance"].astype(str) != "VSX_INDEPENDENT").sum())
 
     # Controls & notable benchmarks
-    ctrl_sids = ["847322662964518400", "6045834907766221056", "2428675569186550784"]
+    ctrl_sids = ["847322662964518400", "6045834907766221056", "2428675569186550784", "1545014807135001088"]
     ctrl_rows = []
     for csid in ctrl_sids:
         sub = df_out[df_out["source_id"] == csid]
@@ -699,6 +699,7 @@ def main() -> None:
         "n_clean_absent_from_indep_vsx": n_absent_indep_vsx,
         "n_flat_core_vetoed_total": int(df_out["had_flat_core_contradiction"].astype(str).str.lower().isin(["true", "1", "1.0"]).sum()),
         "n_subday_subharmonic_vetoed": int((df_out["blind_class"] == "BLIND_FP_SUBDAY_SUBHARMONIC").sum()),
+        "n_ls_diurnal_beat_impostors_killed": int(df_out["decision_reason"].astype(str).str.contains("LS_DIURNAL_BEAT_TRUE_P", na=False).sum()),
         "wd1856_audit": _audit_wd1856(df_idx),
         "positive_controls": ctrl_rows,
         "top_gold_transits": _serialize_transit(gold_df.head(20)),

@@ -401,3 +401,29 @@ def test_classify_c015_keeps_blended_vsx_auto_copy_in_fp() -> None:
     fb, bc, _ = classify_c015_candidate(blended)
     assert fb == BUCKET_FP_ALIAS_SUBHARM_OR_BLEND
     assert bc == "BLIND_FP_HALO_OR_BLEND"
+
+
+def test_outofband_subday_diurnal_beat_impostor_rejected() -> None:
+    """A sub-day sinusoid beating into [1.025, 15] d via ZTF nightly cadence must be vetoed."""
+    rng = np.random.default_rng(1219)
+    nights = np.sort(rng.choice(np.arange(58200, 60300), size=420, replace=False))
+    # Simulate realistic ZTF nightly window with seasonal sidereal drift (like SDSS J121929.46+471522.8).
+    t = nights.astype(np.float64) + ((-nights * 0.00273790935) % 0.28 - 0.14) + rng.uniform(-0.02, 0.02, size=len(nights))
+    p_true = 0.6360
+    mag = 17.5 + 0.04 * np.sin(2.0 * np.pi * t / p_true) + rng.normal(0.0, 0.008, size=len(t))
+    filt = np.where(np.arange(len(t)) % 2 == 0, "zg", "zr")
+    df = pd.DataFrame({
+        "oid": np.where(filt == "zg", 10, 20),
+        "mjd": t,
+        "mag": mag,
+        "magerr": np.full(len(t), 0.008),
+        "catflags": 0,
+        "filtercode": filt,
+    })
+    meta = analyze_wd_exoplanet_and_long_period(df, 180.0, 20.0, 0.0, 0.0, n_bls_periods=5_000)
+    vet = vet_candidate_lightcurve(df, {**meta, "ra": 180.0, "dec": 20.0, "pmra": 0.0, "pmdec": 0.0})
+    assert vet["ls_outofband_beat_wins"] is True
+    assert abs(vet["ls_true_unaliased_period_d"] - p_true) < 0.005
+    fb, bc, rsn = classify_c015_candidate({**meta, **vet, "halo_class": "CLEAN"})
+    assert (fb, bc) == (BUCKET_FP_ALIAS_SUBHARM_OR_BLEND, "BLIND_FP_SUBDAY_SUBHARMONIC")
+    assert rsn.startswith("SUBDAY_LS_DIURNAL_BEAT_TRUE_P=")

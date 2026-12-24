@@ -76,7 +76,7 @@ def main() -> None:
                 f"Vetted via raw ZTF DR flat-core contradiction veto ({p2['n_flat_core_vetoed_total']} stars vetoed), "
                 f"direct 0.12-1.00 d subharmonic search ({p2['n_subday_subharmonic_vetoed']} subharmonics rejected), "
                 f"extended lunar/rational alias mask catching {p2['n_lunar_fortnightly_spike_1p0726d']}/{p2['n_ls_dual_raw']} "
-                f"fortnightly lunar beats at f = 1 - 2/P_syn = 0.9323 c/d (P = 1.0726 d, Trap #14), mandatory LS LONO <= -6, "
+                f"fortnightly lunar beats at f = 1 - 2/P_syn = 0.9323 c/d (P = 1.0726 d, Trap #14), out-of-band diurnal-beat LS veto ({p2.get('n_ls_diurnal_beat_impostors_killed', 0)} impostors removed), mandatory LS LONO <= -6, "
                 f"GAVO <=30\" Gaia DR3 neighbor cones ({p2['n_gavo_queried_new']} newly queried, 0 self-matches), and "
                 f"J2000 Harvard VizieR AAVSO VSX crossmatching. Yields: "
                 f"{bc.get('STRONG_LONGP_TRANSIT_OR_ECLIPSER', 0)} Gold strong periodic transits/eclipsers, "

@@ -732,6 +732,8 @@ def vet_candidate_lightcurve(
         "subday_best_lono": float("nan"),
         "ls_lono_log10_fap": float("nan"),
         "ls_is_ext_alias": False,
+        "ls_outofband_beat_wins": False,
+        "ls_true_unaliased_period_d": float("nan"),
     }
 
     ls_p_meta = _to_float(row_meta.get("ls_period_d"))
@@ -943,6 +945,41 @@ def vet_candidate_lightcurve(
         else:
             out["ls_lono_log10_fap"] = 0.0
 
+        # Out-of-band diurnal-beat check: catch <1.025 d or >15.0 d signals beating into [1.025, 15.0] d.
+        if len(t) >= 30 and float(np.std(y)) > 0.0:
+            f0 = 1.0 / ls_p_meta
+            f_min_ls, f_max_ls = 1.0 / 15.0, 1.0 / 1.025
+            ls_full = LombScargle(t, y, np.full(len(t), sigma_hom, dtype=np.float64), nterms=1)
+            p0_full = float(
+                np.max(ls_full.power(np.linspace(max(f_min_ls, f0 - 0.002), min(f_max_ls, f0 + 0.002), 41)))
+            )
+            cand_oob: list[float] = [2.0 * f0, 0.5 * f0]
+            for k_b in range(1, 16):
+                for b_val in (SIDEREAL_FREQ_INV_DAY, 1.0):
+                    cand_oob.append(k_b * b_val + f0)
+                    if k_b * b_val - f0 > 0.01:
+                        cand_oob.append(k_b * b_val - f0)
+                    if f0 - k_b * b_val > 0.01:
+                        cand_oob.append(f0 - k_b * b_val)
+            best_oob_p = 1.05 * p0_full
+            best_oob_f = float("nan")
+            for fc in cand_oob:
+                if fc <= 0.01:
+                    continue
+                if 1.025 <= 1.0 / fc <= 15.0:
+                    continue
+                if any(abs(fc - j) <= 0.02 or abs(fc - j * SIDEREAL_FREQ_INV_DAY) <= 0.02 for j in range(1, 17)):
+                    continue
+                f_grid = np.linspace(max(0.01, fc - 0.002), fc + 0.002, 41)
+                pw_oob = ls_full.power(f_grid)
+                i_max = int(np.argmax(pw_oob))
+                if float(pw_oob[i_max]) > best_oob_p:
+                    best_oob_p = float(pw_oob[i_max])
+                    best_oob_f = float(f_grid[i_max])
+            if math.isfinite(best_oob_f) and best_oob_f > 0.0:
+                out["ls_outofband_beat_wins"] = True
+                out["ls_true_unaliased_period_d"] = float(1.0 / best_oob_f)
+
     return out
 
 
@@ -1052,12 +1089,34 @@ def classify_c015_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
         and ls_amp >= 0.010
         and math.isfinite(c2t)
         and c2t >= 1.5
+        and (not _is_true(row.get("ls_outofband_beat_wins")))
         and not (math.isfinite(c12_ls_fap) and c12_ls_fap < ls_fap - 2.0)
     ):
         return (
             BUCKET_LONGP_ROTATOR_OR_REFLECTION,
             "BLIND_LONGP_ROTATOR_OR_REFLECTION",
             f"LS_P={ls_per:.4f}d_LONOFAP={ls_lono_fap:.1f}",
+        )
+
+    if (
+        _is_true(row.get("ls_outofband_beat_wins"))
+        and math.isfinite(ls_fap)
+        and ls_fap <= -6.0
+        and ls_dual
+        and math.isfinite(ls_per)
+        and (not bool(is_extended_long_period_alias(ls_per)))
+    ):
+        oob_p = _to_float(row.get("ls_true_unaliased_period_d"))
+        if math.isfinite(oob_p) and oob_p < 1.025:
+            return (
+                BUCKET_FP_ALIAS_SUBHARM_OR_BLEND,
+                "BLIND_FP_SUBDAY_SUBHARMONIC",
+                f"SUBDAY_LS_DIURNAL_BEAT_TRUE_P={oob_p:.4f}d",
+            )
+        return (
+            BUCKET_FP_ALIAS_SUBHARM_OR_BLEND,
+            "BLIND_FP_LUNAR_OR_RATIONAL_ALIAS",
+            f"GT15D_LS_DIURNAL_BEAT_TRUE_P={oob_p:.2f}d",
         )
 
     if (
