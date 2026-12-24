@@ -2,9 +2,9 @@
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353)) · **GitHub:** [@luisbustabad-inv](https://github.com/luisbustabad-inv)  
 **License:** CC-BY 4.0 (documentation & figures) · MIT (linked code & tests)  
-**Empirical basis:** **62,839 unique audited stars** (**66,511** star-catalog audits across [Colors #1–#11](README.md), Color #13, and Color #14, plus **`48,487`** `0–200 pc` WDs deepened via 3-engine ultra-short BLS/RFFT/LS in Color #12 and `1.025–30 d` exoplanet/long-period searches in Color #15; `0` SNAD ZTF DR download errors across Colors #8–#11, #13, and #14).
+**Empirical basis:** **68,043 unique audited stars** (**71,737** star-catalog audits across [Colors #1–#11](README.md), Color #13, Color #14, and Color #16, plus **`48,487`** `0–200 pc` WDs deepened via 3-engine ultra-short BLS/RFFT/LS in Color #12 and `1.025–30 d` exoplanet/long-period searches in Color #15; `0` SNAD ZTF DR download errors across Colors #8–#11, #13, #14, and #16).
 
-Large public and machine-learning astronomy catalogs maximize recall at the expense of **20%–98.6% false positives**. This standalone guide collects **14 recurring, empirically quantified systematic traps** uncovered while vetting stars one by one across **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **GALEX**, **AAVSO VSX**, Python/pandas 64-bit ID and `"NA"` parsing, heteroscedastic BLS/FFT weighting, and fortnightly lunar beats—together with the exact, unit-tested recipes that neutralize each trap.
+Large public and machine-learning astronomy catalogs maximize recall at the expense of **20%–98.6% false positives**. This standalone guide collects **15 recurring, empirically quantified systematic traps** uncovered while vetting stars one by one across **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **GALEX**, **AAVSO VSX**, Python/pandas 64-bit ID and `"NA"` parsing, heteroscedastic BLS/FFT weighting, and fortnightly/diurnal lunar beat forests—together with the exact, unit-tested recipes that neutralize each trap.
 
 ---
 
@@ -26,6 +26,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
 | **12** | Heteroscedastic `1/magerr²` deep-eclipse crushing & rational aliases | ZTF DR + BLS / FFT | `CSS J1411` `SNR 29 → 156`, `ZTF J0038` `29 → 106` (C12); **7/8** controls; kills `1/6 f_sid` & `10/3 c/d` aliases | Homoscedastic `med_dy` + Baluev `log10(FAP) < -6` + `P ≤ 1 d` & `n_in ≥ 4` + rational/lunar alias mask | [C12 math](c012_wd_ultrashort_bls_sweep/src/wd_bls_math.py), [C12 fig2](c012_wd_ultrashort_bls_sweep/figures/fig2_bls_snr_sde_and_lono.png) |
 | **13** | `pandas.read_csv()` `"NA"` → `NaN` Classical Nova trap | Python / pandas + AAVSO VSX | Silently corrupted **`V5667 Sgr`** & **`V5933 Sgr`** (`Type = "NA"`, Fast Classical Nova) into `NaN` (C13) | Pass `keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"]` on VSX TSV/CSV reads | [C13 report](c013_gaia_rcb_vetting/reports/c013_final_report.md), [C13 fig1](c013_gaia_rcb_vetting/figures/fig1_rcb_5bucket_breakdown.png) |
 | **14** | ZTF fortnightly lunar beat (`1.0726 d`) & sparse-BLS flat-core contradiction | ZTF DR + LS / BLS | **`146 / 357` (40.9%)** dual-band LS hits piled at `f = 1 - 2/P_syn = 0.9323 c/d`; **`415`** flat-core contradictions vetoed (C15) | Mask `1 - k/P_syn` (`k=1..4`) & `p/q` (`q≤5`) + veto `y < max(0.10, 0.25*dep)` inside `±0.30 × dur` core | [C15 fig2](c015_wd_exoplanet_transit_sweep/figures/fig2_transit_purity_and_lunar_alias.png), [C15 tests](c015_wd_exoplanet_transit_sweep/tests/test_wd_exoplanet_math.py) |
+| **15** | ZTF `k ± m/P_syn` lunar-diurnal beat forest (`0.508 d` & `0.964 d`) | ZTF DR + LS | **`162`** bright-moon dual-band artifacts killed in C16 (`LONO log₁₀FAP = -50 to -94` at `2 - 1/P_syn` & `f_sid + 1/P_syn`!) | Extend lunar alias mask to **both `+` and `-`** (`k=1..10, m=1..2`, plus `k=1, m=3..4`) + veto `48–50 c/d` sidebands | [C16 fig1](c016_hotsd_compact_binaries/figures/fig1_hotsd_5bucket_and_traps.png), [C16 tests](c016_hotsd_compact_binaries/tests/test_hotsd_math.py) |
 
 ---
 
@@ -247,11 +248,29 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
   ```
 - **Evidence & tests:** [`fig2_transit_purity_and_lunar_alias.png`](c015_wd_exoplanet_transit_sweep/figures/fig2_transit_purity_and_lunar_alias.png), [`c015_final_report.md`](c015_wd_exoplanet_transit_sweep/reports/c015_final_report.md), [`test_wd_exoplanet_math.py`](c015_wd_exoplanet_transit_sweep/tests/test_wd_exoplanet_math.py).
 
+### 15. ZTF `k ± m/P_syn` Lunar-Diurnal Beat Forest (`0.508 d` & `0.964 d`) & `48–50 c/d` Sidebands
+- **What it looks like:** Across bright targets (`median G = 16.09`), dozens of independent stars suddenly report extreme, dual-band-confirmed, Leave-One-Night-Out-surviving (`LONO log₁₀FAP = -50 to -94`) low-amplitude (`~0.01 mag`) periodicities piled right at **`P ≈ 0.50826 d` (`f ≈ 1.9675 c/d` ≈ `2 - 1/P_syn`)** and **`P ≈ 0.96386 d` (`f ≈ 1.0375 c/d` ≈ `f_sid + 1/P_syn`)**, plus secondary solar-harmonic sidebands at **`48–50 c/d` (`1728–1800 s`)** masquerading as rapid `sdBV_p` pulsators!
+- **Root cause:** Bright-moon sky background modulates ZTF `zg` and `zr` coherently over 6 years, injecting both `+` and `-` lunar sidebands around solar and sidereal diurnal harmonics `k · (1.0 or f_sid) ± m / P_syn`. Masking only `1 - k/P_syn` (Trap #14) misses `1 + m/P_syn`, `2 - 1/P_syn`, `3 - 1/P_syn`, etc.
+- **Measured impact (Color #16, `N = 5,226` confirmed hot subdwarfs):** Extending `is_orbital_alias` to both `+` and `-` lunar beats cleanly eliminated **`162`** dual-band bright-moon artifacts (`BLIND_FP_LUNAR_BEAT_FOREST`) in Phase 2, and guarding Engine A against stronger low-frequency peaks (`orb_fap < puls_fap - 2.0`) removed **4/4** fake `48–50 c/d` `sdBV_p` sidebands while preserving **`HS 0702+6043` (`DW Lyn`, `457.28 s`, `LONO = -19.8`)**.
+- **Recipe** (`is_orbital_alias` & `classify_hotsd_candidate` in [`hotsd_math.py`](c016_hotsd_compact_binaries/src/hotsd_math.py)):
+  ```python
+  lunar_f = 1.0 / 29.530588
+  for m in (1, 2, 3, 4):
+      tol_m = 0.0065 if m <= 2 else 0.0055
+      for base in (1.0, SIDEREAL_FREQ_INV_DAY):
+          bad |= (np.abs(f - (base - m * lunar_f)) <= tol_m) | (np.abs(f - (base + m * lunar_f)) <= tol_m)
+  for m in (1, 2):
+      for k in range(2, 11):
+          for base in (float(k), k * SIDEREAL_FREQ_INV_DAY):
+              bad |= (np.abs(f - (base - m * lunar_f)) <= 0.0065) | (np.abs(f - (base + m * lunar_f)) <= 0.0065)
+  ```
+- **Evidence & tests:** [`fig1_hotsd_5bucket_and_traps.png`](c016_hotsd_compact_binaries/figures/fig1_hotsd_5bucket_and_traps.png), [`c016_final_report.md`](c016_hotsd_compact_binaries/reports/c016_final_report.md), [`test_hotsd_math.py`](c016_hotsd_compact_binaries/tests/test_hotsd_math.py).
+
 ---
 
 ## Reproducing the Tests
 
-Every mathematical gate above is covered by **232 offline unit tests** across all 15 catalogs:
+Every mathematical gate above is covered by **254 offline unit tests** across all 16 catalogs:
 
 ```bash
 pip install pytest numpy scipy pandas astropy
@@ -262,7 +281,7 @@ pytest -q
 
 ## Resumen en Español
 
-Esta guía reúne las **14 trampas sistemáticas reales** descubiertas y cuantificadas al revisar **66.511 auditorías estrella-catálogo** (**62.839 estrellas únicas**, más los barridos ultradensos sobre **`48.487`** enanas blancas en Color #12 y `1.025–30 d` en Color #15) entre **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **AAVSO VSX**, el manejo de IDs de 64 bits y etiquetas `"NA"` en `pandas`, la ponderación `1/magerr²` en BLS y el batido lunar quincenal `1.0726 d`, junto con las recetas exactas (y probadas con **232 tests automáticos**) para neutralizarlas:
+Esta guía reúne las **15 trampas sistemáticas reales** descubiertas y cuantificadas al revisar **71.737 auditorías estrella-catálogo** (**68.043 estrellas únicas**, más los barridos ultradensos sobre **`48.487`** enanas blancas en Color #12 y `1.025–30 d` en Color #15) entre **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **AAVSO VSX**, el manejo de IDs de 64 bits y etiquetas `"NA"` en `pandas`, la ponderación `1/magerr²` en BLS y el bosque de batidos lunares (`1.0726 d`, `0.508 d`, `0.964 d`), junto con las recetas exactas (y probadas con **254 tests automáticos**) para neutralizarlas:
 
 1. **Sesgo heterocedástico en el límite de ZTF (`G ≥ 19`):** `4.549` falsas erupciones eliminadas acotando el error de brillo con `max(raw_err, med_err)` y exigiendo `χ²ᵣ ≥ 3.0`.
 2. **Destellos de 1 solo fotograma (asteroides, satélites, rayos cósmicos):** `187` falsos estallidos eliminados en Color #9 con `χ²ₜᵣᵢₘ` (quitando los 2 puntos más extremos).
@@ -278,3 +297,4 @@ Esta guía reúne las **14 trampas sistemáticas reales** descubiertas y cuantif
 12. **Ponderación `1/magerr²` aplastando eclipses profundos en BLS/FFT y alias racionales/lunares:** en el fondo de un eclipse profundo de una enana blanca, `magerr` se dispara ~10× y reduce su peso `1/magerr²` unas ~100×. Al usar `med_dy` homocedástico + refinamiento sub-armónico + selección por `snr_lono`, `CSS J1411` subió de `SNR = 29,5` (periodo incorrecto) a **`SNR = 156,2` (exacto a 6 decimales)**, recuperando **7/8 controles positivos** (`WD 1856+534 b` queda fuera de la ventana `≤ 1 d`) y eliminando **625 alias racionales/lunares** en Color #12.
 13. **Corrupción silenciosa `"NA"` → `NaN` de `pandas.read_csv()` en novas clásicas rápidas de AAVSO VSX:** al leer archivos TSV/CSV de VSX con la configuración por defecto de `pandas`, el tipo legítimo `"NA"` (*Fast Classical Nova*) se convierte en `NaN` (afectando a **`V5667 Sgr`** y **`V5933 Sgr`** en Color #13). Se evita siempre pasando `keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"]`.
 14. **Batido lunar quincenal (`1.0726 d`) y contradicciones de núcleo plano en BLS disperso:** en Color #15 (`48.487` WDs), **`146/357` (40,9 %)** de las alertas `RFFT+LS` de doble banda se apilaron en `f = 1 − 2/P_syn = 0.9323 c/d` (`P = 1.0726 d`), y la verificación directa del núcleo (`±0.30 × dur`) vetó **`415`** estrellas con puntos planos `~0.00 mag` que contradecían al tránsito propuesto.
+15. **Bosque de batidos lunar-diurnos `k ± m/P_syn` (`0.508 d` y `0.964 d`) y bandas laterales `48–50 c/d`:** en Color #16 (`5.226` subenanas calientes brillantes), el fondo de cielo con luna llena moduló `zg` y `zr` en fase generando **`162`** falsas detecciones de doble banda (`LONO log₁₀FAP = -50 a -94`) en `2 − 1/P_syn` (`0.508 d`) y `f_sid + 1/P_syn` (`0.964 d`), además de 4 bandas laterales falsas en `48–50 c/d`; extender la máscara a **`+` y `−`** (`k=1..10, m=1..2`, más `k=1, m=3..4`) y vetar picos de alta frecuencia dominados por baja frecuencia (`orb_fap < puls_fap - 2`) eliminó todos los artefactos manteniendo intacta `HS 0702+6043` (`DW Lyn`, `457.28 s`).

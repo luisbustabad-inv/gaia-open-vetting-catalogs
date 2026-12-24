@@ -1,0 +1,14 @@
+{
+  "n_total": 5226,
+  "n_gaia_dr3_matched": 5226,
+  "n_halo_contaminated": 277,
+  "n_sirius_like_companions": 141,
+  "n_ztf_reused_local": 21,
+  "n_ztf_downloaded": 5205,
+  "n_ztf_download_errors": 0,
+  "n_ztf_with_points": 4963,
+  "n_ztf_ge30_epochs": 4906,
+  "n_bls_periods": 60000,
+  "cpu_workers": 20,
+  "elapsed_minutes": 58.36
+}
