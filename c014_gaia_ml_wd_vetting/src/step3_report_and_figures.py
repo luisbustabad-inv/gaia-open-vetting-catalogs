@@ -191,9 +191,9 @@ def make_fig2(df: pd.DataFrame) -> None:
         ax0.scatter(bx[ok], by[ok], s=26, color=BUCKET_COLORS[b], edgecolor="#111111", linewidth=0.25, alpha=0.84, label=BUCKET_LABELS[b], zorder=3)
 
     callouts_cmd = [
-        ("6844375121726139520", "6844...9520\n(7.9 kK, 10.6 min)", (0.42, 13.75)),
+        ("6844375121726139520", "6844...9520\n(7.9 kK, 10.6 min\nrot/DWD)", (0.36, 13.85)),
         ("4491980748701631616", "4491...1616\n(260 s ZZ)", (0.38, 11.4)),
-        ("2861452348130844160", "2861...4160\n(DBV, 23 min)", (-0.72, 12.6)),
+        ("2861452348130844160", "2861...4160\n(DBV-cand, 23 min)", (-0.76, 12.6)),
         ("2206722349507123456", "'DSCT' WD\n(1.60 h)", (-0.74, 8.85)),
     ]
     for sid, txt, (tx, ty) in callouts_cmd:
@@ -216,9 +216,15 @@ def make_fig2(df: pd.DataFrame) -> None:
     ax0.grid(alpha=0.22)
     ax0.legend(loc="upper right", fontsize=6.6, framealpha=0.92)
 
-    # Panel B: GF21 Teff_H vs ZTF chi2_trim_comb
-    ax1.axvspan(10000.0, 13600.0, color="#e5f5e0", alpha=0.55, zorder=0, label="DAV strip (10–13.6 kK)")
-    ax1.axvspan(21000.0, 32000.0, color="#deebf7", alpha=0.45, zorder=0, label="DBV strip (21–32 kK)")
+    # Panel B: Plot Teff_He for DBV_V777_HER / DBV_CAND_NO_SPEC and Teff_H otherwise so strip boxes match plotted values.
+    th_all = pd.to_numeric(df["gf21_teff_h"], errors="coerce")
+    the_all = pd.to_numeric(df["gf21_teff_he"], errors="coerce")
+    is_dbv_band = df["instability_strip"].isin(["DBV_V777_HER", "DBV_CAND_NO_SPEC"]) & the_all.notna()
+    df_plot = df.copy()
+    df_plot["teff_plot"] = np.where(is_dbv_band, the_all, th_all)
+
+    ax1.axvspan(10000.0, 13600.0, color="#e5f5e0", alpha=0.55, zorder=0, label="DAV strip (10–13.6 kK, Teff_H)")
+    ax1.axvspan(21000.0, 32000.0, color="#deebf7", alpha=0.45, zorder=0, label="DBV strip (21–32 kK, Teff_He)")
     ax1.axhline(2.0, color="#333333", ls="--", lw=1.0, zorder=1, label="χ²_trim = 2.0 gate")
 
     for b in [
@@ -228,25 +234,25 @@ def make_fig2(df: pd.DataFrame) -> None:
         BUCKET_BINARY_ROT_CV,
         BUCKET_PULSATOR,
     ]:
-        sub = df[(df["final_bucket"] == b) & (pd.to_numeric(df["n_ztf_tot"], errors="coerce") >= 30)]
-        tx = pd.to_numeric(sub["gf21_teff_h"], errors="coerce")
+        sub = df_plot[(df_plot["final_bucket"] == b) & (pd.to_numeric(df_plot["n_ztf_tot"], errors="coerce") >= 30)]
+        tx = pd.to_numeric(sub["teff_plot"], errors="coerce")
         ty = np.clip(pd.to_numeric(sub["ztf_chi2_trim_comb"], errors="coerce"), 0.35, 350.0)
         ok = tx.notna() & ty.notna() & (tx > 0)
         ax1.scatter(tx[ok], ty[ok], s=26, color=BUCKET_COLORS[b], edgecolor="#111111", linewidth=0.25, alpha=0.84, zorder=3)
 
     callouts_strip = [
-        ("6844375121726139520", "6844...9520\n(7.9 kK, 10.6 min)", (5000.0, 26.0)),
-        ("4491980748701631616", "4491...1616\n(260 s)", (14800.0, 13.5)),
-        ("2861452348130844160", "2861...4160\n(DBV)", (36000.0, 12.0)),
+        ("6844375121726139520", "6844...9520\n(7.9 kK, 10.6 min\nrot/DWD)", (4800.0, 26.0)),
+        ("4491980748701631616", "4491...1616\n(260 s ZZ)", (14800.0, 14.5)),
+        ("2861452348130844160", "2861...4160\n(DBV-cand)", (37500.0, 11.5)),
     ]
     for sid, txt, (tx, ty) in callouts_strip:
-        r = df[df["source_id"] == sid]
+        r = df_plot[df_plot["source_id"] == sid]
         if not r.empty:
-            x0 = pd.to_numeric(r["gf21_teff_h"], errors="coerce").iloc[0]
+            x0 = pd.to_numeric(r["teff_plot"], errors="coerce").iloc[0]
             y0 = pd.to_numeric(r["ztf_chi2_trim_comb"], errors="coerce").iloc[0]
             if math.isfinite(x0) and math.isfinite(y0):
                 ax1.annotate(
-                    txt, xy=(x0, min(y0, 340.0)), xytext=(tx, ty), fontsize=6.8, fontweight="bold",
+                    txt, xy=(x0, min(y0, 340.0)), xytext=(tx, ty), fontsize=6.6, fontweight="bold",
                     arrowprops={"arrowstyle": "->", "color": "#222222", "lw": 0.75},
                     bbox={"boxstyle": "round,pad=0.18", "facecolor": "white", "alpha": 0.90, "edgecolor": "#aaaaaa"},
                     zorder=6,
@@ -259,7 +265,7 @@ def make_fig2(df: pd.DataFrame) -> None:
     ax1.set_xticks([5000, 10000, 13600, 21000, 32000, 60000])
     ax1.get_xaxis().set_major_formatter(matplotlib.ticker.ScalarFormatter())
     ax1.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
-    ax1.set_xlabel("Gentile Fusillo+21 Teff_H (K)", fontsize=9.8)
+    ax1.set_xlabel("Gentile Fusillo+21 Teff (K) [Teff_He for DBV/DBV-cand, Teff_H otherwise]", fontsize=9.1)
     ax1.set_ylabel("Unclipped ZTF DR Trimmed χ²_trim (capped at 350)", fontsize=9.8)
     ax1.set_title("B. ZZ Ceti / DBV Instability Strips vs. ZTF Variability", fontsize=10.6, fontweight="bold", loc="left")
     ax1.grid(which="both", alpha=0.18)
@@ -272,12 +278,11 @@ def make_fig2(df: pd.DataFrame) -> None:
 
 
 def make_fig3(df: pd.DataFrame) -> None:
-    """Plot 2x3 phase-folded ZTF DR showcase of the top 6 unvetted coherent <30 min pulsators."""
-    pool = df[
-        (df["vsx_provenance"] != "VSX_INDEPENDENT")
-        & (~df["guidry21_match"].map(_is_true))
-        & (df["blind_class"] == "BLIND_COHERENT_PULSATOR")
-    ].sort_values("ztf_puls_log10_fap").head(6)
+    """Plot 2x3 phase-folded ZTF DR showcase: Top 4 strip pulsators + Top 2 ultra-rapid off-strip WDs."""
+    unv_mask = (df["vsx_provenance"] != "VSX_INDEPENDENT") & (~df["guidry21_match"].map(_is_true))
+    top_puls = df[unv_mask & (df["blind_class"] == "BLIND_COHERENT_PULSATOR")].sort_values("ztf_puls_log10_fap").head(4)
+    top_ultra = df[unv_mask & (df["blind_class"] == "BLIND_ULTRARAPID_OFFSTRIP_ROT_OR_BIN")].sort_values("ztf_puls_log10_fap").head(2)
+    pool = pd.concat([top_puls, top_ultra], ignore_index=True)
 
     fig, axes = plt.subplots(2, 3, figsize=(14.4, 7.6), dpi=200)
     for ax, r in zip(axes.ravel(), pool.to_dict(orient="records")):
@@ -286,8 +291,12 @@ def make_fig3(df: pd.DataFrame) -> None:
         per_d = per_s / 86400.0
         amp = float(r["ztf_puls_amp_mag"])
         logf = float(r["ztf_puls_log10_fap"])
+        lono = pd.to_numeric(r.get("ztf_puls_lono_log10_fap"), errors="coerce")
+        lono_s = f"{float(lono):.1f}" if pd.notna(lono) and math.isfinite(float(lono)) else "n/a"
         teff = pd.to_numeric(r.get("gf21_teff_h"), errors="coerce")
-        strip = str(r["instability_strip"]).replace("_", " ")
+        is_off = str(r["blind_class"]) == "BLIND_ULTRARAPID_OFFSTRIP_ROT_OR_BIN"
+        strip = "OFF-STRIP ULTRA-RAPID ROT/DWD" if is_off else str(r["instability_strip"]).replace("_", " ")
+        title_col = "#2b5c8f" if is_off else "#1b7837"
 
         lz = _load_ztf_aligned(r)
         if not lz.empty and per_d > 0:
@@ -320,10 +329,10 @@ def make_fig3(df: pd.DataFrame) -> None:
                 ax.invert_yaxis()
         t_lbl = f"{teff:,.0f} K" if pd.notna(teff) else "Teff n/a"
         ax.set_title(
-            f"Gaia DR3 {sid[:4]}...{sid[-4:]} ({strip})\nP = {per_s:.1f} s | {t_lbl} | amp={amp:.3f} | log₁₀FAP={logf:.1f}",
-            fontsize=8.3,
+            f"Gaia DR3 {sid[:4]}...{sid[-4:]} ({strip})\nP={per_s:.1f} s | {t_lbl} | amp={amp:.3f} | logF={logf:.1f} | LONO={lono_s}",
+            fontsize=7.6,
             fontweight="bold",
-            color="#1b7837",
+            color=title_col,
             loc="left",
         )
         ax.set_xlim(0.0, 2.0)
@@ -331,7 +340,7 @@ def make_fig3(df: pd.DataFrame) -> None:
         ax.set_ylabel("Δmag (per-OID aligned)", fontsize=8.4)
         ax.grid(alpha=0.22)
 
-    fig.suptitle("Color #14 — Top 6 Unvetted Coherent <30 min WD Pulsator / Ultra-Rapid Candidates (ZTF DR)", fontsize=12.6, fontweight="bold", y=0.98)
+    fig.suptitle("Color #14 — Top 4 Unvetted Strip Pulsators (green) & Top 2 Ultra-Rapid Off-Strip Rot/DWD (blue)", fontsize=12.2, fontweight="bold", y=0.98)
     fig.tight_layout(rect=[0.0, 0.0, 1.0, 0.94])
     fig.savefig(FIG_DIR / "fig3_top_new_pulsators_and_periods.png", dpi=200)
     plt.close(fig)
@@ -433,32 +442,60 @@ def write_report(df: pd.DataFrame, p1: dict[str, Any], p2: dict[str, Any]) -> No
     lines.extend([
         "",
         "## Blind Physics-Only Benchmark (Zero VSX / Guidry+21 Labels)",
-        f"- **Guidry+21 ZZ Ceti pulsator recovery (clean, `n_ZTF ≥ 30`):** **`{bb['guidry21_puls_recovered']}/{bb['guidry21_n']} ({bb['guidry21_puls_pct']:.2f}%)`** (any ZTF variability: **`{bb['guidry21_var_recovered']}/{bb['guidry21_n']} ({bb['guidry21_var_pct']:.2f}%)`**)",
+        f"- **Guidry+21 ZZ Ceti pulsator recovery (clean, `n_ZTF ≥ 30`):** **`{bb['guidry21_puls_recovered']}/{bb['guidry21_n']} ({bb['guidry21_puls_pct']:.2f}%)`** — comprising **`{bb['guidry21_coherent_recovered']}`** coherent `< 30 min` (`BLIND_COHERENT_PULSATOR`, `LONO log₁₀FAP ≤ -6`) + **`{bb['guidry21_strip_multimode_recovered']}`** multi-mode instability-strip variables (`BLIND_STRIP_MULTIMODE_PULSATOR`, `χ²_trim ≥ 2.0`) (any ZTF variability: **`{bb['guidry21_var_recovered']}/{bb['guidry21_n']} ({bb['guidry21_var_pct']:.2f}%)`**)",
         f"- **Independent VSX `ZZ*` (`ZZ`, `ZZA`, `ZZB`, `ZZO`) pulsator recovery:** **`{bb['indep_zz_puls_recovered']}/{bb['indep_zz_n']} ({bb['indep_zz_puls_pct']:.2f}%)`** (any ZTF variability: **`{bb['indep_zz_var_recovered']}/{bb['indep_zz_n']} ({bb['indep_zz_var_pct']:.2f}%)`**)",
-        f"- **Independent VSX WD Binary / CV / Rotator / `DSCT` recovery:** **`{bb['indep_orb_cv_rot_dsct_recovered']}/{bb['indep_orb_cv_rot_dsct_n']} ({bb['indep_orb_cv_rot_dsct_pct']:.2f}%)`** orbital/CV/BLS (any ZTF variability: **`{bb['indep_orb_cv_rot_dsct_var_recovered']}/{bb['indep_orb_cv_rot_dsct_n']} ({bb['indep_orb_cv_rot_dsct_var_pct']:.2f}%)`**)",
+        f"- **Independent VSX WD Binary / CV / Rotator / `DSCT` recovery:** **`{bb['indep_orb_cv_rot_dsct_recovered']}/{bb['indep_orb_cv_rot_dsct_n']} ({bb['indep_orb_cv_rot_dsct_pct']:.2f}%)`** orbital/CV/BLS/ultra-rapid (any ZTF variability: **`{bb['indep_orb_cv_rot_dsct_var_recovered']}/{bb['indep_orb_cv_rot_dsct_n']} ({bb['indep_orb_cv_rot_dsct_var_pct']:.2f}%)`**)",
         f"- **Geier+20 Confirmed Hot Subdwarfs rejected (`LUMINOUS_NON_WD`):** **`{bb['geier20_hotsd_rejected']}/{bb['geier20_hotsd_n']} ({bb['geier20_hotsd_pct']:.2f}%)`**",
         "",
-        f"## Top 15 Unvetted Coherent `< 30 min` Pulsator / Ultra-Rapid WD Candidates (`{uv['n_unvetted_coherent_pulsators']}` total!)",
-        "None of these appear in independent AAVSO VSX or Guidry+21 (`table5`/`table6`). Cross-matches with Color #12 (`c012_wd_ultrashort_bls_sweep`) are noted honestly.",
+        "## Dual-Regime Time-Series Protocol (Post-Audit)",
+        "- **Non-overlapping bands:** Regime A orbital/rotational/BLS strictly `0.2–48.0 c/d` (`P ≥ 1800 s`); Regime B high-frequency strictly `48.05–720.0 c/d` (`P = 120–1798 s`).",
+        "- **Anti-alias & multi-night gates in Regime B:** masks integer solar harmonics across `[48.05, 720] c/d` and sidereal harmonics `≤ 100 c/d`, rejects low-frequency red-noise dominance (`ztf_low_freq_power ≥ 0.10` and `> 1.5 × ppow`), and requires **mandatory Leave-One-Night-Out `log₁₀(FAP) ≤ -6.0`**.",
+        "- **SDSS atmosphere awareness:** `DBV_V777_HER` is restricted to spectroscopically confirmed He-atmosphere WDs (`DB`, `DBA`, `DBZ`, `DBZA`, `DBQ`); unconfirmed `21–32 kK` stars without spectra receive `DBV_CAND_NO_SPEC` and require a coherent `< 30 min` period (not `χ²_trim ≥ 2.0` alone) to enter `CONFIRMED_OR_STRONG_WD_PULSATOR`.",
         "",
-        "| Gaia DR3 `source_id` | `G` | `M_G` | `Teff_H` (K) | Strip | `P` (s) | `amp` | `log₁₀(FAP)` | `χ²_trim` | Color #12 |",
-        "|---|---:|---:|---:|---|---:|---:|---:|---:|---|",
+        f"## Top 15 Unvetted Coherent `< 30 min` WD Pulsator Candidates (DAV / DBV / GW Vir Strips — `{uv['n_unvetted_coherent_pulsators']}` total!)",
+        "None of these appear in independent AAVSO VSX or Guidry+21 (`table5`/`table6`). All pass `log₁₀(FAP) ≤ -6`, `LONO log₁₀(FAP) ≤ -6`, dual-band SNR `≥ 3`, clean halo, and harmonic/red-noise guards. Cross-matches with Color #12 (`c012_wd_ultrashort_bls_sweep`) are noted honestly.",
+        "",
+        "| Gaia DR3 `source_id` | `G` | `M_G` | `Teff_H` (K) | Strip | `P` (s) | `amp` | `log₁₀(FAP)` | `LONO` | `χ²_trim` | Color #12 |",
+        "|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---|",
     ])
     for r in uv["top_15_coherent_pulsators"]:
         mg_s = f"{r['abs_mag_g']:.2f}" if r["abs_mag_g"] is not None else "—"
         th_s = f"{int(r['gf21_teff_h']):,}" if r["gf21_teff_h"] is not None else "—"
+        lono_s = f"{r['ztf_puls_lono_log10_fap']:.1f}" if r.get("ztf_puls_lono_log10_fap") is not None else "—"
         c12_s = f"`{r['c012_bucket']}`" if r["c012_bucket"] else "not in c012"
         lines.append(
             f"| `{r['source_id']}` | {r['phot_g_mean_mag']:.2f} | {mg_s} | {th_s} | `{r['instability_strip']}` | "
             f"{r['ztf_puls_period_s']:.1f} | {r['ztf_puls_amp_mag']:.3f} | {r['ztf_puls_log10_fap']:.1f} | "
-            f"{r['ztf_chi2_trim_comb']:.2f} | {c12_s} |"
+            f"{lono_s} | {r['ztf_chi2_trim_comb']:.2f} | {c12_s} |"
         )
 
     lines.extend([
         "",
-        "## Four Chen+20 `DSCT`-Mislabeled Periodic White Dwarfs",
-        "| Gaia DR3 `source_id` | VSX Name | `M_G` | `BP-RP` | `GF21 Pwd` | `Teff_H` (K) | `P_ZTF` (h) | Halo |",
-        "|---|---|---:|---:|---:|---:|---:|---|",
+        f"## Unvetted Ultra-Rapid (`< 30 min`) Off-Strip WD Rotator / Compact Binary Candidates (`{uv['n_unvetted_ultrarapid_offstrip']}` total)",
+        "Coherent multi-night `< 30 min` signals (`log₁₀(FAP) ≤ -6`, `LONO ≤ -6`) located **outside** the DAV/DBV/GW Vir instability strips (e.g., cool magnetic WD rotators or ultra-compact double-WD binaries). Routed cleanly to `CONFIRMED_OR_STRONG_WD_BINARY_ROTATOR_OR_CV` to keep the pulsator bucket pure.",
+        "",
+        "| Gaia DR3 `source_id` | `G` | `M_G` | `Teff_H` (K) | SDSS | `P` (s) | `amp` | `log₁₀(FAP)` | `LONO` | `χ²_trim` | Color #12 |",
+        "|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---|",
+    ])
+    for r in uv["ultrarapid_offstrip_rows"]:
+        mg_s = f"{r['abs_mag_g']:.2f}" if r["abs_mag_g"] is not None else "—"
+        th_s = f"{int(r['gf21_teff_h']):,}" if r["gf21_teff_h"] is not None else "—"
+        sdss_s = r.get("gf21_sdss_class") or "—"
+        lono_s = f"{r['ztf_puls_lono_log10_fap']:.1f}" if r.get("ztf_puls_lono_log10_fap") is not None else "—"
+        c12_s = f"`{r['c012_bucket']}`" if r["c012_bucket"] else "not in c012"
+        lines.append(
+            f"| `{r['source_id']}` | {r['phot_g_mean_mag']:.2f} | {mg_s} | {th_s} | {sdss_s} | "
+            f"{r['ztf_puls_period_s']:.1f} | {r['ztf_puls_amp_mag']:.3f} | {r['ztf_puls_log10_fap']:.1f} | "
+            f"{lono_s} | {r['ztf_chi2_trim_comb']:.2f} | {c12_s} |"
+        )
+
+    lines.extend([
+        "",
+        f"## Four Chen+20 `DSCT`-Mislabeled Periodic White Dwarfs (`{p2['n_dsct_clean_in_binary_bucket']}` clean in Binary/Rot/CV + `{p2['n_dsct_halo_contaminated']}` halo-contaminated)",
+        f"Three clean periodic WDs sit in `CONFIRMED_OR_STRONG_WD_BINARY_ROTATOR_OR_CV`, while `2043899619620928000` (`G = 17.72`) lies `19.5\"` from a `G = 11.99` bright star (`ΔG = 5.7 mag`, Trap #5 halo glare) and is placed in `BLENDED_HALO_OR_UNCONFIRMED_FLAT_FP`.",
+        "",
+        "| Gaia DR3 `source_id` | VSX Name | `M_G` | `BP-RP` | `GF21 Pwd` | `Teff_H` (K) | `P_ZTF` (h) | Halo | Final Bucket |",
+        "|---|---|---:|---:|---:|---:|---:|---|---|",
     ])
     for sid in p2["dsct_mislabeled_wd_ids"]:
         r = df[df["source_id"] == sid].iloc[0]
@@ -468,7 +505,7 @@ def write_report(df: pd.DataFrame, p1: dict[str, Any], p2: dict[str, Any]) -> No
         pz_s = f"{pz:.2f}" if math.isfinite(pz) else "—"
         lines.append(
             f"| `{sid}` | `{r['vsx_name']}` | {float(r['abs_mag_g']):.2f} | {float(r['bp_rp']):.2f} | "
-            f"{float(r['gf21_pwd']):.3f} | {th_s} | {pz_s} | `{r['halo_class']}` |"
+            f"{float(r['gf21_pwd']):.3f} | {th_s} | {pz_s} | `{r['halo_class']}` | `{r['final_bucket']}` |"
         )
 
     lines.extend([
@@ -480,11 +517,12 @@ def write_report(df: pd.DataFrame, p1: dict[str, Any], p2: dict[str, Any]) -> No
         "- [fig4_blind_benchmark_and_traps.png](../figures/fig4_blind_benchmark_and_traps.png)",
         "",
         "## Resumen en Español",
-        f"Auditoría completa en todo el cielo de las **{n_tot} candidatas a enanas blancas variables (`WD`)** del clasificador de *machine learning* de Gaia DR3 (`gaiadr3.vari_classifier_result`), cruzadas con **GAVO `≤30\"`**, **Gentile Fusillo+21** (`{fc['gf21_exact_matches']}` exactas, `{fc['gf21_sdss_spec_matches']}` espectros SDSS), **Culpan+22 (`{fc['culpan22_hotsd_matches']}`)**, **Geier+20 (`{fc['geier20_hotsd_matches']}`)**, **Guidry+21 (`{fc['guidry21_matches']}`)**, **AllWISE (`{fc['allwise_matched']}`)**, **AAVSO VSX** (`{n_tot}/{n_tot}`) y **ZTF DR** (`{fc['ztf_with_points']}/{fc['ztf_in_footprint_dec_gt_m28']}` en `dec > -28°`, con análisis dual `RFFT+LS` de `120–1800 s` y `BLS 120k`, **`0` errores**).",
+        f"Auditoría completa en todo el cielo de las **{n_tot} candidatas a enanas blancas variables (`WD`)** del clasificador de *machine learning* de Gaia DR3 (`gaiadr3.vari_classifier_result`), cruzadas con **GAVO `≤30\"`**, **Gentile Fusillo+21** (`{fc['gf21_exact_matches']}` exactas, `{fc['gf21_sdss_spec_matches']}` espectros SDSS), **Culpan+22 (`{fc['culpan22_hotsd_matches']}`)**, **Geier+20 (`{fc['geier20_hotsd_matches']}`)**, **Guidry+21 (`{fc['guidry21_matches']}`)**, **AllWISE (`{fc['allwise_matched']}`)**, **AAVSO VSX** (`{n_tot}/{n_tot}`) y **ZTF DR** (`{fc['ztf_with_points']}/{fc['ztf_in_footprint_dec_gt_m28']}` en `dec > -28°`, bandas no solapadas `0.2–48 c/d` y `48.05–720 c/d`, máscara de armónicos, guardia de ruido rojo y validación obligatoria `LONO ≤ -6`, **`0` errores**).",
         f"- **Hallazgo clave en VSX:** el **`{100.0 * p2['vsx_provenance'].get('VSX_GAIA_AUTO', 0) / n_tot:.1f}%` (`{p2['vsx_provenance'].get('VSX_GAIA_AUTO', 0)}/{n_tot}`)** son autocopias automáticas de Gaia sin revisar.",
-        f"- **Nuevas pulsantes / ultrarrápidas:** **`{uv['n_unvetted_coherent_pulsators']}`** candidatas coherentes `< 30 min` (`log₁₀FAP ≤ -6`, halo limpio) ausentes en VSX independiente y en `Guidry+21` — destacando **`6844375121726139520`** (`7,914 K`, `P = 637.7 s = 10.6 min`, confirmada también en Color #12) y **`4491980748701631616`** (`11,753 K`, `P = 260.2 s`, ZZ Ceti clásica).",
-        f"- **Validación ciega:** **`{bb['guidry21_puls_recovered']}/{bb['guidry21_n']} ({bb['guidry21_puls_pct']:.1f}%)`** de las ZZ Ceti de `Guidry+21` recuperadas como pulsantes (`{bb['guidry21_var_pct']:.1f}%` como variables), y **`{bb['geier20_hotsd_rejected']}/{bb['geier20_hotsd_n']} ({bb['geier20_hotsd_pct']:.1f}%)`** de las subenanas calientes de `Geier+20` rechazadas.",
-        f"- **Limpieza:** **`{bc[BUCKET_LUMINOUS_NON_WD]}`** intrusas luminosas/subenanas calientes, **`{p2['n_halo_contaminated_total']}`** mezclas/halos `≤30\"` (`{p2['n_sirius_like_companions']}` binarias anchas tipo Sirio), **`{p2['n_flat_clean_ztf']}`** falsos positivos planos en ZTF y **`{p2['n_dsct_mislabeled_wds']}`** enanas blancas periódicas etiquetadas erróneamente como `DSCT`.",
+        f"- **Nuevas pulsantes en franja:** **`{uv['n_unvetted_coherent_pulsators']}`** candidatas coherentes `< 30 min` (`log₁₀FAP ≤ -6`, `LONO ≤ -6`, halo limpio) dentro de DAV/DBV/GW Vir ausentes en VSX independiente y en `Guidry+21` (destacando **`4491980748701631616`** `11,753 K / 260.2 s` y **`2861452348130844160`** `DBV-cand / 1389.2 s`).",
+        f"- **Ultrarrápidas fuera de franja (`CONFIRMED_OR_STRONG_WD_BINARY_ROTATOR_OR_CV`):** **`{uv['n_unvetted_ultrarapid_offstrip']}`** rotadoras magnéticas o binarias compactas WD+WD `< 30 min` con `LONO ≤ -6`, encabezadas por **`6844375121726139520`** (`7,914 K`, `P = 637.7 s = 10.6 min`, confirmada también en Color #12).",
+        f"- **Validación ciega:** **`{bb['guidry21_puls_recovered']}/{bb['guidry21_n']} ({bb['guidry21_puls_pct']:.1f}%)`** de las ZZ Ceti de `Guidry+21` recuperadas (`{bb['guidry21_coherent_recovered']}` coherentes `< 30 min` + `{bb['guidry21_strip_multimode_recovered']}` multimodo en franja con `χ²_trim ≥ 2.0`; **`{bb['guidry21_var_pct']:.1f}%`** como variables), y **`{bb['geier20_hotsd_rejected']}/{bb['geier20_hotsd_n']} ({bb['geier20_hotsd_pct']:.1f}%)`** de las subenanas calientes de `Geier+20` rechazadas.",
+        f"- **Limpieza:** **`{bc[BUCKET_LUMINOUS_NON_WD]}`** intrusas luminosas/subenanas calientes, **`{p2['n_halo_contaminated_total']}`** mezclas/halos `≤30\"` (`{p2['n_sirius_like_companions']}` binarias anchas tipo Sirio), **`{p2['n_flat_clean_ztf']}`** falsos positivos planos en ZTF y **`{p2['n_dsct_mislabeled_wds']}`** enanas blancas periódicas etiquetadas como `DSCT` en Chen+20 (**`{p2['n_dsct_clean_in_binary_bucket']}`** limpias en el grupo de binarias/rotadoras + **`{p2['n_dsct_halo_contaminated']}`** afectada por el halo de una estrella brillante vecina, Trampa #5).",
     ])
 
     REPORT_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")

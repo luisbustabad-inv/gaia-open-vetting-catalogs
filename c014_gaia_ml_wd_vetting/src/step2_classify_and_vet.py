@@ -66,15 +66,16 @@ def main() -> None:
     )
     assert len(df) == 910, f"Expected 910 Gaia DR3 ML 'WD' candidates, got {len(df)}"
 
-    # Recompute instability_strip with calibrated GW_VIR_DOV priority & M_G < 7.8 cutoff.
+    # Recompute instability_strip with calibrated GW_VIR_DOV priority, M_G < 7.8 cutoff & SDSS atmosphere classes.
     df["instability_strip"] = [
-        classify_wd_instability_strip(th, the, lh, mg, br)
-        for th, the, lh, mg, br in zip(
+        classify_wd_instability_strip(th, the, lh, mg, br, sc)
+        for th, the, lh, mg, br, sc in zip(
             pd.to_numeric(df["gf21_teff_h"], errors="coerce"),
             pd.to_numeric(df["gf21_teff_he"], errors="coerce"),
             pd.to_numeric(df["gf21_logg_h"], errors="coerce"),
             pd.to_numeric(df["abs_mag_g"], errors="coerce"),
             pd.to_numeric(df["bp_rp"], errors="coerce"),
+            df["gf21_sdss_class"],
         )
     ]
 
@@ -114,7 +115,9 @@ def main() -> None:
     vt_u = df["vsx_type"].fillna("").astype(str).str.upper().str.strip()
 
     g21_gt = df[clean_z & g21_m]
-    g21_puls_rec = int(g21_gt["blind_class"].isin(["BLIND_COHERENT_PULSATOR", "BLIND_STRIP_MULTIMODE_PULSATOR"]).sum())
+    g21_coh_rec = int((g21_gt["blind_class"] == "BLIND_COHERENT_PULSATOR").sum())
+    g21_mm_rec = int((g21_gt["blind_class"] == "BLIND_STRIP_MULTIMODE_PULSATOR").sum())
+    g21_puls_rec = g21_coh_rec + g21_mm_rec
     g21_var_rec = int((g21_gt["blind_class"] != "BLIND_FLAT_NON_VARIABLE").sum())
 
     zz_gt = df[clean_z & indep_m & vt_u.isin(["ZZA", "ZZB", "ZZ", "ZZO"])]
@@ -123,7 +126,7 @@ def main() -> None:
 
     orb_types = ["CV", "UGWZ", "NL", "AM+E", "IBWD", "EA/WD", "E", "EW", "R", "R:", "ROT/WD", "ROT", "DSCT"]
     orb_gt = df[clean_z & indep_m & vt_u.isin(orb_types) & (df["blind_class"] != "BLIND_LUMINOUS_NON_WD")]
-    orb_rec = int((orb_gt["blind_class"] == "BLIND_ORBITAL_ECL_ROT_OR_CV").sum())
+    orb_rec = int(orb_gt["blind_class"].isin(["BLIND_ORBITAL_ECL_ROT_OR_CV", "BLIND_ULTRARAPID_OFFSTRIP_ROT_OR_BIN"]).sum())
     orb_var_rec = int((orb_gt["blind_class"] != "BLIND_FLAT_NON_VARIABLE").sum())
 
     geier_gt = df[geier_m]
@@ -142,28 +145,47 @@ def main() -> None:
     unv_coherent = df[
         unv_mask & (~g21_m) & (df["blind_class"] == "BLIND_COHERENT_PULSATOR")
     ].sort_values("ztf_puls_log10_fap")
+    unv_ultrarapid = df[
+        unv_mask & (df["blind_class"] == "BLIND_ULTRARAPID_OFFSTRIP_ROT_OR_BIN")
+    ].sort_values("ztf_puls_log10_fap")
     unv_orb_cv = df[
         unv_mask & (df["blind_class"] == "BLIND_ORBITAL_ECL_ROT_OR_CV")
     ]
     dsct_wds = df[indep_m & vt_u.str.contains("DSCT", na=False)]
+    dsct_clean = dsct_wds[dsct_wds["final_bucket"] == BUCKET_BINARY_ROT_CV]
+    dsct_halo = dsct_wds[dsct_wds["final_bucket"] == BUCKET_BLENDED_OR_FLAT_FP]
 
-    # Top 15 unvetted coherent <30 min pulsators / ultra-rapid WDs
-    top_puls_rows = []
-    for r in unv_coherent.head(15).to_dict(orient="records"):
-        th = float(r["gf21_teff_h"]) if pd.notna(r.get("gf21_teff_h")) and str(r["gf21_teff_h"]).strip() else None
-        mg = float(r["abs_mag_g"]) if pd.notna(r.get("abs_mag_g")) else None
-        top_puls_rows.append({
-            "source_id": str(r["source_id"]),
-            "phot_g_mean_mag": round(float(r["phot_g_mean_mag"]), 2),
-            "abs_mag_g": round(mg, 2) if mg is not None and math.isfinite(mg) else None,
-            "gf21_teff_h": round(th, 0) if th is not None and math.isfinite(th) else None,
-            "instability_strip": str(r["instability_strip"]),
-            "ztf_puls_period_s": round(float(r["ztf_puls_period_s"]), 2),
-            "ztf_puls_amp_mag": round(float(r["ztf_puls_amp_mag"]), 4),
-            "ztf_puls_log10_fap": round(float(r["ztf_puls_log10_fap"]), 1),
-            "ztf_chi2_trim_comb": round(float(r["ztf_chi2_trim_comb"]), 2),
-            "c012_bucket": str(r.get("c012_bucket", "") or ""),
-        })
+    def _format_hf_rows(sub_df: pd.DataFrame) -> list[dict[str, Any]]:
+        """Serialize high-frequency candidate rows cleanly for JSON reports."""
+        rows_out: list[dict[str, Any]] = []
+        for r in sub_df.to_dict(orient="records"):
+            th = float(r["gf21_teff_h"]) if pd.notna(r.get("gf21_teff_h")) and str(r["gf21_teff_h"]).strip() else None
+            the = float(r["gf21_teff_he"]) if pd.notna(r.get("gf21_teff_he")) and str(r["gf21_teff_he"]).strip() else None
+            mg = float(r["abs_mag_g"]) if pd.notna(r.get("abs_mag_g")) else None
+            lono = float(r["ztf_puls_lono_log10_fap"]) if pd.notna(r.get("ztf_puls_lono_log10_fap")) and str(r["ztf_puls_lono_log10_fap"]).strip() else None
+            sdss_raw = r.get("gf21_sdss_class", "")
+            sdss_s = "" if (sdss_raw is None or (isinstance(sdss_raw, float) and not math.isfinite(sdss_raw)) or str(sdss_raw).strip().lower() == "nan") else str(sdss_raw).strip()
+            c12_raw = r.get("c012_bucket", "")
+            c12_s = "" if (c12_raw is None or (isinstance(c12_raw, float) and not math.isfinite(c12_raw)) or str(c12_raw).strip().lower() == "nan") else str(c12_raw).strip()
+            rows_out.append({
+                "source_id": str(r["source_id"]),
+                "phot_g_mean_mag": round(float(r["phot_g_mean_mag"]), 2),
+                "abs_mag_g": round(mg, 2) if mg is not None and math.isfinite(mg) else None,
+                "gf21_teff_h": round(th, 0) if th is not None and math.isfinite(th) else None,
+                "gf21_teff_he": round(the, 0) if the is not None and math.isfinite(the) else None,
+                "gf21_sdss_class": sdss_s,
+                "instability_strip": str(r["instability_strip"]),
+                "ztf_puls_period_s": round(float(r["ztf_puls_period_s"]), 2),
+                "ztf_puls_amp_mag": round(float(r["ztf_puls_amp_mag"]), 4),
+                "ztf_puls_log10_fap": round(float(r["ztf_puls_log10_fap"]), 1),
+                "ztf_puls_lono_log10_fap": round(lono, 1) if lono is not None and math.isfinite(lono) else None,
+                "ztf_chi2_trim_comb": round(float(r["ztf_chi2_trim_comb"]), 2),
+                "c012_bucket": c12_s,
+            })
+        return rows_out
+
+    top_puls_rows = _format_hf_rows(unv_coherent.head(15))
+    ultrarapid_rows = _format_hf_rows(unv_ultrarapid)
 
     # Clean summary of forensic counts for fig4 & report
     summary = {
@@ -174,6 +196,8 @@ def main() -> None:
         "instability_strip_counts": df["instability_strip"].value_counts().to_dict(),
         "blind_benchmark": {
             "guidry21_n": int(len(g21_gt)),
+            "guidry21_coherent_recovered": g21_coh_rec,
+            "guidry21_strip_multimode_recovered": g21_mm_rec,
             "guidry21_puls_recovered": g21_puls_rec,
             "guidry21_puls_pct": round(100.0 * g21_puls_rec / max(len(g21_gt), 1), 2),
             "guidry21_var_recovered": g21_var_rec,
@@ -195,15 +219,21 @@ def main() -> None:
         "unvetted_discoveries": {
             "n_unvetted_total": int(unv_mask.sum()),
             "n_unvetted_coherent_pulsators": int(len(unv_coherent)),
+            "n_unvetted_ultrarapid_offstrip": int(len(unv_ultrarapid)),
             "n_unvetted_strip_multimode": int((unv_mask & (df["blind_class"] == "BLIND_STRIP_MULTIMODE_PULSATOR")).sum()),
             "n_unvetted_orb_ecl_rot_cv": int(len(unv_orb_cv)),
             "n_unvetted_flat_fp": int((unv_mask & (df["blind_class"] == "BLIND_FLAT_NON_VARIABLE")).sum()),
             "n_unvetted_blended_halo": int((unv_mask & (df["blind_class"] == "BLIND_BLENDED_OR_HALO")).sum()),
             "n_unvetted_luminous_non_wd": int((unv_mask & (df["blind_class"] == "BLIND_LUMINOUS_NON_WD")).sum()),
             "top_15_coherent_pulsators": top_puls_rows,
+            "ultrarapid_offstrip_rows": ultrarapid_rows,
         },
         "n_dsct_mislabeled_wds": int(len(dsct_wds)),
+        "n_dsct_clean_in_binary_bucket": int(len(dsct_clean)),
+        "n_dsct_halo_contaminated": int(len(dsct_halo)),
         "dsct_mislabeled_wd_ids": dsct_wds["source_id"].astype(str).tolist(),
+        "dsct_clean_wd_ids": dsct_clean["source_id"].astype(str).tolist(),
+        "dsct_halo_wd_ids": dsct_halo["source_id"].astype(str).tolist(),
         "n_halo_contaminated_total": int((df["halo_class"] != "CLEAN").sum()),
         "n_sirius_like_companions": int(df["has_sirius_like_companion"].map(_is_true_bool).sum()),
         "n_flat_clean_ztf": int((df["blind_class"] == "BLIND_FLAT_NON_VARIABLE").sum()),
@@ -216,12 +246,13 @@ def main() -> None:
 
     bb = summary["blind_benchmark"]
     print("\n=== BLIND PHYSICS-ONLY BENCHMARK (ZERO VSX / GUIDRY+21 LABELS) ===")
-    print(f"  Guidry+21 ZZ Ceti pulsator recovery : {bb['guidry21_puls_recovered']}/{bb['guidry21_n']} ({bb['guidry21_puls_pct']}%) | total var: {bb['guidry21_var_recovered']}/{bb['guidry21_n']} ({bb['guidry21_var_pct']}%)")
+    print(f"  Guidry+21 ZZ Ceti pulsator recovery : {bb['guidry21_puls_recovered']}/{bb['guidry21_n']} ({bb['guidry21_puls_pct']}%) [{bb['guidry21_coherent_recovered']} coherent + {bb['guidry21_strip_multimode_recovered']} strip multimode] | total var: {bb['guidry21_var_recovered']}/{bb['guidry21_n']} ({bb['guidry21_var_pct']}%)")
     print(f"  Indep. VSX ZZ* pulsator recovery    : {bb['indep_zz_puls_recovered']}/{bb['indep_zz_n']} ({bb['indep_zz_puls_pct']}%) | total var: {bb['indep_zz_var_recovered']}/{bb['indep_zz_n']} ({bb['indep_zz_var_pct']}%)")
     print(f"  Indep. VSX Orb/CV/Rot/DSCT recovery : {bb['indep_orb_cv_rot_dsct_recovered']}/{bb['indep_orb_cv_rot_dsct_n']} ({bb['indep_orb_cv_rot_dsct_pct']}%) | total var: {bb['indep_orb_cv_rot_dsct_var_recovered']}/{bb['indep_orb_cv_rot_dsct_n']} ({bb['indep_orb_cv_rot_dsct_var_pct']}%)")
     print(f"  Geier+20 Hot Subdwarfs rejected     : {bb['geier20_hotsd_rejected']}/{bb['geier20_hotsd_n']} ({bb['geier20_hotsd_pct']}%)")
-    print(f"\nUnvetted coherent <30 min discoveries: {summary['unvetted_discoveries']['n_unvetted_coherent_pulsators']}")
-    print(f"Chen+20 'DSCT'-mislabeled periodic WDs: {summary['n_dsct_mislabeled_wds']}")
+    print(f"\nUnvetted coherent <30 min strip pulsators: {summary['unvetted_discoveries']['n_unvetted_coherent_pulsators']}")
+    print(f"Unvetted ultra-rapid <30 min off-strip   : {summary['unvetted_discoveries']['n_unvetted_ultrarapid_offstrip']}")
+    print(f"Chen+20 'DSCT'-mislabeled periodic WDs   : {summary['n_dsct_mislabeled_wds']} ({summary['n_dsct_clean_in_binary_bucket']} clean + {summary['n_dsct_halo_contaminated']} halo)")
     print(f"Saved:\n  {MASTER_CSV}\n  {SUMMARY_JSON}")
 
 

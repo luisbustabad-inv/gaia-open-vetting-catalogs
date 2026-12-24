@@ -235,7 +235,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
 
 ## Reproducing the Tests
 
-Every mathematical gate above is covered by **208 offline unit tests** across all 14 catalogs:
+Every mathematical gate above is covered by **213 offline unit tests** across all 14 catalogs:
 
 ```bash
 pip install pytest numpy scipy pandas astropy
@@ -246,7 +246,7 @@ pytest -q
 
 ## Resumen en Español
 
-Esta guía reúne las **13 trampas sistemáticas reales** descubiertas y cuantificadas al revisar **66.511 auditorías estrella-catálogo** (**62.839 estrellas únicas**, más el barrido ultradenso de **`48.487`** enanas blancas en Color #12) entre **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **AAVSO VSX**, el manejo de IDs de 64 bits y etiquetas `"NA"` en `pandas`, y la ponderación `1/magerr²` en BLS, junto con las recetas exactas (y probadas con **208 tests automáticos**) para neutralizarlas:
+Esta guía reúne las **13 trampas sistemáticas reales** descubiertas y cuantificadas al revisar **66.511 auditorías estrella-catálogo** (**62.839 estrellas únicas**, más el barrido ultradenso de **`48.487`** enanas blancas en Color #12) entre **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **AAVSO VSX**, el manejo de IDs de 64 bits y etiquetas `"NA"` en `pandas`, y la ponderación `1/magerr²` en BLS, junto con las recetas exactas (y probadas con **213 tests automáticos**) para neutralizarlas:
 
 1. **Sesgo heterocedástico en el límite de ZTF (`G ≥ 19`):** `4.549` falsas erupciones eliminadas acotando el error de brillo con `max(raw_err, med_err)` y exigiendo `χ²ᵣ ≥ 3.0`.
 2. **Destellos de 1 solo fotograma (asteroides, satélites, rayos cósmicos):** `187` falsos estallidos eliminados en Color #9 con `χ²ₜᵣᵢₘ` (quitando los 2 puntos más extremos).

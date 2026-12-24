@@ -28,6 +28,7 @@ from wd_ml_math import (
     classify_wd_instability_strip,
     compute_trimmed_chi2_red,
     is_diurnal_alias,
+    is_high_freq_diurnal_harmonic,
     periods_agree_with_alias,
     propagate_ra_dec,
     sanitize_json,
@@ -71,10 +72,11 @@ def test_classify_bright_halo_contamination_tiers() -> None:
 
 
 def test_classify_wd_instability_strip_classes() -> None:
-    """Verify DAV ZZ Ceti, DBV, GW Vir priority over M_G<7.8, luminous interloper, and off-strip."""
+    """Verify DAV ZZ Ceti, DBV_CAND_NO_SPEC, confirmed DBV, GW Vir priority, luminous interloper, and off-strip."""
     assert classify_wd_instability_strip(11800.0, float("nan"), 8.0, 11.7, 0.02) == "DAV_ZZ_CETI"
     assert classify_wd_instability_strip(float("nan"), float("nan"), float("nan"), 11.8, 0.05) == "DAV_ZZ_CETI"
-    assert classify_wd_instability_strip(float("nan"), 25000.0, float("nan"), 10.4, -0.25) == "DBV_V777_HER"
+    assert classify_wd_instability_strip(float("nan"), 25000.0, float("nan"), 10.4, -0.25, sdss_class="DB") == "DBV_V777_HER"
+    assert classify_wd_instability_strip(float("nan"), 25000.0, float("nan"), 10.4, -0.25, sdss_class="") == "DBV_CAND_NO_SPEC"
     assert classify_wd_instability_strip(85000.0, float("nan"), 7.0, 6.5, -0.5) == "GW_VIR_DOV"
     assert classify_wd_instability_strip(float("nan"), float("nan"), float("nan"), 6.2, -0.45) == "LUMINOUS_NON_WD"
     assert classify_wd_instability_strip(18000.0, float("nan"), 8.0, 10.9, -0.15) == "OFF_STRIP_WD"
@@ -105,11 +107,11 @@ def test_compute_trimmed_chi2_red_rejects_glint() -> None:
 
 
 def test_analyze_ztf_recovers_zz_ceti_600s_pulsator() -> None:
-    """High-frequency LS band must recover a synthetic 600 s (144 c/d) ZZ Ceti pulsator."""
+    """High-frequency LS band must recover a synthetic 612.3 s (141.11 c/d) ZZ Ceti pulsator."""
     rng = np.random.default_rng(12)
     n = 320
     t = 58500.0 + np.sort(rng.uniform(0.0, 900.0, size=n))
-    period_s = 600.0
+    period_s = 612.3
     freq_cd = 86400.0 / period_s
     y = 15.8 + 0.07 * np.sin(2.0 * np.pi * freq_cd * t) + rng.normal(0.0, 0.015, size=n)
     filt = np.where(np.arange(n) % 2 == 0, "zg", "zr")
@@ -122,6 +124,7 @@ def test_analyze_ztf_recovers_zz_ceti_600s_pulsator() -> None:
     assert math.isfinite(res["ztf_puls_period_s"])
     assert abs(res["ztf_puls_period_s"] - period_s) < 2.0
     assert res["ztf_puls_log10_fap"] < -4.0
+    assert res["ztf_puls_lono_log10_fap"] < -4.0
 
 
 def test_analyze_ztf_recovers_0p12d_eclipsing_wd() -> None:
@@ -192,10 +195,12 @@ def _base_wd_row(**overrides: object) -> dict[str, object]:
         "n_ztf_tot": 400,
         "ztf_chi2_trim_comb": 1.1,
         "ztf_puls_log10_fap": -0.2,
+        "ztf_puls_lono_log10_fap": -0.2,
         "ztf_puls_power": 0.02,
         "ztf_puls_dual_snr": 1.5,
         "ztf_orb_ls_log10_fap": -0.2,
         "ztf_orb_ls_power": 0.02,
+        "ztf_low_freq_power": 0.02,
         "ztf_orb_dual_agree": False,
         "ztf_bls_snr_lono": 4.0,
         "ztf_bls_n_in": 2,
@@ -214,7 +219,12 @@ def _base_wd_row(**overrides: object) -> dict[str, object]:
 
 def test_blind_classifier_pulsators_and_orbital_cv_wds() -> None:
     """Blind classifier should distinguish coherent pulsators, strip multimode, orb/BLS/CV, and flat."""
-    assert classify_blind_wd_physics(_base_wd_row(ztf_puls_log10_fap=-25.0, ztf_puls_power=0.35, ztf_puls_dual_snr=12.0))[0] == "BLIND_COHERENT_PULSATOR"
+    assert (
+        classify_blind_wd_physics(
+            _base_wd_row(ztf_puls_log10_fap=-25.0, ztf_puls_lono_log10_fap=-22.0, ztf_puls_power=0.35, ztf_puls_dual_snr=12.0)
+        )[0]
+        == "BLIND_COHERENT_PULSATOR"
+    )
     assert classify_blind_wd_physics(_base_wd_row(ztf_chi2_trim_comb=3.2))[0] == "BLIND_STRIP_MULTIMODE_PULSATOR"
     assert classify_blind_wd_physics(_base_wd_row(ztf_orb_ls_log10_fap=-15.0, ztf_orb_ls_power=0.45, ztf_orb_dual_agree=True))[0] == "BLIND_ORBITAL_ECL_ROT_OR_CV"
     assert classify_blind_wd_physics(_base_wd_row(ztf_bls_snr_lono=14.0, ztf_bls_n_in=8, ztf_bls_n_nights=4, ztf_bls_depth_mag=0.8))[0] == "BLIND_ORBITAL_ECL_ROT_OR_CV"
@@ -263,13 +273,104 @@ def test_final_classifier_recovers_dsct_mislabeled_wd_and_zzo_pre_wd() -> None:
 
 
 def test_final_classifier_promotes_unvetted_coherent_pulsator() -> None:
-    """Clean unvetted coherent <30 min pulsator should enter CONFIRMED_OR_STRONG_WD_PULSATOR."""
+    """Clean unvetted multi-night coherent <30 min strip pulsator enters CONFIRMED_OR_STRONG_WD_PULSATOR."""
+    row = _base_wd_row(
+        instability_strip="DAV_ZZ_CETI",
+        ztf_puls_log10_fap=-186.9,
+        ztf_puls_lono_log10_fap=-172.1,
+        ztf_puls_power=0.397,
+        ztf_puls_dual_snr=25.0,
+        ztf_chi2_trim_comb=3.5,
+    )
+    assert classify_final_wd_bucket(row)[0] == BUCKET_PULSATOR
+    assert classify_final_wd_bucket(_base_wd_row(n_ztf_tot=5))[0] == BUCKET_UNRESOLVED_OR_SOUTH
+
+
+def test_instability_strip_respects_sdss_atmosphere_classes() -> None:
+    """SDSS DA/hotDQ/CV/DZBA must never be mislabeled DBV_V777_HER or DAV_ZZ_CETI."""
+    assert classify_wd_instability_strip(24600.0, 28500.0, 8.0, 10.4, -0.2, sdss_class="DA") == "OFF_STRIP_WD"
+    assert classify_wd_instability_strip(25700.0, 31500.0, 8.0, 12.0, -0.2, sdss_class="hotDQ") == "OFF_STRIP_WD"
+    assert classify_wd_instability_strip(21400.0, 24300.0, 8.0, 10.6, -0.2, sdss_class="DB") == "DBV_V777_HER"
+    assert classify_wd_instability_strip(20755.0, 22534.0, 8.0, 10.8, -0.2, sdss_class="DBA") == "DBV_V777_HER"
+    assert classify_wd_instability_strip(23579.0, 26742.0, 8.0, 10.4, -0.25, sdss_class="") == "DBV_CAND_NO_SPEC"
+    assert classify_wd_instability_strip(float("nan"), float("nan"), float("nan"), 7.38, -0.5, sdss_class="PG1159") == "GW_VIR_DOV"
+    assert classify_wd_instability_strip(11500.0, 11500.0, 8.0, 11.6, 0.02, sdss_class="CV") == "OFF_STRIP_WD"
+    assert classify_wd_instability_strip(12575.0, 12270.0, 8.0, 11.87, 0.0, sdss_class="DZBA") == "OFF_STRIP_WD"
+
+
+def test_dbv_cand_no_spec_requires_coherent_period_for_pulsator() -> None:
+    """Unconfirmed DBV_CAND_NO_SPEC must not enter PULSATOR on chi2_trim alone, only with coherent <30 min peak."""
+    no_coh = _base_wd_row(instability_strip="DBV_CAND_NO_SPEC", ztf_chi2_trim_comb=2.3)
+    assert classify_blind_wd_physics(no_coh)[0] == "BLIND_OFFSTRIP_VAR_UNRESOLVED"
+    assert classify_final_wd_bucket(no_coh)[0] == BUCKET_UNRESOLVED_OR_SOUTH
+
+    with_coh = _base_wd_row(
+        instability_strip="DBV_CAND_NO_SPEC",
+        ztf_chi2_trim_comb=3.3,
+        ztf_puls_log10_fap=-84.0,
+        ztf_puls_lono_log10_fap=-83.9,
+        ztf_puls_power=0.586,
+        ztf_puls_dual_snr=20.0,
+    )
+    assert classify_blind_wd_physics(with_coh)[0] == "BLIND_COHERENT_PULSATOR"
+    assert classify_final_wd_bucket(with_coh)[0] == BUCKET_PULSATOR
+
+    conf_dbv = _base_wd_row(instability_strip="DBV_V777_HER", gf21_sdss_class="DB", ztf_chi2_trim_comb=2.2)
+    assert classify_blind_wd_physics(conf_dbv)[0] == "BLIND_STRIP_MULTIMODE_PULSATOR"
+
+
+def test_high_freq_harmonic_mask_and_red_noise_dominance_guard() -> None:
+    """Regime B harmonic mask catches solar/low-sidereal aliases while preserving real ZZ Ceti peaks."""
+    f = np.array([49.0036, 50.0032, 51.0057, 93.2615, 289.8000, 332.0598, 135.4844])
+    assert list(is_high_freq_diurnal_harmonic(f)) == [True, True, True, True, False, False, False]
+
+    # Low-frequency red-noise dominance blocks weak high-freq peak (e.g. DA/CV at ~50 c/d).
+    red_dom = _base_wd_row(
+        instability_strip="DAV_ZZ_CETI",
+        ztf_puls_log10_fap=-9.1,
+        ztf_puls_lono_log10_fap=-9.7,
+        ztf_puls_power=0.061,
+        ztf_puls_dual_snr=5.0,
+        ztf_low_freq_power=0.322,
+    )
+    assert classify_blind_wd_physics(red_dom)[0] != "BLIND_COHERENT_PULSATOR"
+
+
+def test_analyze_ztf_puls_lono_rejects_single_night_concentration() -> None:
+    """A strong high-freq wave concentrated entirely inside 1 dense night must fail the LONO gate."""
+    rng = np.random.default_rng(31)
+    # 220 epochs on 1 single night carrying a strong 121.37 c/d wave (off integer solar harmonic)
+    t_dense = 58800.0 + np.linspace(0.05, 0.25, 220)
+    y_dense = 16.5 + 0.09 * np.sin(2.0 * np.pi * 121.37 * t_dense) + rng.normal(0.0, 0.015, size=220)
+    # 200 flat epochs spread over 100 other nights
+    t_flat = 58500.0 + np.arange(200, dtype=float) * 4.3
+    t_flat = t_flat[np.floor(t_flat) != 58800.0]
+    y_flat = 16.5 + rng.normal(0.0, 0.015, size=len(t_flat))
+
+    t = np.concatenate([t_dense, t_flat])
+    y = np.concatenate([y_dense, y_flat])
+    order = np.argsort(t)
+    t, y = t[order], y[order]
+    filt = np.where(np.arange(len(t)) % 2 == 0, "zg", "zr")
+    df = pd.DataFrame({
+        "oid": np.where(filt == "zg", 1, 2),
+        "mjd": t, "mag": y, "magerr": 0.018, "catflags": 0, "filtercode": filt,
+    })
+    res = analyze_ztf_wd_curve(df, 100.0, 20.0, 0.0, 0.0)
+    assert res["ztf_puls_log10_fap"] < -10.0
+    assert res["ztf_puls_lono_log10_fap"] > -2.0
+
+
+def test_offstrip_ultrarapid_routes_to_binary_rot_cv() -> None:
+    """Clean multi-night <30 min OFF_STRIP_WD detection routes to BUCKET_BINARY_ROT_CV."""
     row = _base_wd_row(
         instability_strip="OFF_STRIP_WD",
         ztf_puls_log10_fap=-195.8,
+        ztf_puls_lono_log10_fap=-194.7,
         ztf_puls_power=0.716,
         ztf_puls_dual_snr=35.9,
         ztf_chi2_trim_comb=6.11,
     )
-    assert classify_final_wd_bucket(row)[0] == BUCKET_PULSATOR
-    assert classify_final_wd_bucket(_base_wd_row(n_ztf_tot=5))[0] == BUCKET_UNRESOLVED_OR_SOUTH
+    fb, bc, _ = classify_final_wd_bucket(row)
+    assert bc == "BLIND_ULTRARAPID_OFFSTRIP_ROT_OR_BIN"
+    assert fb == BUCKET_BINARY_ROT_CV

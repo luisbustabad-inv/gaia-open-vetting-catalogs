@@ -122,24 +122,68 @@ def classify_wd_instability_strip(
     logg_h: Any,
     abs_mag_g: Any,
     bp_rp: Any,
+    sdss_class: Any = "",
 ) -> str:
-    """Classify physical white-dwarf instability strip membership or luminous interloper."""
+    """Classify physical white-dwarf instability strip membership respecting SDSS atmospheres.
+
+    Gentile Fusillo+21 (``maincat``) reports both ``TeffH`` and ``TeffHe`` for nearly all stars
+    regardless of true composition. Therefore ``DBV_V777_HER`` is restricted to spectroscopically
+    confirmed He-atmosphere white dwarfs (``DB``, ``DBA``, ``DBZ``, ``DBZA``, ``DBQ``), while
+    unconfirmed ``21-32 kK`` stars without an SDSS spectrum receive ``DBV_CAND_NO_SPEC``.
+    """
     th = _to_float(teff_h)
     the = _to_float(teff_he)
     _ = _to_float(logg_h)
     mg = _to_float(abs_mag_g)
     col = _to_float(bp_rp)
+    sc = (
+        ""
+        if (sdss_class is None or (isinstance(sdss_class, float) and not math.isfinite(sdss_class)))
+        else str(sdss_class).strip().upper()
+    )
+    if sc == "NAN":
+        sc = ""
 
-    if (math.isfinite(th) and th >= 60000.0) or (math.isfinite(the) and the >= 60000.0):
+    he_spec_classes = {"DB", "DBA", "DBZ", "DBZA", "DBQ"}
+    non_dav_spec_classes = {
+        "DB",
+        "DBA",
+        "DBZ",
+        "DBZA",
+        "DZBA",
+        "DQ",
+        "HOTDQ",
+        "DC",
+        "DO",
+        "DOZ",
+        "PG1159",
+        "CV",
+        "STAR",
+        "QSO",
+    }
+
+    if sc == "PG1159" or (
+        sc not in ("DA", "DA_MS", "CV", "STAR", "QSO")
+        and ((math.isfinite(th) and th >= 60000.0) or (math.isfinite(the) and the >= 60000.0))
+    ):
         return "GW_VIR_DOV"
     if math.isfinite(mg) and mg < 7.8:
         return "LUMINOUS_NON_WD"
-    if math.isfinite(th) and 10000.0 <= th <= 13600.0:
+    if sc not in non_dav_spec_classes and (
+        (math.isfinite(th) and 10000.0 <= th <= 13600.0)
+        or (
+            (not math.isfinite(th))
+            and math.isfinite(col)
+            and math.isfinite(mg)
+            and (-0.12 <= col <= 0.16)
+            and (11.0 <= mg <= 12.8)
+        )
+    ):
         return "DAV_ZZ_CETI"
-    if (not math.isfinite(th)) and math.isfinite(col) and math.isfinite(mg) and (-0.12 <= col <= 0.16) and (11.0 <= mg <= 12.8):
-        return "DAV_ZZ_CETI"
-    if math.isfinite(the) and 21000.0 <= the <= 32000.0:
+    if sc in he_spec_classes and math.isfinite(the) and 21000.0 <= the <= 32000.0:
         return "DBV_V777_HER"
+    if sc == "" and math.isfinite(the) and 21000.0 <= the <= 32000.0:
+        return "DBV_CAND_NO_SPEC"
     return "OFF_STRIP_WD"
 
 
@@ -163,22 +207,7 @@ def is_diurnal_alias(freqs: np.ndarray, tol: float = 0.025) -> np.ndarray:
         3.0,
         10.0 / 3.0,
         4.0,
-        5.0,
-        6.0,
-        7.0,
-        8.0,
-        9.0,
-        10.0,
-        11.0,
-        12.0,
-        13.0,
-        14.0,
-        15.0,
-        16.0,
-        17.0,
-        18.0,
-        19.0,
-        20.0,
+        *tuple(float(k) for k in range(5, 49)),
     )
     for k in multipliers:
         t_k = tol if k <= 4.0 else min(tol, 0.008)
@@ -188,6 +217,19 @@ def is_diurnal_alias(freqs: np.ndarray, tol: float = 0.025) -> np.ndarray:
     for base in (1.0, 2.0):
         for sgn in (-1.0, 1.0):
             bad |= np.abs(f - (base + sgn * lunar_f)) <= 0.012
+    return bad
+
+
+def is_high_freq_diurnal_harmonic(
+    freqs: np.ndarray,
+    tol: float = 0.010,
+    sidereal_max_freq: float = 100.0,
+) -> np.ndarray:
+    """Flag integer solar harmonics (and sidereal harmonics up to ``sidereal_max_freq``) in Regime B."""
+    f = np.asarray(freqs, dtype=np.float64)
+    bad = np.abs(f - np.round(f)) <= tol
+    low_hf = f <= sidereal_max_freq
+    bad |= low_hf & (np.abs(f - np.round(f / SIDEREAL_FREQ_INV_DAY) * SIDEREAL_FREQ_INV_DAY) <= tol)
     return bad
 
 
@@ -302,6 +344,7 @@ def _rfft_ls_peak(
     dt_bin: float,
     *,
     mask_aliases: bool = False,
+    alias_fn: Any = None,
     n_peaks: int = 20,
 ) -> tuple[float, float, float]:
     """Pre-screen ``[f_min, f_max]`` via zero-padded ``rfft`` and refine top peaks with exact LS.
@@ -323,9 +366,10 @@ def _rfft_ls_peak(
     spec = np.abs(np.fft.rfft(grid)) ** 2
     freqs_r = np.fft.rfftfreq(n_fft, d=dt_bin)
 
+    active_alias_fn = alias_fn if alias_fn is not None else (is_diurnal_alias if mask_aliases else None)
     m_band = (freqs_r >= f_min) & (freqs_r <= f_max)
-    if mask_aliases:
-        m_band &= ~is_diurnal_alias(freqs_r)
+    if active_alias_fn is not None:
+        m_band &= ~active_alias_fn(freqs_r)
     if not np.any(m_band):
         return float("nan"), float("nan"), float("nan")
 
@@ -354,8 +398,8 @@ def _rfft_ls_peak(
         np.linspace(max(f_min, cf - 6.0 * df_ref), min(f_max, cf + 6.0 * df_ref), 25)
         for cf in cand_f
     ])
-    if mask_aliases:
-        f_ref = f_ref[~is_diurnal_alias(f_ref)]
+    if active_alias_fn is not None:
+        f_ref = f_ref[~active_alias_fn(f_ref)]
     if len(f_ref) == 0:
         return float("nan"), float("nan"), float("nan")
 
@@ -410,6 +454,7 @@ def analyze_ztf_wd_curve(
         "ztf_orb_ls_log10_fap": float("nan"),
         "ztf_orb_ls_amp_mag": float("nan"),
         "ztf_orb_dual_agree": False,
+        "ztf_low_freq_power": float("nan"),
         "ztf_bls_period_d": float("nan"),
         "ztf_bls_snr": float("nan"),
         "ztf_bls_depth_mag": float("nan"),
@@ -420,6 +465,7 @@ def analyze_ztf_wd_curve(
         "ztf_puls_freq_cd": float("nan"),
         "ztf_puls_power": float("nan"),
         "ztf_puls_log10_fap": float("nan"),
+        "ztf_puls_lono_log10_fap": float("nan"),
         "ztf_puls_amp_mag": float("nan"),
         "ztf_puls_amp_g": float("nan"),
         "ztf_puls_amp_r": float("nan"),
@@ -491,6 +537,7 @@ def analyze_ztf_wd_curve(
     n_g, n_r, n_tot = int(len(df_g)), int(len(df_r)), int(len(df))
 
     def _band_stats(sub: pd.DataFrame) -> tuple[float, float, float, float, int, int]:
+        """Compute per-band median magnitude, noise floor, raw/trimmed chi2, and 5-sigma alert counts."""
         if sub.empty:
             return float("nan"), float("nan"), float("nan"), float("nan"), 0, 0
         m = sub["mag"].to_numpy(dtype=np.float64)
@@ -560,10 +607,13 @@ def analyze_ztf_wd_curve(
     sigma_hom = max(float(np.median(dy)), 0.015)
     dy_hom = np.full_like(y, sigma_hom)
 
-    # Regime A: Orbital / Rotational / Eclipsing (0.02 - 5.0 d => 0.2 - 50.0 c/d)
+    # Regime A: Orbital / Rotational / Eclipsing (0.2 - 48.0 c/d, P >= 1800 s; zero overlap w/ Regime B)
     if n_tot >= 30 and baseline_d > 10.0 and float(np.std(y)) > 0.0:
+        low_f_grid = np.linspace(0.002, 5.0, 5000)
+        out["ztf_low_freq_power"] = float(np.max(LombScargle(t, y, dy_hom, nterms=1).power(low_f_grid)))
+
         best_f, best_p, log10_fap = _rfft_ls_peak(
-            t, y, dy_hom, 0.2, 50.0, 1.0 / (2.0 * 60.0), mask_aliases=True, n_peaks=20
+            t, y, dy_hom, 0.2, 48.0, 1.0 / (2.0 * 60.0), mask_aliases=True, n_peaks=20
         )
         if math.isfinite(best_f):
             amp = _fit_sinusoid_amp(t, y, dy_hom, best_f)
@@ -576,7 +626,7 @@ def analyze_ztf_wd_curve(
                     db = np.full_like(yb, max(float(np.median(sb["magerr"].to_numpy(dtype=np.float64))), 0.015))
                     if float(np.max(tb) - np.min(tb)) > 10.0 and float(np.std(yb)) > 0.0:
                         fb_best, _, _ = _rfft_ls_peak(
-                            tb, yb, db, 0.2, 50.0, 1.0 / (2.0 * 60.0), mask_aliases=True, n_peaks=15
+                            tb, yb, db, 0.2, 48.0, 1.0 / (2.0 * 60.0), mask_aliases=True, n_peaks=15
                         )
                         if math.isfinite(fb_best):
                             per_band.append(1.0 / fb_best)
@@ -591,8 +641,8 @@ def analyze_ztf_wd_curve(
                 "ztf_orb_dual_agree": dual_agree,
             })
 
-        # Homoscedastic dense BLS (0.02 - 2.0 d => 0.5 - 50.0 c/d, 120k freqs + top-5 LONO selection)
-        freqs_bls = np.linspace(0.5, 50.0, 120_000)
+        # Homoscedastic dense BLS (0.5 - 48.0 c/d, 120k freqs + top-5 LONO selection)
+        freqs_bls = np.linspace(0.5, 48.0, 120_000)
         freqs_bls = freqs_bls[~is_diurnal_alias(freqs_bls)]
         if len(freqs_bls) > 0:
             periods_bls = 1.0 / freqs_bls
@@ -640,13 +690,39 @@ def analyze_ztf_wd_curve(
                     "ztf_bls_snr_lono": snr_lono,
                 })
 
-    # Regime B: ZZ Ceti (DAV) / DBV High-Frequency Pulsation Band (120 s - 1800 s => 48 - 720 c/d)
+    # Regime B: High-Frequency Pulsation / Ultra-Rapid Band (48.05 - 720.0 c/d, P = 120 - 1798 s)
     if n_tot >= 40 and baseline_d > 10.0 and float(np.std(y)) > 0.0:
         best_fp, best_pp, log10_fap_p = _rfft_ls_peak(
-            t, y, dy_hom, 48.0, 720.0, 1.0 / (2.0 * 750.0), mask_aliases=False, n_peaks=20
+            t,
+            y,
+            dy_hom,
+            48.05,
+            720.0,
+            1.0 / (2.0 * 750.0),
+            alias_fn=is_high_freq_diurnal_harmonic,
+            n_peaks=20,
         )
         if math.isfinite(best_fp):
             amp_p = _fit_sinusoid_amp(t, y, dy_hom, best_fp)
+
+            # Mandatory leave-one-night-out check (drops the single densest ZTF night).
+            nights = np.floor(t).astype(np.int64)
+            u_nights, cnt_nights = np.unique(nights, return_counts=True)
+            lono_log10_fap = 0.0
+            if len(u_nights) >= 2:
+                worst_night = int(u_nights[int(np.argmax(cnt_nights))])
+                keep = nights != worst_night
+                if int(np.sum(keep)) >= 30 and float(np.std(y[keep])) > 0.0:
+                    f_lono_win = np.linspace(max(48.05, best_fp - 0.005), min(720.0, best_fp + 0.005), 41)
+                    ls_lono = LombScargle(t[keep], y[keep], dy_hom[keep], nterms=1)
+                    p_lono = float(np.max(ls_lono.power(f_lono_win)))
+                    try:
+                        fap_lono = float(
+                            ls_lono.false_alarm_probability(p_lono, minimum_frequency=48.05, maximum_frequency=720.0)
+                        )
+                        lono_log10_fap = float(math.log10(max(fap_lono, 1e-300))) if math.isfinite(fap_lono) else 0.0
+                    except Exception:
+                        lono_log10_fap = 0.0
 
             amp_g, amp_r, dual_snr = float("nan"), float("nan"), float("nan")
             band_snrs = []
@@ -656,7 +732,7 @@ def analyze_ztf_wd_curve(
                     yb = sb["y_rel"].to_numpy(dtype=np.float64)
                     db = np.full_like(yb, max(float(np.median(sb["magerr"].to_numpy(dtype=np.float64))), 0.015))
                     if float(np.max(tb) - np.min(tb)) > 10.0 and float(np.std(yb)) > 0.0:
-                        f_win = np.linspace(max(48.0, best_fp - 0.005), min(720.0, best_fp + 0.005), 41)
+                        f_win = np.linspace(max(48.05, best_fp - 0.005), min(720.0, best_fp + 0.005), 41)
                         pw = LombScargle(tb, yb, db, nterms=1).power(f_win)
                         f_loc = float(f_win[int(np.argmax(pw))])
                         amp_loc = _fit_sinusoid_amp(tb, yb, db, f_loc)
@@ -676,6 +752,7 @@ def analyze_ztf_wd_curve(
                 "ztf_puls_freq_cd": best_fp,
                 "ztf_puls_power": best_pp,
                 "ztf_puls_log10_fap": log10_fap_p,
+                "ztf_puls_lono_log10_fap": lono_log10_fap,
                 "ztf_puls_amp_mag": amp_p,
                 "ztf_puls_amp_g": amp_g,
                 "ztf_puls_amp_r": amp_r,
@@ -711,10 +788,12 @@ def classify_blind_wd_physics(row: dict[str, Any]) -> tuple[str, str]:
     n_ztf = int(n_ztf_f) if math.isfinite(n_ztf_f) else 0
     c2t = _to_float(row.get("ztf_chi2_trim_comb"))
     pfap = _to_float(row.get("ztf_puls_log10_fap"))
+    plono = _to_float(row.get("ztf_puls_lono_log10_fap"))
     ppow = _to_float(row.get("ztf_puls_power"))
     pdsnr = _to_float(row.get("ztf_puls_dual_snr"))
     ofap = _to_float(row.get("ztf_orb_ls_log10_fap"))
     opow = _to_float(row.get("ztf_orb_ls_power"))
+    plow = _to_float(row.get("ztf_low_freq_power"))
     odual = _is_true(row.get("ztf_orb_dual_agree"))
     blono = _to_float(row.get("ztf_bls_snr_lono"))
     bnin_f = _to_float(row.get("ztf_bls_n_in"))
@@ -749,12 +828,17 @@ def classify_blind_wd_physics(row: dict[str, Any]) -> tuple[str, str]:
     if (
         math.isfinite(pfap)
         and pfap <= -6.0
+        and math.isfinite(plono)
+        and plono <= -6.0
         and math.isfinite(ppow)
         and (not math.isfinite(opow) or ppow >= opow)
+        and not (math.isfinite(plow) and plow >= 0.10 and plow > 1.5 * ppow)
         and math.isfinite(pdsnr)
         and pdsnr >= 3.0
     ):
-        return "BLIND_COHERENT_PULSATOR", f"puls_logFAP={pfap:.1f}_dualSNR={pdsnr:.1f}"
+        if strip in ("DAV_ZZ_CETI", "DBV_V777_HER", "DBV_CAND_NO_SPEC", "GW_VIR_DOV") and sdss_cls != "CV":
+            return "BLIND_COHERENT_PULSATOR", f"puls_logFAP={pfap:.1f}_lono={plono:.1f}_dualSNR={pdsnr:.1f}"
+        return "BLIND_ULTRARAPID_OFFSTRIP_ROT_OR_BIN", f"ultrarapid_offstrip_logFAP={pfap:.1f}_lono={plono:.1f}"
 
     is_orb = math.isfinite(ofap) and ofap <= -6.0 and (odual or (math.isfinite(opow) and opow >= 0.15))
     is_bls = math.isfinite(blono) and blono >= 10.0 and bnin >= 4 and bnng >= 2 and math.isfinite(bdep) and bdep >= 0.25
@@ -766,6 +850,7 @@ def classify_blind_wd_physics(row: dict[str, Any]) -> tuple[str, str]:
         tag = "orb_ls" if is_orb else ("bls_ecl" if is_bls else "cv_erupt")
         return "BLIND_ORBITAL_ECL_ROT_OR_CV", f"{tag}_c2t={c2t:.2f}"
 
+    # Only promote multi-mode variability without coherent <30 min period for confirmed strips (not DBV_CAND_NO_SPEC).
     if strip in ("DAV_ZZ_CETI", "DBV_V777_HER", "GW_VIR_DOV") and math.isfinite(c2t) and c2t >= 2.0:
         return "BLIND_STRIP_MULTIMODE_PULSATOR", f"{strip}_c2t={c2t:.2f}"
     if math.isfinite(c2t) and c2t >= 2.0:
@@ -813,8 +898,8 @@ def classify_final_wd_bucket(row: dict[str, Any]) -> tuple[str, str, str]:
         tag = "GUIDRY21_CONFIRMED_ZZ" if guidry_hit else f"VSX_INDEP_{vt_indep}"
         return BUCKET_PULSATOR, blind_cls, tag
 
-    # 4. Confirmed or strong WD binary / rotator / CV (incl. Chen+20 'DSCT'-mislabeled periodic WDs).
-    if blind_cls == "BLIND_ORBITAL_ECL_ROT_OR_CV":
+    # 4. Confirmed or strong WD binary / rotator / CV (incl. ultra-rapid off-strip & Chen+20 'DSCT'-mislabeled WDs).
+    if blind_cls in ("BLIND_ORBITAL_ECL_ROT_OR_CV", "BLIND_ULTRARAPID_OFFSTRIP_ROT_OR_BIN"):
         if is_indep_dsct:
             return BUCKET_BINARY_ROT_CV, blind_cls, f"VSX_DSCT_MISLABELED_PERIODIC_WD({blind_reason})"
         return BUCKET_BINARY_ROT_CV, blind_cls, blind_reason

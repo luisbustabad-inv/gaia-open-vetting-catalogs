@@ -416,10 +416,12 @@ def _extract_gf21_main(sid: str, _ra: float, _dec: float, rows: list[dict[str, s
         return blank
     sid_i = _parse_int_id(sid)
     exact = [r for r in rows if _parse_int_id(r.get("GaiaEDR3", "")) == sid_i]
-    row = exact[0] if exact else rows[0]
+    if not exact:
+        return {**blank, "gf21_status": "ok_nearby_only"}
+    row = exact[0]
     return {
         "source_id": sid,
-        "gf21_match": bool(exact),
+        "gf21_match": True,
         "gf21_wdjname": row.get("WDJname", ""),
         "gf21_pwd": row.get("Pwd", ""),
         "gf21_teff_h": row.get("TeffH", ""),
@@ -428,7 +430,7 @@ def _extract_gf21_main(sid: str, _ra: float, _dec: float, rows: list[dict[str, s
         "gf21_teff_he": row.get("TeffHe", ""),
         "gf21_logg_he": row.get("loggHe", ""),
         "gf21_mass_he": row.get("MassHe", ""),
-        "gf21_status": "ok_exact" if exact else "ok_nearby_only",
+        "gf21_status": "ok_exact",
     }
 
 
@@ -468,35 +470,6 @@ def _extract_geier(sid: str, _ra: float, _dec: float, rows: list[dict[str, str]]
         "geier20_name": row.get("Name", ""),
         "geier20_spclass": row.get("SpClass", ""),
         "geier_status": "ok_match",
-    }
-
-
-def _extract_allwise(sid: str, ra_j: float, dec_j: float, rows: list[dict[str, str]]) -> dict[str, Any]:
-    """Extract nearest AllWISE + 2MASS photometry match around J2000 coordinates."""
-    blank = {
-        "source_id": sid, "wise_match_sep_arcsec": "", "w1mpro": "", "w1sigmpro": "",
-        "w2mpro": "", "w2sigmpro": "", "w3mpro": "", "j_m_2mass": "", "h_m_2mass": "",
-        "k_m_2mass": "", "wise_status": "ok_none",
-    }
-    if not rows:
-        return blank
-    ra_c = pd.to_numeric([r.get("RAJ2000", "") for r in rows], errors="coerce")
-    dec_c = pd.to_numeric([r.get("DEJ2000", "") for r in rows], errors="coerce")
-    seps = angular_sep_arcsec(ra_c, dec_c, ra_j, dec_j)
-    i_min = int(np.nanargmin(seps)) if np.any(np.isfinite(seps)) else 0
-    row = rows[i_min]
-    return {
-        "source_id": sid,
-        "wise_match_sep_arcsec": f"{float(seps[i_min]):.3f}" if math.isfinite(seps[i_min]) else "",
-        "w1mpro": row.get("W1mag", ""),
-        "w1sigmpro": row.get("e_W1mag", ""),
-        "w2mpro": row.get("W2mag", ""),
-        "w2sigmpro": row.get("e_W2mag", ""),
-        "w3mpro": row.get("W3mag", ""),
-        "j_m_2mass": row.get("Jmag", ""),
-        "h_m_2mass": row.get("Hmag", ""),
-        "k_m_2mass": row.get("Kmag", ""),
-        "wise_status": "ok_match",
     }
 
 
@@ -681,7 +654,8 @@ def fetch_and_analyze_ztf(df: pd.DataFrame) -> pd.DataFrame:
     if ZTF_METRICS_CSV.exists() and ZTF_METRICS_CSV.stat().st_size > 1000:
         cached = pd.read_csv(ZTF_METRICS_CSV, dtype={"source_id": str})
         n_err = int(cached["ztf_status"].astype(str).str.startswith("err:").sum())
-        if len(cached) == len(df) and n_err == 0:
+        has_req = {"ztf_puls_lono_log10_fap", "ztf_low_freq_power"}.issubset(cached.columns)
+        if len(cached) == len(df) and n_err == 0 and has_req:
             print(f"[5/6] ZTF metrics cached: {len(cached)} rows, 0 errors")
             return cached
 
@@ -792,24 +766,21 @@ def main() -> None:
 
     assert len(merged) == len(df_g), f"Merge changed row count: {len(merged)} vs {len(df_g)}"
 
-    # Derived colors & instability strip membership
-    for col in ("w1mpro", "w2mpro", "w3mpro", "j_m_2mass", "h_m_2mass", "k_m_2mass", "gf21_pwd", "gf21_teff_h", "gf21_logg_h", "gf21_mass_h", "gf21_teff_he", "gf21_logg_he", "gf21_mass_he"):
+    # Derived colors & instability strip membership (synced with SDSS atmosphere classes)
+    for col in ("w1mpro", "w2mpro", "w3mpro", "gf21_pwd", "gf21_teff_h", "gf21_logg_h", "gf21_mass_h", "gf21_teff_he", "gf21_logg_he", "gf21_mass_he"):
         if col in merged.columns:
             merged[col] = pd.to_numeric(merged[col], errors="coerce")
     merged["w1_w2"] = merged["w1mpro"] - merged["w2mpro"]
     merged["g_w1"] = pd.to_numeric(merged["phot_g_mean_mag"], errors="coerce") - merged["w1mpro"]
-    if {"j_m_2mass", "k_m_2mass"}.issubset(merged.columns):
-        merged["j_k"] = merged["j_m_2mass"] - merged["k_m_2mass"]
-    else:
-        merged["j_k"] = np.nan
     merged["instability_strip"] = [
-        classify_wd_instability_strip(th, the, lh, mg, br)
-        for th, the, lh, mg, br in zip(
+        classify_wd_instability_strip(th, the, lh, mg, br, sc)
+        for th, the, lh, mg, br, sc in zip(
             merged["gf21_teff_h"],
             merged["gf21_teff_he"],
             merged["gf21_logg_h"],
             merged["abs_mag_g"],
             merged["bp_rp"],
+            merged["gf21_sdss_class"],
         )
     ]
 

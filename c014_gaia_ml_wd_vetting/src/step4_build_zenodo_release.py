@@ -46,7 +46,7 @@ def main() -> None:
     rel_readme = [
         "# Complete All-Sky Multi-Survey Audit of Gaia DR3 ML Variable White Dwarf Candidates (v1.0)",
         "",
-        f"Audits all **{p2['n_total']}** all-sky `gaiadr3.vari_classifier_result` (`best_class_name = 'WD'`) candidates across Gaia DR3 (`+ <=30\"` neighbors), Gentile Fusillo+21 (`maincat` + `sdssspec`), Culpan+22 & Geier+20 hot subdwarfs, Guidry+21 ZZ Cetis, AllWISE (ESA Gaia TAP), AAVSO VSX, and unclipped ZTF DR (`dec > -28°`, dual-regime `RFFT+LS` 120–1800 s & homoscedastic `120k BLS`, `0` errors).",
+        f"Audits all **{p2['n_total']}** all-sky `gaiadr3.vari_classifier_result` (`best_class_name = 'WD'`) candidates across Gaia DR3 (`+ <=30\"` neighbors), Gentile Fusillo+21 (`maincat` + `sdssspec`), Culpan+22 & Geier+20 hot subdwarfs, Guidry+21 ZZ Cetis, AllWISE (ESA Gaia TAP), AAVSO VSX, and unclipped ZTF DR (`dec > -28°`, non-overlapping `0.2–48 c/d` & `48.05–720 c/d` `RFFT+LS` with high-frequency harmonic mask, red-noise guard, mandatory `LONO <= -6`, and homoscedastic `120k BLS`, `0` errors).",
         "",
         "## Important Note When Reading `color14_ml_wd_master.csv` in Python/pandas",
         "Always read Gaia DR3 `source_id` as string and disable default pandas NA parsing so classification labels are never corrupted:",
@@ -70,23 +70,27 @@ def main() -> None:
             "title": "Complete All-Sky Multi-Survey Audit of 910 Gaia DR3 ML Variable White Dwarf (WD) Candidates (v1.0)",
             "upload_type": "dataset",
             "version": "1.0",
-            "publication_date": "2026-12-23",
+            "publication_date": "2026-12-24",
             "description": (
                 f"Reproducible open-data vetting catalog auditing all {p2['n_total']} all-sky Gaia DR3 machine-learning "
                 f"variable white dwarf candidates (gaiadr3.vari_classifier_result, best_class_name = 'WD') using Gaia DR3 "
                 f"astrometry and <=30\" GAVO neighbor/halo checks ({p2['n_halo_contaminated_total']} blend/halo hits, "
                 f"{p2['n_sirius_like_companions']} Sirius-like wide binaries), Gentile Fusillo et al. (2021) ({fc['gf21_exact_matches']} exact, "
-                f"{fc['gf21_sdss_spec_matches']} SDSS spectra), Culpan et al. (2022) ({fc['culpan22_hotsd_matches']}) and "
-                f"Geier et al. (2020) ({fc['geier20_hotsd_matches']}) hot subdwarfs, Guidry et al. (2021) ({fc['guidry21_matches']} ZZ Cetis), "
-                f"AllWISE via ESA Gaia TAP ({fc['allwise_matched']}), AAVSO VSX ({p2['vsx_provenance'].get('VSX_GAIA_AUTO', 0)} unvetted Gaia auto-copies excluded from ground truth), "
-                f"and unclipped ZTF DR dual-regime RFFT+LS (120-1800 s) and homoscedastic 120k BLS ({fc['ztf_with_points']}/{fc['ztf_in_footprint_dec_gt_m28']} dec>-28 deg, 0 errors). "
-                f"Separates: {bc.get('CONFIRMED_OR_STRONG_WD_PULSATOR', 0)} confirmed/strong WD pulsators (incl. {uv['n_unvetted_coherent_pulsators']} unvetted coherent <30 min discoveries), "
-                f"{bc.get('CONFIRMED_OR_STRONG_WD_BINARY_ROTATOR_OR_CV', 0)} WD binaries/rotators/CVs (incl. {p2['n_dsct_mislabeled_wds']} Chen+20 DSCT-mislabeled periodic WDs), "
+                f"{fc['gf21_sdss_spec_matches']} SDSS spectra; DBV_V777_HER restricted to confirmed He-atmosphere spectra), "
+                f"Culpan et al. (2022) ({fc['culpan22_hotsd_matches']}) and Geier et al. (2020) ({fc['geier20_hotsd_matches']}) hot subdwarfs, "
+                f"Guidry et al. (2021) ({fc['guidry21_matches']} ZZ Cetis), AllWISE via ESA Gaia TAP ({fc['allwise_matched']}), "
+                f"AAVSO VSX ({p2['vsx_provenance'].get('VSX_GAIA_AUTO', 0)} unvetted Gaia auto-copies excluded from ground truth), "
+                f"and unclipped ZTF DR non-overlapping dual-regime RFFT+LS (0.2-48.0 c/d & 48.05-720.0 c/d with high-frequency harmonic masking, "
+                f"low-frequency red-noise guard, mandatory Leave-One-Night-Out log10(FAP) <= -6) plus homoscedastic 120k BLS "
+                f"({fc['ztf_with_points']}/{fc['ztf_in_footprint_dec_gt_m28']} dec>-28 deg, 0 errors). "
+                f"Separates: {bc.get('CONFIRMED_OR_STRONG_WD_PULSATOR', 0)} confirmed/strong WD pulsators (incl. {uv['n_unvetted_coherent_pulsators']} unvetted coherent <30 min strip discoveries), "
+                f"{bc.get('CONFIRMED_OR_STRONG_WD_BINARY_ROTATOR_OR_CV', 0)} WD binaries/rotators/CVs (incl. {uv['n_unvetted_ultrarapid_offstrip']} unvetted ultra-rapid <30 min off-strip rotators/DWDs and {p2['n_dsct_clean_in_binary_bucket']} clean Chen+20 DSCT-mislabeled periodic WDs; the 4th DSCT WD lies in the halo/FP bucket due to a bright neighbor at 19.5 arcsec), "
                 f"{bc.get('LUMINOUS_HOT_SUBDWARF_OR_NON_WD_INTERLOPER', 0)} luminous hot subdwarf/non-WD interlopers, "
                 f"{bc.get('BLENDED_HALO_OR_UNCONFIRMED_FLAT_FP', 0)} blended/halo or ZTF-flat false positives, and "
                 f"{bc.get('LOW_ZTF_SOUTHERN_OR_UNRESOLVED_WD_CANDIDATE', 0)} low-ZTF/southern/unresolved candidates. "
                 f"Blind physics-only benchmark: {bb['guidry21_puls_recovered']}/{bb['guidry21_n']} ({bb['guidry21_puls_pct']:.1f}%) Guidry+21 ZZ Ceti pulsator recovery "
-                f"({bb['guidry21_var_pct']:.1f}% any variability) and {bb['geier20_hotsd_rejected']}/{bb['geier20_hotsd_n']} ({bb['geier20_hotsd_pct']:.1f}%) Geier+20 hot subdwarf rejection."
+                f"({bb['guidry21_coherent_recovered']} coherent <30 min + {bb['guidry21_strip_multimode_recovered']} strip multimode; {bb['guidry21_var_pct']:.1f}% any variability) and "
+                f"{bb['geier20_hotsd_rejected']}/{bb['geier20_hotsd_n']} ({bb['geier20_hotsd_pct']:.1f}%) Geier+20 hot subdwarf rejection."
             ),
             "creators": [
                 {

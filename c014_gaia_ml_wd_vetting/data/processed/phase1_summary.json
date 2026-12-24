@@ -69,11 +69,12 @@
     "DBA": 1
   },
   "instability_strip_counts": {
-    "DAV_ZZ_CETI": 396,
-    "OFF_STRIP_WD": 322,
-    "LUMINOUS_NON_WD": 126,
-    "DBV_V777_HER": 60,
-    "GW_VIR_DOV": 6
+    "DAV_ZZ_CETI": 392,
+    "OFF_STRIP_WD": 363,
+    "LUMINOUS_NON_WD": 78,
+    "DBV_CAND_NO_SPEC": 54,
+    "GW_VIR_DOV": 19,
+    "DBV_V777_HER": 4
   },
   "halo_class_counts": {
     "CLEAN": 816,
@@ -86,15 +87,15 @@
   "n_in_qso_candidates": 23,
   "ztf_variability_diagnostics": {
     "n_ztf_ge30": 745,
-    "n_bls_strong_lono10_nin4": 149,
-    "n_orb_ls_fap_lt_1e6": 186,
-    "n_puls_ls_fap_lt_1e4": 125,
-    "n_puls_ls_fap_lt_1e6": 106,
+    "n_bls_strong_lono10_nin4": 156,
+    "n_orb_ls_fap_lt_1e6": 178,
+    "n_puls_ls_fap_lt_1e4": 115,
+    "n_puls_ls_fap_lt_1e6": 97,
     "n_chi2_trim_ge3": 241,
     "n_chi2_trim_dual_ge3": 164,
     "n_flat_chi2_trim_lt_1p5": 269,
     "guidry21_in_ztf_ge30": 67,
     "guidry21_det_chi2_ge2": 66,
-    "guidry21_det_puls_fap_lt_1e2": 25
+    "guidry21_det_puls_fap_lt_1e2": 24
   }
 }
