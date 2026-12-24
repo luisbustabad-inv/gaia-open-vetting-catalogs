@@ -1,0 +1,18 @@
+{
+  "n_total": 7458,
+  "fm_min_msun": 0.15,
+  "n_gaia_dr3_matched": 7458,
+  "n_paramp_exact_matched": 7458,
+  "n_halo_contaminated": 413,
+  "n_physical_wide_companions": 195,
+  "n_ztf_reused_local": 0,
+  "n_ztf_downloaded": 0,
+  "n_ztf_cached_files": 7458,
+  "n_ztf_download_errors": 0,
+  "n_ztf_with_points": 5354,
+  "n_ztf_ge30_epochs": 5269,
+  "n_saturated_bright_g12p6": 5225,
+  "n_bls_periods": 45000,
+  "cpu_workers": 12,
+  "elapsed_minutes": 0.21
+}
