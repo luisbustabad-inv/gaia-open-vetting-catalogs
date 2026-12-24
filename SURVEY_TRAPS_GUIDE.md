@@ -2,9 +2,9 @@
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353)) · **GitHub:** [@luisbustabad-inv](https://github.com/luisbustabad-inv)  
 **License:** CC-BY 4.0 (documentation & figures) · MIT (linked code & tests)  
-**Empirical basis:** **62,839 unique audited stars** (**66,511** star-catalog audits across [Colors #1–#11](README.md), Color #13, and Color #14, plus **`48,487`** `0–200 pc` WDs deepened via 3-engine ultra-short BLS/RFFT/LS in Color #12; `0` SNAD ZTF DR download errors across Colors #8–#11, #13, and #14).
+**Empirical basis:** **62,839 unique audited stars** (**66,511** star-catalog audits across [Colors #1–#11](README.md), Color #13, and Color #14, plus **`48,487`** `0–200 pc` WDs deepened via 3-engine ultra-short BLS/RFFT/LS in Color #12 and `1.025–30 d` exoplanet/long-period searches in Color #15; `0` SNAD ZTF DR download errors across Colors #8–#11, #13, and #14).
 
-Large public and machine-learning astronomy catalogs maximize recall at the expense of **20%–98.6% false positives**. This standalone guide collects **13 recurring, empirically quantified systematic traps** uncovered while vetting stars one by one across **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **GALEX**, **AAVSO VSX**, Python/pandas 64-bit ID and `"NA"` parsing, and heteroscedastic BLS/FFT weighting—together with the exact, unit-tested recipes that neutralize each trap.
+Large public and machine-learning astronomy catalogs maximize recall at the expense of **20%–98.6% false positives**. This standalone guide collects **14 recurring, empirically quantified systematic traps** uncovered while vetting stars one by one across **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **GALEX**, **AAVSO VSX**, Python/pandas 64-bit ID and `"NA"` parsing, heteroscedastic BLS/FFT weighting, and fortnightly lunar beats—together with the exact, unit-tested recipes that neutralize each trap.
 
 ---
 
@@ -25,6 +25,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
 | **11** | `iterrows()` / `pd.to_numeric` rounding of 19-digit `source_id` | Python / pandas (Gaia DR3) | Pre-run C11: **54%** missed joins & **1,664** self-matches; primary `source_id` **100% intact** across C1–C12 (4 nullable secondary ID cols in `float64`) | Parse IDs strictly via Python `int`; assert `0` self-matches; avoid `iterrows()` on numeric frames | [C11 step1](c011_gaia_compact_companions/src/step1_fetch_catalogs.py), [C11 report](c011_gaia_compact_companions/reports/c011_final_report.md) |
 | **12** | Heteroscedastic `1/magerr²` deep-eclipse crushing & rational aliases | ZTF DR + BLS / FFT | `CSS J1411` `SNR 29 → 156`, `ZTF J0038` `29 → 106` (C12); **7/8** controls; kills `1/6 f_sid` & `10/3 c/d` aliases | Homoscedastic `med_dy` + Baluev `log10(FAP) < -6` + `P ≤ 1 d` & `n_in ≥ 4` + rational/lunar alias mask | [C12 math](c012_wd_ultrashort_bls_sweep/src/wd_bls_math.py), [C12 fig2](c012_wd_ultrashort_bls_sweep/figures/fig2_bls_snr_sde_and_lono.png) |
 | **13** | `pandas.read_csv()` `"NA"` → `NaN` Classical Nova trap | Python / pandas + AAVSO VSX | Silently corrupted **`V5667 Sgr`** & **`V5933 Sgr`** (`Type = "NA"`, Fast Classical Nova) into `NaN` (C13) | Pass `keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"]` on VSX TSV/CSV reads | [C13 report](c013_gaia_rcb_vetting/reports/c013_final_report.md), [C13 fig1](c013_gaia_rcb_vetting/figures/fig1_rcb_5bucket_breakdown.png) |
+| **14** | ZTF fortnightly lunar beat (`1.0726 d`) & sparse-BLS flat-core contradiction | ZTF DR + LS / BLS | **`146 / 357` (40.9%)** dual-band LS hits piled at `f = 1 - 2/P_syn = 0.9323 c/d`; **`415`** flat-core contradictions vetoed (C15) | Mask `1 - k/P_syn` (`k=1..4`) & `p/q` (`q≤5`) + veto `y < max(0.10, 0.25*dep)` inside `±0.30 × dur` core | [C15 fig2](c015_wd_exoplanet_transit_sweep/figures/fig2_transit_purity_and_lunar_alias.png), [C15 tests](c015_wd_exoplanet_transit_sweep/tests/test_wd_exoplanet_math.py) |
 
 ---
 
@@ -231,11 +232,26 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
   df = pd.read_csv(path, dtype={"vsx_type": str}, keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"])
   ```
 
+### 14. ZTF Fortnightly Lunar Beat Alias (`1 − 2/P_syn = 1.0726 d`) & Sparse-BLS Flat-Core Contradictions
+- **What it looks like:** Blind `1–15 d` dual-band `RFFT+LS` searches suddenly pile up around **`P ≈ 1.0726 d` (`f = 0.9323 c/d`)** with extreme Baluev significance (`log₁₀FAP < -10`), while narrow `5.8–28.8 min` Dip-Pair BLS searches return high-LONO "transits" formed by aligning 2–3 random faint glitches even though quiescent `~0.00 mag` points sit dead-center inside mid-transit!
+- **Root cause:** ZTF observes predominantly around dark/gray lunar phases, creating a sharp **fortnightly beat** with the solar day at `f = 1 − 2/29.530588 = 0.93227 c/d`. Separately, sparse BLS objectives evaluate average depth inside the box and can score high even when a single flat frame inside the core proves the star was *not* eclipsing at that epoch.
+- **Measured impact (Color #15, `N = 48,487` `0–200 pc` WDs):** **`146 / 357` (40.9%)** of raw dual-band `LS` (`FAP ≤ 10⁻⁶`) detections piled onto `1.0726 d` (**`179`** total inside extended lunar/rational aliases), and raw transit-core vetting caught **`415`** stars with flat `~0.00 mag` points directly inside the `±0.30 × dur` core contradicting the BLS dip.
+- **Recipe** (`is_extended_long_period_alias` & `vet_candidate_lightcurve` in [`wd_exoplanet_math.py`](c015_wd_exoplanet_transit_sweep/src/wd_exoplanet_math.py)):
+  ```python
+  lunar_f = 1.0 / 29.530588
+  for k in (1, 2, 3, 4):
+      bad |= (np.abs(f - (1.0 - k * lunar_f)) <= 0.005) | (np.abs(f - (f_sid - k * lunar_f)) <= 0.005)
+  # Veto any transit model contradicted by a flat quiescent frame in the central ±0.30 * dur core:
+  core = np.abs(phase) <= 0.30 * dur_d
+  n_flat_core = int(np.sum(core & (y_rel < max(0.10, 0.25 * depth_mag))))
+  ```
+- **Evidence & tests:** [`fig2_transit_purity_and_lunar_alias.png`](c015_wd_exoplanet_transit_sweep/figures/fig2_transit_purity_and_lunar_alias.png), [`c015_final_report.md`](c015_wd_exoplanet_transit_sweep/reports/c015_final_report.md), [`test_wd_exoplanet_math.py`](c015_wd_exoplanet_transit_sweep/tests/test_wd_exoplanet_math.py).
+
 ---
 
 ## Reproducing the Tests
 
-Every mathematical gate above is covered by **213 offline unit tests** across all 14 catalogs:
+Every mathematical gate above is covered by **231 offline unit tests** across all 15 catalogs:
 
 ```bash
 pip install pytest numpy scipy pandas astropy
@@ -246,7 +262,7 @@ pytest -q
 
 ## Resumen en Español
 
-Esta guía reúne las **13 trampas sistemáticas reales** descubiertas y cuantificadas al revisar **66.511 auditorías estrella-catálogo** (**62.839 estrellas únicas**, más el barrido ultradenso de **`48.487`** enanas blancas en Color #12) entre **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **AAVSO VSX**, el manejo de IDs de 64 bits y etiquetas `"NA"` en `pandas`, y la ponderación `1/magerr²` en BLS, junto con las recetas exactas (y probadas con **213 tests automáticos**) para neutralizarlas:
+Esta guía reúne las **14 trampas sistemáticas reales** descubiertas y cuantificadas al revisar **66.511 auditorías estrella-catálogo** (**62.839 estrellas únicas**, más los barridos ultradensos sobre **`48.487`** enanas blancas en Color #12 y `1.025–30 d` en Color #15) entre **Gaia DR3**, **ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / CatWISE2020 / NEOWISE-R**, **AAVSO VSX**, el manejo de IDs de 64 bits y etiquetas `"NA"` en `pandas`, la ponderación `1/magerr²` en BLS y el batido lunar quincenal `1.0726 d`, junto con las recetas exactas (y probadas con **231 tests automáticos**) para neutralizarlas:
 
 1. **Sesgo heterocedástico en el límite de ZTF (`G ≥ 19`):** `4.549` falsas erupciones eliminadas acotando el error de brillo con `max(raw_err, med_err)` y exigiendo `χ²ᵣ ≥ 3.0`.
 2. **Destellos de 1 solo fotograma (asteroides, satélites, rayos cósmicos):** `187` falsos estallidos eliminados en Color #9 con `χ²ₜᵣᵢₘ` (quitando los 2 puntos más extremos).
@@ -261,3 +277,4 @@ Esta guía reúne las **13 trampas sistemáticas reales** descubiertas y cuantif
 11. **Redondeo silencioso a `float64` de `source_id` (19 dígitos) con `pandas.DataFrame.iterrows()` / `pd.to_numeric`:** en DataFrames puramente numéricos, `iterrows()` convierte `int64` a `float64` (53 bits), perdiendo el ~54 % de los cruces exactos y provocando auto-emparejamientos (`sep = 0,0″`). Se detectó y corrigió antes de calcular `c011` (`3.198/3.199` por VizieR y `0` auto-emparejamientos), y una auditoría confirmó **0 catálogos afectados** en `c001`–`c010`.
 12. **Ponderación `1/magerr²` aplastando eclipses profundos en BLS/FFT y alias racionales/lunares:** en el fondo de un eclipse profundo de una enana blanca, `magerr` se dispara ~10× y reduce su peso `1/magerr²` unas ~100×. Al usar `med_dy` homocedástico + refinamiento sub-armónico + selección por `snr_lono`, `CSS J1411` subió de `SNR = 29,5` (periodo incorrecto) a **`SNR = 156,2` (exacto a 6 decimales)**, recuperando **7/8 controles positivos** (`WD 1856+534 b` queda fuera de la ventana `≤ 1 d`) y eliminando **625 alias racionales/lunares** en Color #12.
 13. **Corrupción silenciosa `"NA"` → `NaN` de `pandas.read_csv()` en novas clásicas rápidas de AAVSO VSX:** al leer archivos TSV/CSV de VSX con la configuración por defecto de `pandas`, el tipo legítimo `"NA"` (*Fast Classical Nova*) se convierte en `NaN` (afectando a **`V5667 Sgr`** y **`V5933 Sgr`** en Color #13). Se evita siempre pasando `keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"]`.
+14. **Batido lunar quincenal (`1.0726 d`) y contradicciones de núcleo plano en BLS disperso:** en Color #15 (`48.487` WDs), **`146/357` (40,9 %)** de las alertas `RFFT+LS` de doble banda se apilaron en `f = 1 − 2/P_syn = 0.9323 c/d` (`P = 1.0726 d`), y la verificación directa del núcleo (`±0.30 × dur`) vetó **`415`** estrellas con puntos planos `~0.00 mag` que contradecían al tránsito propuesto.

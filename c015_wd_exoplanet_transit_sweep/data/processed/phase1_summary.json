@@ -1,0 +1,15 @@
+{
+  "n_total": 48487,
+  "elapsed_hours": 6.053,
+  "n_bls_periods": 100000,
+  "workers": 48,
+  "n_dip4_ge2_nights": 7371,
+  "n_dip5_ge4_nights": 924,
+  "n_exo_lono_ge8_nng2": 4810,
+  "n_exo_lono_ge10_clean": 103,
+  "n_bls_lono_ge10_nng2": 3748,
+  "n_bls_lono_ge10_clean": 80,
+  "n_ls_fap_le_m6_dual": 357,
+  "n_ls_fap_le_m6_dual_clean": 11,
+  "n_top_candidates_exported": 6658
+}
