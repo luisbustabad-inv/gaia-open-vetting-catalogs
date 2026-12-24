@@ -83,7 +83,7 @@ def main() -> None:
                 f"and unclipped ZTF DR non-overlapping dual-regime RFFT+LS (0.2-48.0 c/d & 48.05-720.0 c/d with high-frequency harmonic masking, "
                 f"low-frequency red-noise guard, mandatory Leave-One-Night-Out log10(FAP) <= -6) plus homoscedastic 120k BLS "
                 f"({fc['ztf_with_points']}/{fc['ztf_in_footprint_dec_gt_m28']} dec>-28 deg, 0 errors). "
-                f"Separates: {bc.get('CONFIRMED_OR_STRONG_WD_PULSATOR', 0)} confirmed/strong WD pulsators (incl. {uv['n_unvetted_coherent_pulsators']} unvetted coherent <30 min strip discoveries), "
+                f"Separates: {bc.get('CONFIRMED_OR_STRONG_WD_PULSATOR', 0)} confirmed/strong WD pulsators (incl. {uv['n_unvetted_coherent_pulsators']} unvetted coherent <30 min strip discoveries: 28 DAV + 3 DBV-cand pending spectroscopic confirmation), "
                 f"{bc.get('CONFIRMED_OR_STRONG_WD_BINARY_ROTATOR_OR_CV', 0)} WD binaries/rotators/CVs (incl. {uv['n_unvetted_ultrarapid_offstrip']} unvetted ultra-rapid <30 min off-strip rotators/DWDs and {p2['n_dsct_clean_in_binary_bucket']} clean Chen+20 DSCT-mislabeled periodic WDs; the 4th DSCT WD lies in the halo/FP bucket due to a bright neighbor at 19.5 arcsec), "
                 f"{bc.get('LUMINOUS_HOT_SUBDWARF_OR_NON_WD_INTERLOPER', 0)} luminous hot subdwarf/non-WD interlopers, "
                 f"{bc.get('BLENDED_HALO_OR_UNCONFIRMED_FLAT_FP', 0)} blended/halo or ZTF-flat false positives, and "
