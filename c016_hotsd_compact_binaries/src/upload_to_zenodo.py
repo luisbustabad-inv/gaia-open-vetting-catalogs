@@ -106,8 +106,8 @@ def main() -> None:
 
     bucket = dep["links"]["bucket"]
     print(f"Subiendo {ZIP_PATH.name} al bucket de Zenodo...", flush=True)
-    with ZIP_PATH.open("rb") as fh:
-        r_up = _req("PUT", f"{bucket}/{ZIP_PATH.name}", headers=headers, data=fh)
+    zip_bytes = ZIP_PATH.read_bytes()
+    r_up = _req("PUT", f"{bucket}/{ZIP_PATH.name}", headers=headers, data=zip_bytes)
     r_up.raise_for_status()
     remote_cs = r_up.json().get("checksum", "").replace("md5:", "")
     if remote_cs != local_md5:

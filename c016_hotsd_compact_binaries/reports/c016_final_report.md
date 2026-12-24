@@ -5,23 +5,23 @@
 ## Overview
 - **Complete ZTF-visible sample (`Culpan+2022 J/A+A/662/A40/knownhsd`, `dec > -28°`):** **`5,226`** spectroscopically confirmed hot subdwarfs (`sdB/sdOB/sdO`).
 - **Coverage:** `5,226/5,226` exact Gaia DR3 astrometry (`<=30"` GAVO neighbors: `277` blends/halos, `141` Sirius-like wide binaries, `0` self-matches); **`4,963`** ZTF DR curves (`4,906` with `>= 30` epochs; `21` reused locally + `5205` newly fetched, **`0`** download errors); `5,226/5,226` J2000 Harvard VizieR AAVSO VSX (`515` unvetted `VSX_GAIA_AUTO` auto-copies excluded from ground truth).
-- **Three complementary engines (`120 s` to `30 d`):** high-frequency `sdBV` `RFFT+LS` (`48.05–720 c/d`, low-frequency sideband veto), orbital `RFFT+LS` (`0.0667–48 c/d`, physical `P_ls <= 0.068 d` `DOUBLE_2X` ellipsoidal vs. reflection decomposition + out-of-band diurnal-beat veto + **Trap #15** `k ± m/P_syn` lunar-diurnal beat forest mask killing **`162`** dual-band bright-moon artifacts), and homoscedastic `60k BLS` + `Dip-Pair Harmonic BLS` (`0.035–30 d`, zero-flat-core contradiction veto).
-- **Spectroscopist follow-up yield:** **`175`** clean discoveries **absent from independent AAVSO VSX** (`5` ultra-compact `sdB+WD`, `114` `HW Vir`/reflection, `56` `sdBV`/rotators). **`6`** `sdB+WD` candidates merge within a Hubble time (`< 13.8 Gyr`, `5` absent from independent VSX) under canonical `0.47 + 0.55 M☉` masses.
+- **Three complementary engines (`120 s` to `30 d`):** high-frequency `sdBV` `RFFT+LS` (`48.05–720 c/d`, low-frequency sideband veto), orbital `RFFT+LS` (`0.0667–48 c/d`, physical `P_ls <= 0.068 d` `DOUBLE_2X` ellipsoidal vs. reflection decomposition + out-of-band diurnal-beat veto + **Trap #15** `k ± m/P_syn` lunar-diurnal beat forest mask killing **`163`** dual-band bright-moon artifacts), and homoscedastic `60k BLS` + `Dip-Pair Harmonic BLS` (`0.035–30 d`, zero-flat-core contradiction veto).
+- **Spectroscopist follow-up yield:** **`119`** clean discoveries **absent from independent AAVSO VSX** (`4` ultra-compact `sdB+WD`, `58` `HW Vir`/reflection, `57` `sdBV`/rotators). **`6`** `sdB+WD` candidates merge within a Hubble time (`< 13.8 Gyr`, `4` absent from independent VSX) under canonical `0.47 + 0.55 M☉` masses.
 
 ## Final 5-Bucket Classification (`N = 5,226`)
 | Bucket | Count | % |
 |---|---:|---:|
 | `ULTRACOMPACT_SDB_WD_ELLIPSOIDAL_OR_ECLIPSER` | **6** | 0.11% |
-| `HW_VIR_ECLIPSER_OR_REFLECTION_BINARY` | **170** | 3.25% |
-| `CONFIRMED_SDBV_PULSATOR_OR_SLOW_ROTATOR` | **61** | 1.17% |
-| `CONTAMINANT_CV_OUTBURSTER_ALIAS_OR_BLEND` | **1,006** | 19.25% |
-| `QUIET_OR_LOW_ZTF_HOT_SUBDWARF` | **3,983** | 76.22% |
+| `HW_VIR_ECLIPSER_OR_REFLECTION_BINARY` | **112** | 2.14% |
+| `CONFIRMED_SDBV_PULSATOR_OR_SLOW_ROTATOR` | **62** | 1.19% |
+| `CONTAMINANT_CV_OUTBURSTER_ALIAS_OR_BLEND` | **1,014** | 19.40% |
+| `QUIET_OR_LOW_ZTF_HOT_SUBDWARF` | **4,032** | 77.15% |
 
 ## Blind Spectroscopic & Independent VSX Benchmark
 - **Independent VSX `HW Vir` / `EA` / `EB` / `ELL` eclipsers & binaries:** **`45/67`** recovered directly in binary buckets (**`47/67`** any variable).
 - **Independent VSX `sdBV` (`V361 Hya` / `V1093 Her`) pulsators:** **`7/73`** recovered as variables.
-- **Culpan+22 `SpClass` containing `WD` (`sdB+WD`):** **`9/90`** in binary buckets (**`9/90`** any variable).
-- **Independent VSX CV / outbursting contaminants rejected:** **`5/13`**.
+- **Culpan+22 `SpClass` containing `WD` (`sdB+WD`):** **`7/90`** in binary buckets (**`7/90`** any variable).
+- **Independent VSX CV / outbursting contaminants rejected:** **`4/7`**.
 
 ## Top Unlisted Ultra-Compact `sdB + WD` GW-Progenitor Candidates (Absent from Indep. VSX)
 Predicted `K1` and Peters (1964) `τ_GW` assume canonical `M_sdB = 0.47 M☉`, `M_WD = 0.55 M☉`, `i = 60°` — ready for 2m–4m radial-velocity confirmation.
@@ -29,7 +29,6 @@ Predicted `K1` and Peters (1964) `τ_GW` assume canonical `M_sdB = 0.47 M☉`, `
 | Gaia DR3 `source_id` | Name | `Sp` | `G` | `P_orb` (h) | `T0_min` (`BJD_TDB`) | `dφ` | `A₁` / `A₂` | `K1` (km/s) | `τ_GW` (Myr) | `f_GW` (mHz) |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `3452646281368418304` | SDSSJ061548.02+344650.2 | `sdB` | 16.04 | 1.9458 | 2459184.97593 | 0.001 | 0.002/0.033 | 231 | 226 | 0.286 |
-| `772988976776168320` | FBS1148+444 | `sd` | 14.76 | 0.9406 | 2459229.95348 | 0.001 | 0.001/0.019 | 295 | 32 | 0.591 |
 | `599294211494840704` | PTF1J082340.04+081936.5 | `sdB+WD` | 14.68 | 1.4583 | 2459222.89350 | 0.000 | 0.002/0.024 | 255 | 105 | 0.381 |
 | `3377315754750660992` | LAMOSTJ062711.95+230910.3 | `sdOB` | 15.92 | 1.8193 | 2458778.09920 | 0.008 | 0.003/0.032 | 236 | 189 | 0.305 |
 | `3781719150804887552` | SDSSJ103104.58-021315.9 | `sdB` | 18.76 | 1.6457 | 2459341.78855 | 0.002 | 0.061/0.061 | 244 | 144 | 0.338 |
@@ -56,11 +55,12 @@ Predicted `K1` and Peters (1964) `τ_GW` assume canonical `M_sdB = 0.47 M☉`, `
 | `717837610967127424` | FBS0843+364 | `sd` | 15.20 | `REFL_dM/BD` | 49.8674 | 2459275.42376 | 0.016 | 0.016 | 25 |
 | `2672261276419753600` | SDSSJ212632.20-041326.1 | `sd` | 14.45 | `REFL_dM/BD` | 4.4845 | 2459543.79430 | 0.041 | 0.018 | 55 |
 | `833223213044650240` | PG1022+459 | `sdB` | 15.83 | `REFL_dM/BD` | 58.4436 | 2459279.80561 | 0.060 | 0.018 | 23 |
-| `1338462275026502400` | PG1706+357 | `sdOB` | 15.41 | `HW_VIR_ECL` | 198.1603 | 2458204.73142 | — | 0.84 (ecl) | 16 |
+| `1956924886907715072` | SDSSJ221825.87+393823.5 | `sdB` | 15.55 | `REFL_dM/BD` | 18.9805 | 2458800.34176 | 0.002 | 0.014 | 34 |
 
 ## Top Unlisted `sdBV` Pulsators & Slow Rotators (Absent from Indep. VSX)
 | Gaia DR3 `source_id` | Name | `Sp` | `G` | Class | Period | `amp` | `LONO log₁₀FAP` |
 |---|---|---|---:|---|---:|---:|---:|
+| `772988976776168320` | FBS1148+444 | `sd` | 14.76 | `g/ROT` | 0.470 h | 0.019 | -171.5 |
 | `1479772643298162176` | PG1421+345 | `sdB+K3` | 14.70 | `g/ROT` | 86.921 h | 0.011 | -83.0 |
 | `375833419635317888` | FBS0048+432A | `sd` | 14.58 | `g/ROT` | 35.429 h | 0.010 | -80.6 |
 | `3394689206697610240` | KUV05053+1628 | `sdOB` | 16.04 | `g/ROT` | 21.345 h | 0.013 | -80.6 |
@@ -80,7 +80,6 @@ Predicted `K1` and Peters (1964) `τ_GW` assume canonical `M_sdB = 0.47 M☉`, `
 | `1320755529316324096` | SDSSJ154859.04+290602.0 | `sdB` | 18.76 | `g/ROT` | 15.888 h | 0.023 | -42.6 |
 | `1755143024075390208` | GALEXJ20425+1210 | `sdB` | 14.27 | `g/ROT` | 2.280 h | 0.009 | -42.1 |
 | `1904789240973843072` | FBS2238+369 | `sd` | 14.15 | `g/ROT` | 6.849 h | 0.006 | -41.7 |
-| `915310139832816256` | PG0825+428 | `sdB+K1` | 15.04 | `g/ROT` | 30.863 h | 0.006 | -41.2 |
 
 ## Figures
 - [fig1_hotsd_5bucket_and_traps.png](../figures/fig1_hotsd_5bucket_and_traps.png)
@@ -90,5 +89,5 @@ Predicted `K1` and Peters (1964) `τ_GW` assume canonical `M_sdB = 0.47 M☉`, `
 
 ## Resumen en Español
 Auditoría completa de las **`5,226` subenanas calientes confirmadas por espectro (`sdB/sdOB/sdO`)** de `Culpan+2022` (`knownhsd`, `dec > -28°`) en **ZTF DR** (`4,963` curvas, `0` errores), **Gaia DR3** (`≤30"`, `277` mezclas/halos, `0` auto-emparejamientos) y **AAVSO VSX** (propagado a `J2000`, excluyendo autocopias `VSX_GAIA_AUTO`).
-- **Resultados principales:** **`6`** candidatas ultracompactas **`sdB + WD`** (progenitoras de ondas gravitacionales / SN Ia, con **`6`** que fusionan en `< 13.8 Gyr`), **`170`** eclipsantes **`HW Vir`** y binarias de reflexión fuertes, **`61`** pulsantes `sdBV` / rotadoras lentas, y **`1006`** contaminantes/alias/mezclas eliminadas (incluidos **`162`** falsos positivos de la **Trampa #15**: bosque de batidos lunar-diurnos `k ± m/P_syn` en `0.508 d` y `0.964 d`).
-- **Dianas listas para espectroscopía (`2m–4m`):** **`175`** sistemas limpios ausentes en VSX independiente, entregados en `c016_spectroscopist_tap_in_targets.csv` con efeméride **`BJD_TDB`**, deriva de fase en 6 años **`dφ`**, amplitud radial esperada **`K1`**, tiempo de fusión **`τ_GW`** y frecuencia **`f_GW`** para LISA.
+- **Resultados principales:** **`6`** candidatas ultracompactas **`sdB + WD`** (progenitoras de ondas gravitacionales / SN Ia, con **`6`** que fusionan en `< 13.8 Gyr`), **`112`** eclipsantes **`HW Vir`** y binarias de reflexión fuertes, **`62`** pulsantes `sdBV` / rotadoras lentas, y **`1014`** contaminantes/alias/mezclas eliminadas (incluidos **`163`** falsos positivos de la **Trampa #15**: bosque de batidos lunar-diurnos `k ± m/P_syn` en `0.508 d` y `0.964 d`).
+- **Dianas listas para espectroscopía (`2m–4m`):** **`119`** sistemas limpios ausentes en VSX independiente, entregados en `c016_spectroscopist_tap_in_targets.csv` con efeméride **`BJD_TDB`**, deriva de fase en 6 años **`dφ`**, amplitud radial esperada **`K1`**, tiempo de fusión **`τ_GW`** y frecuencia **`f_GW`** para LISA.

@@ -471,7 +471,7 @@ def _check_outofband_diurnal_beat(
         return False, float("nan")
     ls = LombScargle(t, y, np.full(len(t), sigma_hom, dtype=np.float64), nterms=1)
     p0 = float(np.max(ls.power(np.linspace(max(f_min_inband, freq_cd - 0.002), min(f_max_inband, freq_cd + 0.002), 41))))
-    cand_oob: list[float] = [2.0 * freq_cd, 0.5 * freq_cd]
+    cand_oob: list[float] = []
     for k_b in range(1, 16):
         for b_val in (SIDEREAL_FREQ_INV_DAY, 1.0):
             cand_oob.append(k_b * b_val + freq_cd)
@@ -1013,7 +1013,7 @@ def analyze_hotsd_ztf_curve(
         if best_bls is not None:
             per_b, t0_b, dur_b, dep_b, n_in, n_ig, n_ir, n_ng, n_flat, s_lono = best_bls
             out["bls_had_flat_core"] = bool(n_flat > 0)
-            if n_flat == 0 and n_ig >= 1 and n_ir >= 1 and n_ng >= 3 and s_lono >= 10.0:
+            if n_flat == 0 and n_in >= 6 and n_ig >= 1 and n_ir >= 1 and n_ng >= 3 and s_lono >= 10.0:
                 # Sub-harmonic check: prefer 0.5*P or 2*P only if clearly asymmetric/cleaner? Keep true peak unless 0.5*P has zero flat core & higher LONO.
                 out.update({
                     "bls_period_d": float(per_b),
@@ -1073,11 +1073,14 @@ def classify_hotsd_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
     bls_ng = int(_to_float(row.get("bls_n_nights"))) if math.isfinite(_to_float(row.get("bls_n_nights"))) else 0
     bls_ig = int(_to_float(row.get("bls_n_in_g"))) if math.isfinite(_to_float(row.get("bls_n_in_g"))) else 0
     bls_ir = int(_to_float(row.get("bls_n_in_r"))) if math.isfinite(_to_float(row.get("bls_n_in_r"))) else 0
+    bls_nin_raw = _to_float(row.get("bls_n_in"))
+    bls_nin = int(bls_nin_raw) if math.isfinite(bls_nin_raw) else (bls_ig + bls_ir)
     bls_ok = (
         math.isfinite(bls_p)
         and bls_p > 0.0
         and not bool(is_orbital_alias(1.0 / bls_p))
         and bls_flat == 0
+        and bls_nin >= 6
         and bls_ng >= 3
         and bls_ig >= 1
         and bls_ir >= 1
@@ -1086,6 +1089,11 @@ def classify_hotsd_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
         and math.isfinite(bls_dep)
         and bls_dep >= 0.12
     )
+
+    bp_rp = _to_float(row.get("bp_rp"))
+    ebv = _to_float(row.get("ebv"))
+    bprp0 = (bp_rp - 1.3 * (ebv if math.isfinite(ebv) else 0.0)) if math.isfinite(bp_rp) else float("nan")
+    blue_hotsd_ok = (not math.isfinite(bprp0)) or (bprp0 <= 0.05)
 
     oid_off = _to_float(row.get("max_oid_offset_mag"))
     ironclad_sig = (math.isfinite(orb_lono) and orb_lono <= -15.0) or (bls_ok and bls_lono >= 15.0)
@@ -1105,7 +1113,7 @@ def classify_hotsd_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
     )
 
     # Gate 3: Ultra-compact sdB + dark WD ellipsoidal / Doppler-beaming (GW progenitor!).
-    if orb_ok and math.isfinite(orb_raw_p) and orb_raw_p <= 0.068 and orb_p <= 0.140 and is_2x:
+    if orb_ok and blue_hotsd_ok and math.isfinite(orb_raw_p) and orb_raw_p <= 0.068 and orb_p <= 0.140 and is_2x:
         return (
             BUCKET_ULTRACOMPACT_SDB_WD,
             "BLIND_ULTRACOMPACT_SDB_WD",
@@ -1113,6 +1121,7 @@ def classify_hotsd_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
         )
     if (
         bls_ok
+        and blue_hotsd_ok
         and bls_p <= 0.35
         and bls_dep <= 0.35
         and orb_ok
@@ -1148,7 +1157,13 @@ def classify_hotsd_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
             f"REFL_P={orb_p:.5f}d_AMP={orb_amp:.3f}_LONOFAP={orb_lono:.1f}",
         )
 
-    # Gate 5: Rapid sdBV p-mode pulsators & low-amplitude g-mode/slow rotators.
+    # Gate 5: Rapid sdBV p-mode pulsators, cool sdA/SX Phe mimics & low-amplitude g-mode/slow rotators.
+    if orb_ok and is_2x and (not blue_hotsd_ok):
+        return (
+            BUCKET_SDBV_PULSATOR_OR_ROT,
+            "BLIND_SDA_SXPHE_OR_PULSATOR",
+            f"COOL_COLOR_PULS_P={orb_raw_p:.5f}d_BPRP0={bprp0:.2f}",
+        )
     puls_p_s = _to_float(row.get("puls_period_s"))
     puls_fap = _to_float(row.get("puls_log10_fap"))
     puls_lono = _to_float(row.get("puls_lono_log10_fap"))

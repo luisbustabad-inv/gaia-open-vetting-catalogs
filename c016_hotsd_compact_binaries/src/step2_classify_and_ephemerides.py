@@ -47,6 +47,7 @@ from hotsd_math import (
     classify_hotsd_candidate,
     compute_sdb_wd_physics,
     fit_two_harmonic_orbit,
+    is_orbital_alias,
     propagate_ra_dec,
     sanitize_json,
 )
@@ -172,11 +173,12 @@ def main() -> None:
         dtype={
             "source_id": str, "name": str, "sp_class": str,
             "halo_class": str, "vsx_name": str, "vsx_type": str,
-            "vsx_period_d": str, "vsx_provenance": str,
+            "vsx_period_d": str, "vsx_sep_arcsec": str, "vsx_provenance": str,
         },
         keep_default_na=False,
         na_values=SAFE_NA_VALUES,
     )
+    p1_cols = list(df.columns)
     plx = pd.to_numeric(df["parallax"], errors="coerce")
     gmag = pd.to_numeric(df["phot_g_mean_mag"], errors="coerce")
     plx_safe = np.where(plx > 0.1, plx, 100.0)
@@ -187,11 +189,49 @@ def main() -> None:
     p_best_l, t0_mjd_l, t0_bjd_l, dphi_l = [], [], [], []
     a_rsun_l, k1_l, tau_gw_l, lisa_l, hubble_l = [], [], [], [], []
     demoted_2x_updates: list[tuple[int, dict[str, Any]]] = []
+    rescued_2f_updates: list[tuple[int, dict[str, Any]]] = []
 
     records = df.to_dict(orient="records")
     for idx, r in enumerate(records):
-        # Offline physical fix: restore 1x period when Phase 1 flagged DOUBLE_2X above P_ls = 0.068 d.
+        # Offline fix A: rescue genuine 2*f_orb ellipsoidal harmonic falsely flagged as out-of-band beat (e.g. ZTF J2130+4420).
         orb_raw_p = _to_f(r.get("orb_raw_ls_period_d"))
+        orb_oob_p = _to_f(r.get("orb_true_unaliased_period_d"))
+        if (
+            _is_true(r.get("orb_outofband_beat_wins"))
+            and math.isfinite(orb_raw_p) and orb_raw_p > 0.0
+            and math.isfinite(orb_oob_p) and 0.49 <= (orb_oob_p / orb_raw_p) <= 0.51
+        ):
+            p_half = orb_oob_p
+            r["orb_outofband_beat_wins"] = False
+            r["orb_true_unaliased_period_d"] = float("nan")
+            r["orb_raw_ls_period_d"] = p_half
+            r["orb_period_d"] = 2.0 * p_half
+            r["is_ellipsoidal_2x"] = True
+            loaded = _load_clean_ztf_arrays(r)
+            if loaded is not None:
+                a1_2, a2_2, s1_2, s2_2, r2_2, t0_2 = fit_two_harmonic_orbit(loaded[0], loaded[1], loaded[2], 2.0 * p_half)
+                r["harm_amp1"] = a1_2
+                r["harm_amp2"] = a2_2
+                r["harm_snr_a1"] = s1_2
+                r["harm_snr_a2"] = s2_2
+                r["harm_r2"] = r2_2
+                r["harm_t0_min_mjd"] = t0_2
+            rescued_2f_updates.append((idx, {
+                "orb_outofband_beat_wins": False,
+                "orb_true_unaliased_period_d": float("nan"),
+                "orb_raw_ls_period_d": r["orb_raw_ls_period_d"],
+                "orb_period_d": r["orb_period_d"],
+                "is_ellipsoidal_2x": True,
+                "harm_amp1": r.get("harm_amp1"),
+                "harm_amp2": r.get("harm_amp2"),
+                "harm_snr_a1": r.get("harm_snr_a1"),
+                "harm_snr_a2": r.get("harm_snr_a2"),
+                "harm_r2": r.get("harm_r2"),
+                "harm_t0_min_mjd": r.get("harm_t0_min_mjd"),
+            }))
+            orb_raw_p = p_half
+
+        # Offline fix B: restore 1x period when Phase 1 flagged DOUBLE_2X above P_ls = 0.068 d.
         if _is_true(r.get("is_ellipsoidal_2x")) and math.isfinite(orb_raw_p) and orb_raw_p > 0.068:
             r["is_ellipsoidal_2x"] = False
             r["orb_period_d"] = orb_raw_p
@@ -235,6 +275,19 @@ def main() -> None:
             if bc == "BLIND_HW_VIR_ECLIPSER":
                 p_use = _to_f(r.get("bls_period_d"))
                 t0_mjd = _to_f(r.get("bls_t0_mjd"))
+                orb_p_cand = _to_f(r.get("orb_period_d"))
+                orb_lono_cand = _to_f(r.get("orb_lono_log10_fap"))
+                orb_ok_snap = (
+                    math.isfinite(p_use) and math.isfinite(orb_p_cand) and orb_p_cand > 0.0
+                    and math.isfinite(orb_lono_cand) and orb_lono_cand <= -6.0
+                    and _is_true(r.get("orb_dual_agree"))
+                    and not _is_true(r.get("orb_outofband_beat_wins"))
+                    and not bool(is_orbital_alias(1.0 / orb_p_cand))
+                )
+                if orb_ok_snap:
+                    mult = round(p_use / orb_p_cand)
+                    if 2 <= mult <= 25 and abs(p_use / orb_p_cand - mult) / mult <= 0.015:
+                        p_use = orb_p_cand
             else:
                 p_use = _to_f(r.get("orb_period_d"))
                 t0_mjd = _to_f(r.get("harm_t0_min_mjd"))
@@ -243,6 +296,9 @@ def main() -> None:
             if bc == "BLIND_SDBV_PMODE_PULSATOR":
                 ps = _to_f(r.get("puls_period_s"))
                 p_use = ps / 86400.0 if math.isfinite(ps) else float("nan")
+            elif bc == "BLIND_SDA_SXPHE_OR_PULSATOR":
+                p_use = _to_f(r.get("orb_raw_ls_period_d"))
+                t0_mjd = _to_f(r.get("harm_t0_min_mjd"))
             else:
                 p_use = _to_f(r.get("orb_period_d"))
                 t0_mjd = _to_f(r.get("harm_t0_min_mjd"))
@@ -277,9 +333,13 @@ def main() -> None:
             lisa_l.append(float("nan"))
             hubble_l.append(False)
 
-    for idx, upd in demoted_2x_updates:
+    for idx, upd in rescued_2f_updates + demoted_2x_updates:
         for k, v in upd.items():
             df.at[idx, k] = v
+
+    # Sync repaired shared columns back to METRICS_CSV so phase1 and master stay 100% identical in ZIP.
+    if rescued_2f_updates or demoted_2x_updates:
+        df[p1_cols].to_csv(METRICS_CSV, index=False)
 
     df["final_bucket"] = fb_l
     df["blind_class"] = bc_l
@@ -324,7 +384,7 @@ def main() -> None:
     vt_u = indep["vsx_type"].astype(str).str.upper()
     v_ecl = indep[vt_u.str.contains(r"\b(?:EA|EB|EW|ELL|R|HW)\b", regex=True, na=False) | vt_u.str.contains("R\\+E", na=False)]
     v_sdbv = indep[vt_u.str.contains(r"V361|V1093|SDBV|ZZ", regex=True, na=False)]
-    v_cv = indep[vt_u.str.contains(r"\b(?:UG|CV|NL|AM|DN)\b", regex=True, na=False)]
+    v_cv = indep[vt_u.str.contains(r"(?<!NON-)\b(?:UG[A-Z]*|CV|NL|AM|DN)\b", regex=True, na=False)]
 
     bucket_order = [
         BUCKET_ULTRACOMPACT_SDB_WD,
@@ -376,6 +436,7 @@ def main() -> None:
     summary = {
         "n_total": int(len(df)),
         "n_trap15_lunar_beat_forest": int((df["blind_class"] == "BLIND_FP_LUNAR_BEAT_FOREST").sum()),
+        "n_rescued_2f_ellipsoidal": int(len(rescued_2f_updates)),
         "n_demoted_2x_above_0p068d": int(len(demoted_2x_updates)),
         "final_bucket_counts": bc_counts,
         "fp_breakdown": fp_sub,
@@ -397,6 +458,7 @@ def main() -> None:
             "indep_sdbv_any_var": int(is_var_b.loc[v_sdbv.index].sum()) if len(v_sdbv) else 0,
             "indep_cv_n": int(len(v_cv)),
             "indep_cv_rejected": int((clean_eval.loc[v_cv.index, "final_bucket"] == BUCKET_CONTAMINANT_ALIAS_OR_BLEND).sum()) if len(v_cv) else 0,
+            "indep_cv_excluded_from_binaries": int((~is_bin_b.loc[v_cv.index]).sum()) if len(v_cv) else 0,
         },
         "top_unlisted_ultracompact_sdb_wd": [_ser_row(r) for r in top_uc.to_dict(orient="records")],
         "top_unlisted_hw_vir_reflection": [_ser_row(r) for r in top_hw.to_dict(orient="records")],

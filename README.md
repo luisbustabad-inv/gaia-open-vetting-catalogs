@@ -27,7 +27,7 @@ Independent, reproducible, unit-tested open-data astronomy catalogs built with a
 | **13** | [`c013_gaia_rcb_vetting/`](c013_gaia_rcb_vetting/) | **All-Sky Gaia DR3 ML R Coronae Borealis (`RCB`) Candidates** (`v1.0`, `N = 153`: `130` Gal, `21` LMC, `2` SMC) | `0` NEOWISE/ZTF/VSX errors (`sep ≤ 3.0″`, sub-Nyquist `[366, 1000] d` LS, W2 UL-safe, ZTF alias-masked); **107** confirmed/strong RCBs, **19** dusty DYPer/RVB/spectra (incl. `HH Per` `M_G=+3.76`, `5255601809101588096` eruptive decay), **13** Miras/SR/LPVs, **9** transients (`SN II`, `SN Ib`, `V2944/V2949 Oph`, `V5667/V5933 Sgr`), **5** dust-free (`J082415` 2014 5-mag dip, `4171909821491719680`); blind **`87.8%` (`86/98`)** RCB recovery & **`100%` (`12/12`)** non-LPV rejection; **`pandas` `"NA"` → `NaN` trap** | Published: [10.5281/zenodo.25565850](https://doi.org/10.5281/zenodo.25565850) (concept: `10.5281/zenodo.25565849`) |
 | **14** | [`c014_gaia_ml_wd_vetting/`](c014_gaia_ml_wd_vetting/) | **All-Sky Gaia DR3 ML Variable White Dwarf (`WD`) Candidates** (`v1.0`, `N = 910`) | `0` errors across all surveys (`750/774` ZTF DR non-overlapping `0.2–48` / `48.05–720 c/d` `RFFT+LS`, harmonic mask, `LONO ≤ -6`, & `120k BLS`); **`772/910` (84.8%) `VSX_GAIA_AUTO`**; **227** WD pulsators (**31** unvetted `<30 min` strip pulsators, incl. `4491980748701631616` `260.2 s` & `2861452348130844160` `DBV-cand` pending spectra), **110** binaries/rotators/CVs (**4** ultra-rapid off-strip incl. `6844375121726139520` `637.7 s` + **3** clean Chen+20 `'DSCT'` WDs; 4th halo-blended), **88** hot sd/non-WD (**`23/23` Geier+20 rejected**), **360** blended/halo/flat FPs, **125** low-ZTF/unresolved; blind **`86.2%` (`56/65`)** Guidry+21 (`9` coh + `47` strip; **`98.5%`** any var!) | Published: [10.5281/zenodo.25568795](https://doi.org/10.5281/zenodo.25568795) (concept: `10.5281/zenodo.25568794`) |
 | **15** | [`c015_wd_exoplanet_transit_sweep/`](c015_wd_exoplanet_transit_sweep/) | **0–200 pc WD Blind `1.025–30 d` Exoplanet Transit & Rotator Sweep** (`v1.0`, `N = 48,487` cached `n ≥ 60` WDs from C8+C9) | 3-engine homoscedastic sweep (`6.05 h` on 48 cores, `0` errors: `100k` log-BLS, Dip-Pair Harmonic BLS, `RFFT+LS`); **12** Gold & **176** Silver clean transits/dippers (zero flat-core, dual-band, `f_4σ ≥ 0.65` Gold), **30** pure `1–15 d` magnetic WD rotators (`LONO ≤ -6`, diurnal-beat vetted; incl. `4235280071072332672` `11.6 pc`, `2737921155893258496` `41.4 pc`), **216/218** absent from indep. VSX (**148** rescued from C8/C9 `QUIET`, **200** from C12 `QUIET`); kills **6,440** FPs (**146/357** `1.0726 d` lunar beats + **31** out-of-band LS beats + **415** flat-core vetoes — **Trap #14**); empirical `WD 1856+534 b` SNAD ZTF audit (`max Δmag = 0.035`) | Published: [10.5281/zenodo.25595970](https://doi.org/10.5281/zenodo.25595970) (concept: `10.5281/zenodo.25595969`) |
-| **16** | [`c016_hotsd_compact_binaries/`](c016_hotsd_compact_binaries/) | **Confirmed Hot Subdwarfs (`sdB/sdOB/sdO`) Multi-Engine & GW-Progenitor Audit** (`v1.0`, `N = 5,226` ZTF-visible Culpan+22 `knownhsd`) | `0` ZTF errors (`4,963` curves, `3` engines `120 s–30 d`, `60k` + Dip-Pair BLS, `P_ls ≤ 0.068 d` `DOUBLE_2X`); **6** ultra-compact `sdB+WD` (**all 6 `< 13.8 Gyr` GW mergers**, `5` absent from indep. VSX: `FBS 1148+444` `56.4 min / 32 Myr`, `SDSS J0615+3446` `116.8 min`, `LAMOST J0627+2309` `109.2 min`, `PTF1 J0823+0819`, `SDSS J1031-0213`), **170** `HW Vir`/reflection (**114** unlisted, `PG 1628+181` `0.3093 d` exact), **61** `sdBV`/rotators (`HS 0702+6043` `457.3 s`), **1,006** rejected (**162 Trap #15 `k ± m/P_syn` lunar beats!**); **175** `BJD_TDB` RV-ready targets; blind **`45/67`** (`67.2%`) indep. VSX eclipsers | Built & verified (pending Zenodo publish) |
+| **16** | [`c016_hotsd_compact_binaries/`](c016_hotsd_compact_binaries/) | **Confirmed Hot Subdwarfs (`sdB/sdOB/sdO`) Multi-Engine & GW-Progenitor Audit** (`v1.0`, `N = 5,226` ZTF-visible Culpan+22 `knownhsd`) | `0` ZTF errors (`4,963` curves, `3` engines `120 s–30 d`, `60k` + Dip-Pair BLS `n_in ≥ 6`, `(BP-RP)_0 ≤ +0.05` & `P_ls ≤ 0.068 d` `DOUBLE_2X`); **6** ultra-compact `sdB+WD` (**all 6 `< 13.8 Gyr` GW mergers**: `ZTF J2130+4420` `39.3 min / 12.4 Myr`, `PTF1 J0823+0819` `87.5 min`, `SDSS J1031-0213`, `SDSS J0615+3446` `116.8 min`, `LAMOST J0627+2309` `109.2 min`, `LAMOST J0557+2746`), **112** `HW Vir`/reflection (**58** unlisted, `PG 1628+181` `0.3093 d` exact), **62** `sdBV`/rotators (`HS 0702+6043` `457.3 s` + `FBS 1148+444` `sdA/SX Phe` mimic at `28.2 min`), **1,014** rejected (**163 Trap #15 `k ± m/P_syn` lunar beats!**); **119** `BJD_TDB` RV-ready targets; blind **`45/67`** (`67.2%`) indep. VSX eclipsers | Built & verified (draft `25600141`, pending publish) |
 
 ---
 
@@ -51,7 +51,7 @@ Across all **68,043 unique audited stars** (**71,737** star-catalog audits acros
 | **`1/magerr²` deep-eclipse crushing & rational aliases** | ZTF DR + BLS / FFT | `CSS J1411` `SNR 29 → 156`, `ZTF J0038` `29 → 106` (C12); **7/8** controls; kills `1/6 f_sid` & `10/3 c/d` aliases | Homoscedastic `med_dy` + Baluev `log10(FAP) < -6` + `P ≤ 1 d` & `n_in ≥ 4` + rational/lunar alias mask |
 | **`pandas.read_csv` `"NA"` → `NaN` Classical Nova trap** | Python / pandas + AAVSO VSX | Silently erased **`V5667 Sgr`** & **`V5933 Sgr`** (`Type = "NA"`, Fast Classical Nova) in C13 | Always pass `keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"]` on VSX tables |
 | **Fortnightly lunar beat (`1.0726 d`) & sparse-BLS flat-core contradiction** | ZTF DR + LS / BLS | **`146 / 357` (40.9%)** dual-band LS hits piled at `f = 1 - 2/P_syn = 0.9323 c/d`; **`415`** flat-core contradictions vetoed (C15) | Mask `1 - k/P_syn` (`k=1..4`) & `p/q` (`q≤5`) + veto `y < max(0.10, 0.25*dep)` inside `±0.30 × dur` core |
-| **Lunar-diurnal beat forest (`k ± m/P_syn`, `0.508 d` & `0.964 d`)** | ZTF DR + LS | **`162`** dual-band bright-moon artifacts killed in C16 (`LONO log₁₀FAP = -50 to -94` at `2 - 1/P_syn` & `f_sid + 1/P_syn`!) | Extend lunar alias mask to **both `+` and `-`** (`k=1..10, m=1..2`, plus `k=1, m=3..4`) + veto `48–50 c/d` sidebands |
+| **Lunar-diurnal beat forest (`k ± m/P_syn`, `0.508 d` & `0.964 d`)** | ZTF DR + LS | **`163`** dual-band bright-moon artifacts killed in C16 (`LONO log₁₀FAP = -50 to -94` at `2 - 1/P_syn` & `f_sid + 1/P_syn`!) | Extend lunar alias mask to **both `+` and `-`** (`k=1..10, m=1..2`, plus `k=1, m=3..4`) + veto `48–50 c/d` sidebands |
 
 ---
 
@@ -75,8 +75,8 @@ Across all **68,043 unique audited stars** (**71,737** star-catalog audits acros
 ├── c013_gaia_rcb_vetting/           # Color #13: 153 all-sky Gaia DR3 ML RCBs (18 tests)
 ├── c014_gaia_ml_wd_vetting/         # Color #14: 910 all-sky Gaia DR3 ML WDs (23 tests)
 ├── c015_wd_exoplanet_transit_sweep/ # Color #15: 48,487 WD 1.025-30 d exoplanet/long-P (19 tests)
-├── c016_hotsd_compact_binaries/     # Color #16: 5,226 confirmed hot subdwarfs (sdB/sdO, 22 tests)
-├── pytest.ini                         # Discovers all 254 offline unit tests across 16 colors
+├── c016_hotsd_compact_binaries/     # Color #16: 5,226 confirmed hot subdwarfs (sdB/sdO, 24 tests)
+├── pytest.ini                         # Discovers all 256 offline unit tests across 16 colors
 ├── CITATION.cff                 # Standard software citation metadata
 ├── LICENSE                      # MIT License (code)
 └── requirements.txt             # Pinned Windows environment snapshot
@@ -88,7 +88,7 @@ Across all **68,043 unique audited stars** (**71,737** star-catalog audits acros
 
 ## Quickstart & Running Unit Tests
 
-All **254 mathematical and classification unit tests** across all 16 catalogs run completely offline:
+All **256 mathematical and classification unit tests** across all 16 catalogs run completely offline:
 
 ```bash
 python -m venv .venv
@@ -128,5 +128,5 @@ Este repositorio reúne una serie de **16 catálogos abiertos, independientes y 
 
 - **Guía de trampas sistemáticas:** [`SURVEY_TRAPS_GUIDE.md`](SURVEY_TRAPS_GUIDE.md) recopila y cuantifica las **15 trampas reales** detectadas en **Gaia DR3**, **ZTF DR**, **DESI DR1**, **WISE / Legacy Survey**, **AAVSO VSX**, `pandas` (`float64` y `"NA"` → `NaN`), ponderación `1/magerr²` en BLS, batido lunar quincenal `1.0726 d` / núcleos planos y bosque de batidos lunar-diurnos `k ± m/P_syn` (con fórmulas, fragmentos de código y figuras forenses).
 - El código está bajo licencia **MIT** y las tablas, informes y figuras bajo **CC-BY 4.0**.
-- Las **254 pruebas unitarias** se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
+- Las **256 pruebas unitarias** se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
 - Las cachés crudas (`data/raw/`) y los `.zip` de Zenodo no se suben a Git para mantener el repositorio ligero; las versiones definitivas con DOI están archivadas en Zenodo.

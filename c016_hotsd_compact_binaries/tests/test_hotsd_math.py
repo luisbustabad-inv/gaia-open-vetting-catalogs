@@ -430,3 +430,58 @@ def test_sdb_dm_reflection_above_0p068d_not_doubled_and_pmode_sideband_vetoed() 
     fb2, bc2, _ = classify_hotsd_candidate(sb_row)
     assert fb2 != BUCKET_SDBV_PULSATOR_OR_ROT
     assert bc2 == "BLIND_FP_LUNAR_BEAT_FOREST"
+
+
+def test_outofband_beat_does_not_veto_2f_ellipsoidal_harmonic() -> None:
+    """2*f_orb is the physical ellipsoidal double-wave harmonic, never an out-of-band diurnal beat."""
+    from hotsd_math import _check_outofband_diurnal_beat
+
+    rng = np.random.default_rng(2130)
+    t = 58300.0 + np.sort(rng.uniform(0.0, 1200.0, size=700))
+    f_orb = 1.0 / 0.0273195  # ~36.60 c/d (ZTF J2130+4420 regime; 2*f_orb = 73.21 c/d > 48 c/d)
+    y = 0.055 * np.cos(2.0 * np.pi * f_orb * t) + rng.normal(0.0, 0.008, size=len(t))
+    oob_wins, _ = _check_outofband_diurnal_beat(t, y, 0.010, f_orb, 1.0 / 15.0, 48.0)
+    assert oob_wins is False
+
+
+def test_cool_dereddened_bprp_vetoes_sda_sxphe_from_sdb_wd_and_bls_nin6_gate() -> None:
+    """(BP-RP)_0 > +0.05 routes to sdA/SX Phe pulsator; reddened He-sdOB stays sdB+WD; n_in=3 rejected."""
+    base_uc = {
+        "halo_class": "CLEAN",
+        "n_ztf_tot": 2000,
+        "max_bright_mag_3rd": 0.05,
+        "max_oid_offset_mag": 0.01,
+        "chi2_trim_comb": 2.5,
+        "orb_raw_ls_period_d": 0.0196,
+        "orb_period_d": 0.0392,
+        "orb_amp_mag": 0.019,
+        "orb_log10_fap": -180.0,
+        "orb_lono_log10_fap": -170.0,
+        "orb_dual_agree": True,
+        "orb_outofband_beat_wins": False,
+        "is_ellipsoidal_2x": True,
+        "harm_amp1": 0.0005,
+        "harm_amp2": 0.019,
+    }
+    cool = {**base_uc, "bp_rp": 0.214, "ebv": 0.017}  # (BP-RP)_0 = +0.192 (FBS 1148+444-like)
+    assert classify_hotsd_candidate(cool)[:2] == (BUCKET_SDBV_PULSATOR_OR_ROT, "BLIND_SDA_SXPHE_OR_PULSATOR")
+
+    reddened_hot = {**base_uc, "bp_rp": 0.145, "ebv": 0.584}  # (BP-RP)_0 = -0.614 (LAMOST J0557+2746-like)
+    assert classify_hotsd_candidate(reddened_hot)[:2] == (BUCKET_ULTRACOMPACT_SDB_WD, "BLIND_ULTRACOMPACT_SDB_WD")
+
+    sparse_bls = {
+        "halo_class": "CLEAN",
+        "n_ztf_tot": 500,
+        "max_bright_mag_3rd": 0.05,
+        "max_oid_offset_mag": 0.01,
+        "chi2_trim_comb": 1.8,
+        "bls_period_d": 3.5,
+        "bls_depth_mag": 0.45,
+        "bls_snr_lono": 25.0,
+        "bls_n_flat_core": 0,
+        "bls_n_in": 3,
+        "bls_n_in_g": 1,
+        "bls_n_in_r": 2,
+        "bls_n_nights": 3,
+    }
+    assert classify_hotsd_candidate(sparse_bls)[1] != "BLIND_HW_VIR_ECLIPSER"
