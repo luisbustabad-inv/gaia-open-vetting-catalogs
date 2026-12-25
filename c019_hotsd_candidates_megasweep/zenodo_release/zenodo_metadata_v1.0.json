@@ -1,0 +1,41 @@
+{
+  "metadata": {
+    "title": "Unified 4-Engine 2 min-30 d ZTF DR Mega-Sweep of 26,955 Culpan+22 Hot Subdwarf Candidates (v1.0)",
+    "upload_type": "dataset",
+    "version": "1.0",
+    "publication_date": "2026-12-25",
+    "description": "Reproducible, unit-tested open-data catalog auditing all 26,955 ZTF-visible (dec > -28 deg, G <= 20.0) hot subdwarf candidates from Culpan et al. (2022) J/A+A/662/A40/hotsd strictly disjoint from Color #16 (61,585 all-sky -> 31,106 ZTF-visible -> 4,151 overlap excluded -> 26,955). Includes IRSA Gaia DR3 <=30\" neighbor cones (3,248 blends/halos, min_sep = 0.5718\", 0 self-matches), J2000 Harvard VizieR AAVSO VSX ('NA' preserved; VSX_GAIA_AUTO excluded from ground truth), and unclipped dual-band SNAD ZTF DR (25,920 curves, 25,395 >= 40 epochs, 0 download errors) across 4 unified homoscedastic engines (2.0 min - 30.0 d, 3.11 h on 36 CPU cores). Features P/k submultiple resolution (7 fixed incl. UX UMa exact to 6 digits), Trap #17 inverted-box/dither veto (55), Trap #14+#15 lunar-beat forest mask (22), and Trap #18 sparse geometric permutation null test (16/18 rejected, median p_chance = 0.398). Buckets: 16 ultra-compact sdB+WD/LISA photometric candidates (5 known IBWD/AM CVn, 1 DQ+E BG CMi w/ tau_GW=NaN, 1 DSCT, 1 R:, 8 unvetted pending spectra), 472 HW Vir/eclipsers/reflection binaries (55 unlisted sub-day eclipsers, 12 Trap #18-vetted long-P eclipsers), 219 sdBV pulsators/rotators/cool mimics (707 clean total, 544 absent from indep. VSX), 4,468 contaminants, and 21,780 quiet/low-ZTF. Honest hypothetical detached 0.47+0.55 Msun sdB+WD tau_GW < 13.8 Gyr computed for non-CV Buckets 1 & 2 only (15 B1 + 75 B2 sub-day + 211 B2 reflection; 21 CVs suppressed to NaN). Blind VSX benchmark: 72/108 (66.7%) eclipsers in B1+B2, 186/187 CVs kept out of B1, and 97/139 exact 1.00x periods.",
+    "creators": [
+      {
+        "name": "Bustabad Alonso, Luis",
+        "orcid": "0009-0007-7015-0353"
+      }
+    ],
+    "access_right": "open",
+    "license": "cc-by-4.0",
+    "keywords": [
+      "hot subdwarfs",
+      "sdB",
+      "sdB+WD",
+      "HW Virginis",
+      "LISA",
+      "gravitational waves",
+      "Gaia DR3",
+      "ZTF",
+      "eclipsing binaries",
+      "open data"
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs",
+        "relation": "isSupplementedBy",
+        "resource_type": "software"
+      },
+      {
+        "identifier": "10.5281/zenodo.25600141",
+        "relation": "isSupplementTo",
+        "resource_type": "dataset"
+      }
+    ]
+  }
+}

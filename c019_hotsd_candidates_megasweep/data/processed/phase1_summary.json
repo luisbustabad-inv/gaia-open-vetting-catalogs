@@ -1,0 +1,16 @@
+{
+  "n_raw_hotsd_allsky": 26955,
+  "n_excluded_c016_overlap": 0,
+  "n_total": 26955,
+  "n_gaia_dr3_matched": 26955,
+  "n_halo_contaminated": 3248,
+  "n_physical_wide_companions": 4680,
+  "n_bprp0_gspphot": 13487,
+  "n_ztf_reused_local": 30,
+  "n_ztf_downloaded": 26925,
+  "n_ztf_cached_files": 26955,
+  "n_ztf_download_errors": 0,
+  "n_ztf_with_points": 25920,
+  "n_ztf_ge40_epochs": 25395,
+  "elapsed_hours": 3.11
+}
