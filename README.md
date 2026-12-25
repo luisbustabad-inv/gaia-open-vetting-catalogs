@@ -1,10 +1,10 @@
-# Gaia DR3 Open-Data Multi-Survey Vetting Catalogs
+# Gaia DR3 & DR4 Open-Data Multi-Survey Vetting Catalogs
 
 ![Unit Tests](https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs/actions/workflows/tests.yml/badge.svg)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353)) · **GitHub:** [@luisbustabad-inv](https://github.com/luisbustabad-inv)
 
-Independent, reproducible, unit-tested open-data astronomy catalogs built with a **"puzzle-color" methodology**: auditing manageable, noisy public or machine-learning astronomical catalogs **one source at a time** across multi-survey archives (**Gaia DR3**, **ZTF DR**, **DESI Legacy Survey**, **AllWISE / CatWISE2020 / unWISE / NEOWISE-R**, **GALEX**, **AAVSO VSX**, and **Ritter & Kolb**) to turn them into clean, well-documented classification tables ready for reuse by the community.
+Independent, reproducible, unit-tested open-data astronomy catalogs built with a **"puzzle-color" methodology**: auditing manageable, noisy public or machine-learning astronomical catalogs **one source at a time** across multi-survey archives (**Gaia DR3**, **Gaia DR4**, **ZTF DR**, **DESI Legacy Survey**, **AllWISE / CatWISE2020 / unWISE / NEOWISE-R**, **GALEX**, **AAVSO VSX**, and **Ritter & Kolb**) to turn them into clean, well-documented classification tables ready for reuse by the community.
 
 ---
 
@@ -31,14 +31,15 @@ Independent, reproducible, unit-tested open-data astronomy catalogs built with a
 | **17** | [`c017_gaia_sb1_dark_companions/`](c017_gaia_sb1_dark_companions/) | **High-`f(M)` Gaia DR3 `SB1`/`SB1C` Dark-Companion Audit** (`v1.0`, `N = 7,458` ZTF-visible, `f(M) ≥ 0.15 M☉`) | `0` ZTF errors (`7,458` cached, `5,354` curves, `7,458` exact GAVO `≤30″` & ESA/VizieR `paramp`); **13** dormant `BH/NS/WD` candidates (**10** unlisted in indep. VSX, **8** FLAME-verified, **7** strictly ruling out a *single* MS companion at RVS `860 nm`, w/ inner `MS+MS` triple caveat), **1,341** eclipsing/luminous (**121** LB-1/HR 6819 RVS `860 nm` glare-vetoed giants), **117** hierarchical/astrometric triples (**Trap #16**: `113` ZTF-period conflicts, `4` high-`RUWE`), **1,624** spurious/aliases/blends (`12` period aliases), **4,363** saturated/low-ZTF; blind **`19/19` (`100.0%`)** `EA` & **`30/32` (`93.8%`)** `EA/EB/EW/E` excluded | Published: [10.5281/zenodo.25604419](https://doi.org/10.5281/zenodo.25604419) (concept: `10.5281/zenodo.25604418`) |
 | **18** | [`c018_wd_200_400pc_megasweep/`](c018_wd_200_400pc_megasweep/) | **Unified 4-Engine `2 min–30 d` Mega-Sweep of 200–400 pc Gaia DR3 WDs** (`v1.0`, `N = 58,109` disjoint GF21 WDs) | `0` ZTF errors (`54,802` w/ `≥40` epochs, `7,017` SDSS `specClass`, `6.74 h` on 36 cores); **106** sub-day eclipsers/LISA (**41** non-eruptive `<13.8 Gyr` hyp. `WD+0.50 M☉ WD`, `t_GW = NaN` for CVs; `P/k` fixes `MGAB-V1236` & `CSS06653`), **8** `1.025–30 d` transits/debris dippers (`2` **Trap #18** `0/200` transits `4502791280167836416` & `4609266096415573120` + **`6` unlisted debris dippers** + blind `ZTF22aanygxe`), **164** pulsators/rotators/CVs (`211/278` unlisted in indep. VSX); kills **9,003** FPs (**165 Trap #17** + **12 Trap #18** chance dip alignments, median `p_chance = 51.5%`); blind **`23/31` (`74.2%`)** `EA/EB/EW/E` | Published: [10.5281/zenodo.25626130](https://doi.org/10.5281/zenodo.25626130) (concept: `10.5281/zenodo.25626129`) |
 | **19** | [`c019_hotsd_candidates_megasweep/`](c019_hotsd_candidates_megasweep/) | **Unified 4-Engine `2 min–30 d` Mega-Sweep of Culpan+22 `hotsd` Candidates** (`v1.0`, `N = 26,955` disjoint from `c016`) | `0` ZTF errors (`25,395` w/ `≥40` epochs, `3.11 h` on 36 cores, `0` self-matches); **16** ultra-compact `sdB+WD`/LISA pool (`5` known `IBWD`/AM CVn, `1` `DQ+E` `BG CMi` `τ_GW=NaN`, `1` `DSCT`, `1` `R:`, **`8` unvetted pending spectra**), **472** `HW Vir`/eclipsers/reflection (**`7` `P/k` fixed** incl. `UX UMa` exact `0.196672 d`, **`55`** unlisted sub-day, `12` Trap #18-vetted long-P), **219** `sdBV`/rotators/mimics (**`544/707`** absent from indep. VSX); kills **4,468** FPs (**`55` Trap #17**, **`22` Trap #14/15**, **`16/18` Trap #18** median `0.398`); **`21` CVs suppressed from hyp. `τ_GW`**; blind **`72/108` (`66.7%`)** eclipsers B1+B2 & **`97/139`** exact periods | Draft ready for Zenodo (`v1.0`) |
+| **20** | [`c020_dr4_exoplanet_transit_vetting/`](c020_dr4_exoplanet_transit_vetting/) | **First Gaia DR4 Catalog — Exoplanet Candidates (`gaia_exoplanet_candidates`)** (`v1.0`, `N = 9,595` rows / `9,581` unique hosts) | `0` ZTF errors (`6,437` curves, `3,889` w/ `≥40` epochs, `ref_epoch = 2017.5`, `mmag`, `TCB→BJD_TDB`, `min_sep = 0.633″`); **Trap #19**: `vari_planetary_transit` omits `comments`, hiding **`87/1,007` (`8.6%`) `REJECTED`** + **`32`** `SB2`/`SPURIOUS` (incl. **`Gaia-3`**)/`DIB`/`SIB` + **`21`** `vari_eclipsing_binary` overlaps; **118** validated (**`53` `TROI`**, **`29`** unlisted new `TROI`, **`65` `ASOI`** quiet planet cands; **`Gaia-1`** `16.76` vs `17.31 mmag`!), **`82`** Trap #16 hier. triple EBs (`51` w/ `≥5` ng), **`207/674`** Trap #18 rejected, **`37`** `P/k` fixed; median+LONO secondary scan (`90 → 1`); **`23/273`** known `TROI` confirmed & **`5/10`** VSX EBs caught | Draft ready for Zenodo (`v1.0`) |
 
-> **Machine-readable index:** See [`catalogs_index.json`](catalogs_index.json) for structured metadata (`color`, `directory`, `version`, `sample_size`, `status`, `zenodo_doi`, `unit_tests`) across all 19 catalogs.
+> **Machine-readable index:** See [`catalogs_index.json`](catalogs_index.json) for structured metadata (`color`, `directory`, `version`, `sample_size`, `status`, `zenodo_doi`, `unit_tests`) across all 20 catalogs.
 
 ---
 
 ## Empirical Survey Traps & Anti-Artifact Recipes
 
-Across all **159,988 unique audited stars** (**164,259** star-catalog audits across `c001`–`c011`, `c013`, `c014`, and `c016`–`c019`, plus **`48,487`** WDs deepened with 3-engine ultra-short BLS/RFFT/LS in `c012` and `1.025–30 d` exoplanet/long-period searches in `c015`), we documented and unit-tested **18 recurring systematic traps** that silently inject 20%–98.6% false positives (or silent ID/label/signal loss) into public **Gaia DR3**, **ZTF DR**, **DESI DR1**, **WISE**, and **AAVSO VSX** pipelines. **Full guide with formulas, Python/SQL snippets, and forensic figures:** [**`SURVEY_TRAPS_GUIDE.md`**](SURVEY_TRAPS_GUIDE.md).
+Across all **169,554 unique audited stars** (**173,840** star-catalog audits across `c001`–`c011`, `c013`, `c014`, and `c016`–`c020`, plus **`48,487`** WDs deepened with 3-engine ultra-short BLS/RFFT/LS in `c012` and `1.025–30 d` exoplanet/long-period searches in `c015`), we documented and unit-tested **19 recurring systematic traps** that silently inject 20%–98.6% false positives (or silent ID/label/signal loss) into public **Gaia DR3**, **Gaia DR4**, **ZTF DR**, **DESI DR1**, **WISE**, and **AAVSO VSX** pipelines. **Full guide with formulas, Python/SQL snippets, and forensic figures:** [**`SURVEY_TRAPS_GUIDE.md`**](SURVEY_TRAPS_GUIDE.md).
 
 | Trap | Survey(s) | Measured Impact | Quick Fix |
 |---|---|---|---|
@@ -59,7 +60,8 @@ Across all **159,988 unique audited stars** (**164,259** star-catalog audits acr
 | **Lunar-diurnal beat forest (`k ± m/P_syn`, `0.508 d` & `0.964 d`)** | ZTF DR + LS | **`163`** dual-band bright-moon artifacts killed in C16 (`LONO log₁₀FAP = -50 to -94` at `2 - 1/P_syn` & `f_sid + 1/P_syn`!) | Extend lunar alias mask to **both `+` and `-`** (`k=1..10, m=1..2`, plus `k=1, m=3..4`) + veto `48–50 c/d` sidebands |
 | **Hierarchical triples, RVS aliases & LB-1/HR 6819 giant glare (`860 nm`)** | Gaia DR3 `SB1` + ZTF DR | **`113`** incompatible-period triples, **`12`** period aliases, **`4`** high-`RUWE` triples & **`121`** `F₂,MS/F₁(860 nm) < 0.50` giant-glare impostors vetoed in C17 | Cross-match `P_Gaia` vs. blind ZTF `P`, gate high `RUWE`/tiny wobble, require Planck `860 nm` `F₂,MS/F₁ ≥ 0.50` on evolved hosts, and note inner `MS+MS` triple caveat |
 | **Inverted-duty-cycle BLS & `85 s` dither dead-pixel dropouts** | ZTF DR + BLS | **`165`** fake boxes/dropouts vetoed in C18 (`23/31 = 74.2%` VSX) + **`55`** in C19 | Gate `dur/P ≤ 0.20`, `n_in/n_ztf ≤ 0.25`, `near_dip4_frac ≥ 0.50`, and reject `5σ` dips reverting `< 4 min` later |
-| **Sparse multi-night look-elsewhere chance alignment (`1–30 d` Dip-Pair BLS)** | ZTF DR + BLS | **`12 / 14`** C18 hits (`p_chance` med. **`51.5%`**) + **`16 / 18`** sparse C19 hits (med. **`39.8%`**) rejected | Exact zero-flat-core geometric permutation null test over `max(n_dip4_nights, n_nights_obs)` real nights (`p_chance ≤ 0.05`) |
+| **Sparse multi-night look-elsewhere chance alignment (`1–30 d` Dip-Pair BLS)** | ZTF DR + BLS | **`12 / 14`** C18 hits (`p_chance` med. **`51.5%`**) + **`16 / 18`** sparse C19 hits (med. **`39.8%`**) + **`207 / 674`** C20 hits rejected | Exact zero-flat-core geometric permutation null test over `max(n_dip4_nights, n_nights_obs)` real nights (`p_chance ≤ 0.05`) |
+| **Hidden `REJECTED`/`SB2` flags absent from `gaiadr4.vari_planetary_transit` & `vari_eb` overlap** | Gaia DR4 | **`87 / 1,007` (`8.6%`) `REJECTED`** transits hidden + **`32`** `SB2`/`SPURIOUS` (incl. `Gaia-3`)/`DIB`/`SIB` + **`21`** `vari_eb` overlaps (C20) | Always join `gaiadr4.gaia_exoplanet_candidates.comments` + `gaiadr4.vari_eclipsing_binary`, use `ref_epoch = 2017.5`, `mmag`, `TCB→BJD_TDB` |
 
 ---
 
@@ -67,7 +69,7 @@ Across all **159,988 unique audited stars** (**164,259** star-catalog audits acr
 
 ```text
 .
-├── SURVEY_TRAPS_GUIDE.md              # Standalone guide to all 18 empirical cross-survey traps
+├── SURVEY_TRAPS_GUIDE.md              # Standalone guide to all 19 empirical cross-survey traps
 ├── c001_hr_valley_eclipsers/        # Color #1: Gaia DR3 H-R valley eclipsers (12 tests)
 ├── c002_wd_ir/                      # Color #2: 100 pc WD IR excess (8 tests)
 ├── c003_gaia_eb_vetting/            # Color #3: d <= 200 pc Gaia DR3 EBs (10 tests)
@@ -87,7 +89,8 @@ Across all **159,988 unique audited stars** (**164,259** star-catalog audits acr
 ├── c017_gaia_sb1_dark_companions/   # Color #17: 7,458 high-f(M) Gaia DR3 SB1/SB1C (25 tests)
 ├── c018_wd_200_400pc_megasweep/       # Color #18: 58,109 200-400 pc WDs, 2 min-30 d (37 tests)
 ├── c019_hotsd_candidates_megasweep/   # Color #19: 26,955 Culpan+22 hotsd cands, 2 min-30 d (30 tests)
-├── pytest.ini                         # Discovers all 348 offline unit tests across 19 colors
+├── c020_dr4_exoplanet_transit_vetting/# Color #20: 9,595 Gaia DR4 exoplanet cands (26 tests)
+├── pytest.ini                         # Discovers all 374 offline unit tests across 20 colors
 ├── catalogs_index.json                # Machine-readable catalog series index (JSON)
 ├── CITATION.cff                 # Standard software citation metadata
 ├── CONTRIBUTING.md              # Contribution & offline test guidelines (EN/ES)
@@ -103,7 +106,7 @@ Across all **159,988 unique audited stars** (**164,259** star-catalog audits acr
 
 ## Quickstart & Running Unit Tests
 
-All **348 mathematical and classification unit tests** across all 19 catalogs run completely offline:
+All **374 mathematical and classification unit tests** across all 20 catalogs run completely offline:
 
 ```bash
 python -m venv .venv
@@ -139,9 +142,9 @@ Have a noisy catalog you'd like vetted next, or spectroscopic follow-up on one o
 
 ## Resumen en Español
 
-Este repositorio reúne una serie de **19 catálogos abiertos, independientes y reproducibles** que revisan **estrella por estrella** listados públicos o automáticos de **Gaia DR3** y otros sondeos (**ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / NEOWISE-R**, **GALEX**, **AAVSO VSX**, **GF21**, **Culpan+22**, **Geier+20**, **Guidry+21**, **Tisserand+20/22**, **Akras+19**, **Belczynski+00** y **Ritter & Kolb**), ordenándolos en etiquetas claras y fáciles de reutilizar por otros investigadores y aficionados.
+Este repositorio reúne una serie de **20 catálogos abiertos, independientes y reproducibles** que revisan **estrella por estrella** listados públicos o automáticos de **Gaia DR3**, **Gaia DR4** y otros sondeos (**ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / NEOWISE-R**, **GALEX**, **AAVSO VSX**, **GF21**, **Culpan+22**, **Geier+20**, **Guidry+21**, **Tisserand+20/22**, **Akras+19**, **Belczynski+00** y **Ritter & Kolb**), ordenándolos en etiquetas claras y fáciles de reutilizar por otros investigadores y aficionados.
 
-- **Guía de trampas sistemáticas:** [`SURVEY_TRAPS_GUIDE.md`](SURVEY_TRAPS_GUIDE.md) recopila y cuantifica las **18 trampas reales** detectadas en **Gaia DR3**, **ZTF DR**, **DESI DR1**, **WISE / Legacy Survey**, **AAVSO VSX**, `pandas` (`float64` y `"NA"` → `NaN`), ponderación `1/magerr²` en BLS, batidos lunares (`1.0726 d`, `0.508 d`, `0.964 d`), triples jerárquicas / deslumbramiento de gigantes en banda RVS `860 nm` en `SB1`, ciclos de trabajo invertidos en `BLS` / *dropouts* de *dithering* a `85 s`, y alineaciones por azar multi-noche en `BLS` disperso `1–30 d` (con fórmulas, fragmentos de código y figuras forenses).
+- **Guía de trampas sistemáticas:** [`SURVEY_TRAPS_GUIDE.md`](SURVEY_TRAPS_GUIDE.md) recopila y cuantifica las **19 trampas reales** detectadas en **Gaia DR3**, **Gaia DR4**, **ZTF DR**, **DESI DR1**, **WISE / Legacy Survey**, **AAVSO VSX**, `pandas` (`float64` y `"NA"` → `NaN`), ponderación `1/magerr²` en BLS, batidos lunares (`1.0726 d`, `0.508 d`, `0.964 d`), triples jerárquicas / deslumbramiento de gigantes en banda RVS `860 nm` en `SB1`, ciclos de trabajo invertidos en `BLS` / *dropouts* de *dithering* a `85 s`, alineaciones por azar multi-noche en `BLS` disperso `1–30 d`, y banderas `REJECTED`/`SB2`/`SPURIOUS` ocultas en `gaiadr4.vari_planetary_transit` (con fórmulas, fragmentos de código y figuras forenses).
 - El código está bajo licencia **MIT** y las tablas, informes y figuras bajo **CC-BY 4.0**.
-- Las **348 pruebas unitarias** se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
+- Las **374 pruebas unitarias** se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
 - Las cachés crudas (`data/raw/`) y los `.zip` de Zenodo no se suben a Git para mantener el repositorio ligero; las versiones definitivas con DOI están archivadas en Zenodo.
