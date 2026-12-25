@@ -32,7 +32,7 @@ pip install -e ".[dev]"
 ## Repository Rules
 
 - **No raw caches, archives, or secrets:** Never commit `data/raw/`, `.zip` release bundles, `.env` files, or API tokens. Each `upload_to_zenodo.py` script reads `ZENODO_TOKEN` solely from the environment.
-- **Freeze Zenodo-published catalogs:** Do not silently alter already published catalogs (`c001`–`c016`) that are archived under Zenodo DOIs. Any scientific correction should be versioned clearly (with updated tests, checksums, and release notes).
+- **Freeze Zenodo-published catalogs:** Do not silently alter already published catalogs (`c001`–`c018`) that are archived under Zenodo DOIs. Any scientific correction should be versioned clearly (with updated tests, checksums, and release notes).
 - **Avoid recurring cross-survey traps:** Review [`SURVEY_TRAPS_GUIDE.md`](SURVEY_TRAPS_GUIDE.md) before modifying ingestion or vetting code. In particular:
   - Always parse 19-digit Gaia DR3 `source_id` values as integers (`int64` / Python `int`), never via `float64` or numeric `iterrows()` (Trap #11).
   - Always pass `keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"]` when reading AAVSO VSX CSV files so Fast Classical Novae (`Type = "NA"`) are not turned into `NaN` (Trap #13).
@@ -54,5 +54,5 @@ Puedes colaborar en **español o inglés**:
 - **Proponer un catálogo nuevo:** abre un Issue con la plantilla *Propose a Catalog / Color* (etiqueta `catalog-request`).
 - **Enviar espectroscopia o correcciones sobre un objeto:** usa la plantilla *Object Feedback / Spectroscopy Update* (etiqueta `object-feedback`).
 - **Tests offline:** instala `pip install -e ".[test]"` y ejecuta `pytest -q` antes de abrir un Pull Request.
-- **Reglas clave:** no subas `data/raw/`, archivos `.zip`, `.env` ni tokens; no modifiques sin versionar catálogos ya publicados en Zenodo (`c001`–`c016`); y respeta las trampas documentadas en [`SURVEY_TRAPS_GUIDE.md`](SURVEY_TRAPS_GUIDE.md) (p. ej. `source_id` como `int64` y `keep_default_na=False` en tablas VSX).
+- **Reglas clave:** no subas `data/raw/`, archivos `.zip`, `.env` ni tokens; no modifiques sin versionar catálogos ya publicados en Zenodo (`c001`–`c018`); y respeta las trampas documentadas en [`SURVEY_TRAPS_GUIDE.md`](SURVEY_TRAPS_GUIDE.md) (p. ej. `source_id` como `int64` y `keep_default_na=False` en tablas VSX).
 - **Licencia dual:** código bajo **MIT** ([`LICENSE`](LICENSE)) y datos, tablas, informes y figuras bajo **CC BY 4.0** ([`LICENSE-DATA`](LICENSE-DATA)).
