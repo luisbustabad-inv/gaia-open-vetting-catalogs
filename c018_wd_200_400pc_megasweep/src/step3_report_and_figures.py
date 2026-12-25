@@ -113,6 +113,7 @@ def make_fig1(p2: dict[str, Any]) -> None:
         ("<=30\" Gaia blend / halo", sub.get("BLIND_FP_HALO_OR_BLEND", 0), "#762a83"),
         ("Non-WD spec/lum contaminant", sub.get("BLIND_FP_NON_WD_CONTAMINANT", 0), "#9970ab"),
         ("Inverted box / 85s dither (T#17)", sub.get("BLIND_FP_INVERTED_BOX_OR_DITHER_DROPOUT", 0), "#b35806"),
+        ("Chance dip alignment (T#18)", sub.get("BLIND_FP_CHANCE_DIP_ALIGNMENT", 0), "#e08214"),
         ("Lunar / diurnal alias (T#14+15)", sub.get("BLIND_FP_LUNAR_OR_DIURNAL_ALIAS", 0), "#c51b7d"),
         ("Out-of-band diurnal beat", sub.get("BLIND_FP_OUTOFBAND_BEAT", 0), "#de77ae"),
         ("Sub-day subharmonic veto", sub.get("BLIND_FP_SUBDAY_SUBHARMONIC", 0), "#2b5c8f"),
@@ -126,7 +127,7 @@ def make_fig1(p2: dict[str, Any]) -> None:
     ax1.set_yticklabels([t[0] for t in traps], fontsize=8.3)
     ax1.set_xlim(0, max([t[1] for t in traps] + [10]) * 1.24)
     ax1.set_xlabel("Rejected raw triggers", fontsize=9.5)
-    ax1.set_title("B. Forensic Artifact & Trap Rejection (Traps #1–#17)", fontsize=10.6, fontweight="bold", loc="left")
+    ax1.set_title("B. Forensic Artifact & Trap Rejection (Traps #1–#18)", fontsize=10.6, fontweight="bold", loc="left")
     ax1.grid(axis="x", alpha=0.22)
     for bar, t in zip(bt, traps):
         ax1.text(bar.get_width() + max([x[1] for x in traps] + [10]) * 0.015, bar.get_y() + bar.get_height() / 2, f"{t[1]:,}", va="center", ha="left", fontsize=8.4, fontweight="bold")
@@ -145,9 +146,9 @@ def make_fig2(clean: pd.DataFrame) -> None:
     fig, (ax0, ax1) = plt.subplots(1, 2, figsize=(14.0, 5.5), dpi=220)
 
     b1 = clean[clean["final_bucket"] == BUCKET_SUBDAY_ECLIPSER_OR_LISA]
-    b2 = clean[clean["blind_class"].isin(["BLIND_GOLD_LONGP_EXOPLANET_OR_ECLIPSER", "BLIND_SILVER_LONGP_TRANSIT_OR_DIPPER"])]
+    b2 = clean[clean["blind_class"].isin(["BLIND_LOW_FAP_LONGP_TRANSIT_OR_ECLIPSER", "BLIND_MOD_FAP_LONGP_TRANSIT_CAND"])]
     b3 = clean[clean["final_bucket"] == BUCKET_PULSATOR_ROTATOR_OR_CV]
-    b3_p = b3[b3["blind_class"].isin(["BLIND_ZZ_CETI_OR_STRIP_PULSATOR", "BLIND_ULTRARAPID_OFFSTRIP_ROTATOR_OR_AMCVN"])]
+    b3_p = b3[b3["blind_class"].isin(["BLIND_ZZ_CETI_OR_STRIP_PULSATOR", "BLIND_ULTRASHORT_PULSATOR_OR_RAPID_BINARY", "BLIND_ULTRARAPID_OFFSTRIP_ROTATOR_OR_AMCVN"])]
     b3_r = b3[b3["blind_class"].isin(["BLIND_SUBDAY_ROTATOR_OR_REFLECTION", "BLIND_LONGP_MAGNETIC_ROTATOR_OR_REFLECTION"])]
 
     for sub, pcol, acol, lbl, col, mk, sz in (
@@ -186,8 +187,8 @@ def make_fig2(clean: pd.DataFrame) -> None:
     ax1.set_xlim(5.0, 1500.0)
     ax1.set_ylim(1.0, 1e6)
     ax1.set_xlabel("Orbital Period P_orb (minutes, log scale)", fontsize=9.5)
-    ax1.set_ylabel("Peters (1964) GW Merger Time (Myr, M₂=0.50 M☉)", fontsize=9.5)
-    ax1.set_title("B. Sub-Day Compact WD GW Merger Regime", fontsize=10.6, fontweight="bold", loc="left")
+    ax1.set_ylabel("Hypoth. DWD t_GW (Myr; non-CV, M₂=0.50 M☉)", fontsize=9.2)
+    ax1.set_title("B. Hypothetical WD+WD GW Merger Timescale (Incl. WD+dM)", fontsize=10.2, fontweight="bold", loc="left")
     ax1.grid(which="both", alpha=0.18)
     ax1.legend(loc="upper left", fontsize=7.6, framealpha=0.92)
 
@@ -215,12 +216,12 @@ def make_fig3(clean: pd.DataFrame) -> None:
         for r in b1.sort_values("_p").head(2).to_dict(orient="records"):
             picks.append((r, "Sub-day eclipser", "#b2182b", float(r["best_period_d"]), float(pd.to_numeric(r.get("sub_bls_t0_mjd"), errors="coerce") or 58300.0)))
 
-    b2 = clean[clean["blind_class"].isin(["BLIND_GOLD_LONGP_EXOPLANET_OR_ECLIPSER", "BLIND_SILVER_LONGP_TRANSIT_OR_DIPPER"])].copy()
+    b2 = clean[clean["blind_class"].isin(["BLIND_LOW_FAP_LONGP_TRANSIT_OR_ECLIPSER", "BLIND_MOD_FAP_LONGP_TRANSIT_CAND"])].copy()
     b2["_l"] = pd.to_numeric(b2["long_bls_snr_lono"], errors="coerce").fillna(0.0)
     for r in b2.sort_values("_l", ascending=False).head(2).to_dict(orient="records"):
         picks.append((r, "Long-P transit", "#e08214", float(r["best_period_d"]), float(pd.to_numeric(r.get("long_bls_t0_mjd"), errors="coerce") or 58300.0)))
 
-    b3 = clean[clean["blind_class"].isin(["BLIND_ZZ_CETI_OR_STRIP_PULSATOR", "BLIND_ULTRARAPID_OFFSTRIP_ROTATOR_OR_AMCVN"])].copy()
+    b3 = clean[clean["blind_class"].isin(["BLIND_ZZ_CETI_OR_STRIP_PULSATOR", "BLIND_ULTRASHORT_PULSATOR_OR_RAPID_BINARY", "BLIND_ULTRARAPID_OFFSTRIP_ROTATOR_OR_AMCVN"])].copy()
     b3["_f"] = pd.to_numeric(b3["puls_lono_log10_fap"], errors="coerce").fillna(0.0)
     b3_top = b3.sort_values("_f")
     chosen_b3: list[dict[str, Any]] = []
@@ -365,8 +366,8 @@ def write_report(p1: dict[str, Any], p2: dict[str, Any]) -> None:
         "## Overview",
         f"- **Strictly disjoint 200–400 pc sample (Gentile Fusillo+21 `P_WD ≥ 0.75`, `Plx ∈ [2.5, 5.0)`, `Plx/e_Plx ≥ 5`, `13 ≤ G ≤ 20`, `dec > -28°`):** **`{n_tot:,}`** unique WDs (`{p1['n_excluded_c89_overlap']}` overlapping `c008`/`c009` IDs excluded).",
         f"- **Coverage:** `{p1['n_gaia_dr3_matched']:,}/{n_tot:,}` exact Gaia DR3 astrometry (`<=30\"` GAVO neighbors: `{p1['n_halo_contaminated']:,}` blends/halos, `{p1['n_physical_wide_companions']:,}` physical wide companions, `0` self-matches); **`{p1['n_ztf_cached_files']:,}`** ZTF DR cached files (`{p1['n_ztf_ge40_epochs']:,}` with `≥ 40` epochs, **`{p1['n_ztf_download_errors']}`** download errors); elapsed `{p1['elapsed_hours']} h`.",
-        f"- **Clean discoveries:** **`{p2['n_clean_discoveries']:,}`** (**`{p2['n_clean_absent_indep_vsx']:,}`** absent from independent VSX), including **`{p2['n_lisa_hubble_mergers']}`** compact sub-day binaries merging within a Hubble time (`< 13.8 Gyr`).",
-        f"- **Artifact defenses (Traps #1–#17):** `{p2['n_halo_blends_killed']:,}` Gaia `<=30\"` blends/halos, `{p2.get('n_non_wd_contaminants_killed', 0):,}` non-WD spec/lum contaminants, `{p2.get('n_inverted_or_dither_killed', 0):,}` inverted-duty-cycle BLS / 85 s dither dropouts (**Trap #17**), `{p2['n_lunar_or_diurnal_aliases_killed']:,}` lunar/diurnal aliases (Trap #14+#15), `{p2['n_outofband_beats_killed']:,}` out-of-band diurnal beats, `{p2['n_subday_subharmonics_killed']:,}` sub-day subharmonics, and `{p2['n_flat_core_vetoed']:,}` flat-core transit contradictions vetoed.",
+        f"- **Clean discoveries:** **`{p2['n_clean_discoveries']:,}`** (**`{p2['n_clean_absent_indep_vsx']:,}`** absent from independent VSX). After removing eruptive CVs from GW estimates and resolving `P/k` integer multiples (`{p2.get('n_subday_submultiples_resolved', 0)}` sub-day harmonics resolved, incl. `MGAB-V1236` `5×→1×` & `CSS06653` `4×→1×`, plus `EPIC 212235321` `2×→1×`), **`{p2['n_lisa_hubble_mergers']}`** non-eruptive compact candidates have a *hypothetical* `WD + 0.50 M☉ WD` Peters (1964) merger timescale `< 13.8 Gyr` (upper bound pending IR/spectra: `{p2.get('dwd_hyp_lt_hubble_vsx_breakdown', {}).get('known_vsx_ea_wd_dM', 0)}` known `EA/WD` `WD+dM`, `{p2.get('dwd_hyp_lt_hubble_vsx_breakdown', {}).get('known_vsx_cv', 0)}` known `CV`, `{p2.get('dwd_hyp_lt_hubble_vsx_breakdown', {}).get('unlisted_in_indep_vsx', 0)}` unlisted).",
+        f"- **Artifact defenses (Traps #1–#18):** `{p2['n_halo_blends_killed']:,}` Gaia `<=30\"` blends/halos, `{p2.get('n_non_wd_contaminants_killed', 0):,}` non-WD spec/lum contaminants, `{p2.get('n_inverted_or_dither_killed', 0):,}` inverted-duty-cycle BLS / 85 s dither dropouts (**Trap #17**), **`{p2.get('n_trap18_chance_dip_rejected', 0):,}`** sparse `1–30 d` chance dip alignments (**Trap #18** permutation null test `p_chance > 0.05`; retiring the earlier `Gold`/`Silver` labels!), `{p2['n_lunar_or_diurnal_aliases_killed']:,}` lunar/diurnal aliases (Trap #14+#15), `{p2['n_outofband_beats_killed']:,}` out-of-band diurnal beats, `{p2['n_subday_subharmonics_killed']:,}` sub-day subharmonics, and `{p2['n_flat_core_vetoed']:,}` flat-core transit contradictions vetoed.",
         "",
         "## Final 5-Bucket Classification (`N = " + f"{n_tot:,}" + "`)",
         "| Bucket | Count | % |",
@@ -408,9 +409,10 @@ def write_report(p1: dict[str, Any], p2: dict[str, Any]) -> None:
 
     lines.extend([
         "",
-        "## Top Long-Period (`1.025–30 d`) Transit & Eclipser Candidates",
-        "| Gaia DR3 `source_id` | Class | `G` | `d` (pc) | `P` (d) | `Depth` | `LONO` | VSX |",
-        "|---|---|---:|---:|---:|---:|---:|---|",
+        "## Top Long-Period (`1.025–30 d`) Low-FAP Transit & Eclipser Candidates (Trap #18 Vetted)",
+        "> **Trap #18 note:** `12/14` prior sparse `1.025–30 d` periodic candidates failed the 200-trial geometric permutation null test (`p_chance = 0.105–0.960`, median `0.515`) and were demoted to `BLIND_FP_CHANCE_DIP_ALIGNMENT` (retiring the earlier `Gold`/`Silver` labels). Only the `2` candidates below survived `p_chance <= 0.05` (both have `n_dip4_nights = 2` with a 3rd sub-`4σ` transit epoch; independent follow-up is still required).",
+        "| Gaia DR3 `source_id` | Class | `G` | `d` (pc) | `P` (d) | `Depth` | `LONO` | `p_chance` | VSX |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---|",
     ])
     for r in p2["top_longp_exoplanet_cands"][:20]:
         p_s = f"{r['best_period_d']:.5f}" if r["best_period_d"] is not None else "—"
@@ -418,8 +420,9 @@ def write_report(p1: dict[str, Any], p2: dict[str, Any]) -> None:
         d_s = f"{r['dist_pc']:.1f}" if r["dist_pc"] is not None else "—"
         dp_s = f"{r['long_bls_depth_mag']:.2f}" if r["long_bls_depth_mag"] is not None else "—"
         ln_s = f"{r['long_bls_snr_lono']:.1f}" if r["long_bls_snr_lono"] is not None else "—"
+        pf_s = f"{r['long_bls_perm_fap']:.3f}" if r.get("long_bls_perm_fap") is not None else "—"
         vx = r["vsx_name"] if r["vsx_provenance"] == "VSX_INDEPENDENT" and r["vsx_name"] else "—"
-        lines.append(f"| `{r['source_id']}` | `{r['blind_class'].replace('BLIND_', '')}` | {g_s} | {d_s} | {p_s} | {dp_s} | {ln_s} | {vx} |")
+        lines.append(f"| `{r['source_id']}` | `{r['blind_class'].replace('BLIND_', '')}` | {g_s} | {d_s} | {p_s} | {dp_s} | {ln_s} | {pf_s} | {vx} |")
 
     lines.extend([
         "",
@@ -458,6 +461,8 @@ def write_report(p1: dict[str, Any], p2: dict[str, Any]) -> None:
         "- **`1313013249470212352` (`WDJ165427.30+311224.41`):** confirmed `DA` white dwarf; blind ZZ Ceti detection at `P = 581.10 s` (`log10(FAP_LONO) = -26.2`, unlisted in VSX).",
         "- **`4569543730600175744` (`WDJ173021.14+235540.33`):** DESI/Warwick `WD+MS` candidate independently recovered with `4.84 h` eclipses (`LONO = 42.5`, unlisted in VSX).",
         "- **`1637431649964103040` (`DBV_CAND_NO_SPEC`):** *pending spectroscopic confirmation* (no SDSS spectrum; if H-dominated DA, it would be an off-strip rapid rotator or compact binary).",
+        "- **`4512557005011225472` (`1780.7 s`, `0.138 mag`, `12,785 K`):** relabeled neutrally as `BLIND_ULTRASHORT_PULSATOR_OR_RAPID_BINARY` because high-amplitude ~30 min signals on the hot edge of the ZZ Ceti strip can be rapid rotators or compact binaries (`P_orb < 60 min` ellipsoidal waves sit above `48 c/d` in Engine 3).",
+        "- **Residual sub-day period caveats:** `SDSS J011009.09+132616.1` (`0.332687 d = 3.0058 c/d`, masked by the `3 c/d` diurnal alias), `GY Cet` (`UGWZ+ZZ` dwarf nova with outbursts), `IW Eri` (`AM` polar), and `SDSS J105756.93+130703.5` (`4` in-eclipse ZTF points) remain at non-1× periods due to sparse/outbursting cadence or diurnal masking; `MGAB-V1236` (`5×→1×`), `CSS06653` (`4×→1×`), and `EPIC 212235321` (`2×→1×`) all resolved cleanly to exact `1.000×` VSX periods.",
         "",
         "## Figures",
         "- [fig1_wd400_5bucket_and_16traps.png](../figures/fig1_wd400_5bucket_and_16traps.png)",
@@ -467,7 +472,7 @@ def write_report(p1: dict[str, Any], p2: dict[str, Any]) -> None:
         "",
         "## Resumen en Español",
         f"Barrido unificado de 4 motores (`2,0 min – 30,0 d`) sobre las **`{n_tot:,}` enanas blancas `200–400 pc`** de Gentile Fusillo+21 (100 % disjuntas de `c008`/`c009`), auditadas en **ZTF DR** (`{p1['n_ztf_ge40_epochs']:,}` curvas con `≥ 40` épocas, `{p1['n_ztf_download_errors']}` errores), **Gaia DR3 `≤30\"`** (`0` auto-emparejamientos) y **AAVSO VSX** (`J2000`, preservando `\"NA\"`).",
-        f"- **Descubrimientos limpios:** **`{p2['n_clean_discoveries']:,}`** (**`{p2['n_clean_absent_indep_vsx']:,}`** ausentes de VSX independiente), incluyendo **`{bc[BUCKET_SUBDAY_ECLIPSER_OR_LISA]:,}`** eclipsantes sub-día/LISA (**`{p2['n_lisa_hubble_mergers']}`** con `t_GW < 13,8 Gyr`), **`{bc[BUCKET_LONGP_EXOPLANET_OR_DIPPER]:,}`** candidatos a tránsito exoplanetario/escombros y **`{bc[BUCKET_PULSATOR_ROTATOR_OR_CV]:,}`** pulsantes/rotadores/CVs.",
+        f"- **Descubrimientos limpios:** **`{p2['n_clean_discoveries']:,}`** (**`{p2['n_clean_absent_indep_vsx']:,}`** ausentes de VSX independiente), incluyendo **`{bc[BUCKET_SUBDAY_ECLIPSER_OR_LISA]:,}`** eclipsantes sub-día/compactas (**`{p2['n_lisa_hubble_mergers']}`** no eruptivas con `t_GW` *hipotético* `WD+WD < 13,8 Gyr` — cota superior pendiente de espectroscopia/IR para excluir `WD+dM` y CVs), **`{bc[BUCKET_LONGP_EXOPLANET_OR_DIPPER]:,}`** candidatos a tránsito de bajo FAP/escombros (**`{p2.get('n_trap18_chance_dip_rejected', 0)}`** alineaciones por azar rechazadas por **Trampa #18**) y **`{bc[BUCKET_PULSATOR_ROTATOR_OR_CV]:,}`** pulsantes/rotadores/CVs.",
     ])
     REPORT_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
 

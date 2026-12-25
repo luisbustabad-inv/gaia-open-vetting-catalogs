@@ -40,7 +40,9 @@ from wd400_mega_math import (
     classify_wd400_candidate,
     classify_wd_instability_strip,
     compute_gw_merger_myr,
+    compute_longp_permutation_fap,
     propagate_ra_dec,
+    resolve_bls_submultiple_period,
     sanitize_json,
 )
 
@@ -89,8 +91,8 @@ def _mjd_to_bjd_tdb(mjd_utc: float, ra_deg: float, dec_deg: float) -> float:
         return float("nan")
 
 
-def _load_aligned_ztf_for_dither(row: dict[str, Any], max_sep_arcsec: float = 2.0) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
-    """Load and align one cached ZTF DR curve identically to ``analyze_wd400_curve``."""
+def _load_aligned_ztf_full(row: dict[str, Any], max_sep_arcsec: float = 2.0) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None:
+    """Load and align one cached ZTF DR curve returning ``(t, y, dy, is_g, is_r)``."""
     p = ZTF_DIR / f"{row['source_id']}.csv"
     if not p.exists() or p.stat().st_size < 60:
         return None
@@ -131,11 +133,20 @@ def _load_aligned_ztf_for_dither(row: dict[str, Any], max_sep_arcsec: float = 2.
     if df_z.empty:
         return None
     df_z["y_rel"] = df_z["mag"] - df_z.groupby(["filtercode", "oid_key"])["mag"].transform("median")
+    df_z = df_z.sort_values("mjd").reset_index(drop=True)
     return (
         df_z["mjd"].to_numpy(dtype=np.float64),
         df_z["y_rel"].to_numpy(dtype=np.float64),
         df_z["magerr"].to_numpy(dtype=np.float64),
+        (df_z["filtercode"] == "zg").to_numpy(dtype=bool),
+        (df_z["filtercode"] == "zr").to_numpy(dtype=bool),
     )
+
+
+def _load_aligned_ztf_for_dither(row: dict[str, Any], max_sep_arcsec: float = 2.0) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+    """Load and align one cached ZTF DR curve identically to ``analyze_wd400_curve``."""
+    full = _load_aligned_ztf_full(row, max_sep_arcsec=max_sep_arcsec)
+    return (full[0], full[1], full[2]) if full is not None else None
 
 
 def main() -> None:
@@ -156,59 +167,127 @@ def main() -> None:
     mg_abs_l, dist_l, strip_l, m1_l, tgw_l = [], [], [], [], []
     fb_l, bc_l, rsn_l, best_p_l, t0_bjd_l = [], [], [], [], []
     c4_l, c30_l = [], []
+    divk_l, perm_fap_l, perm_hits_l = [], [], []
+    upd_sub_p_l, upd_sub_t0_l, upd_sub_dur_l, upd_sub_dep_l = [], [], [], []
+    upd_sub_nin_l, upd_sub_nig_l, upd_sub_nir_l, upd_sub_nng_l, upd_sub_lono_l = [], [], [], [], []
+    upd_orb_p_l, upd_is2x_l = [], []
+    n_sub_resolved = 0
 
     for r in df.to_dict(orient="records"):
-        plx = _to_f(r.get("parallax"))
+        r_mut = dict(r)
+        plx = _to_f(r_mut.get("parallax"))
         if not math.isfinite(plx):
-            plx = _to_f(r.get("plx_gf21"))
-        gmag = _to_f(r.get("phot_g_mean_mag"))
+            plx = _to_f(r_mut.get("plx_gf21"))
+        gmag = _to_f(r_mut.get("phot_g_mean_mag"))
         if not math.isfinite(gmag):
-            gmag = _to_f(r.get("gmag_gf21"))
+            gmag = _to_f(r_mut.get("gmag_gf21"))
         dist_pc = 1000.0 / plx if (math.isfinite(plx) and plx > 0.1) else float("nan")
         mg_abs = gmag + 5.0 * math.log10(plx / 100.0) if (math.isfinite(plx) and plx > 0.1 and math.isfinite(gmag)) else float("nan")
         strip = classify_wd_instability_strip(
-            r.get("teff_h"), r.get("teff_he"), r.get("logg_h"), mg_abs, r.get("sdss_spclass", "")
+            r_mut.get("teff_h"), r_mut.get("teff_he"), r_mut.get("logg_h"), mg_abs, r_mut.get("sdss_spclass", "")
         )
-        m1 = _to_f(r.get("mass_h"))
+        m1 = _to_f(r_mut.get("mass_h"))
         if not math.isfinite(m1):
-            m1 = _to_f(r.get("mass_he"))
+            m1 = _to_f(r_mut.get("mass_he"))
         m1_eff = min(max(m1, 0.20), 1.38) if math.isfinite(m1) else 0.60
 
-        n_d5_ng = int(_to_f(r.get("n_dip5_nights"))) if math.isfinite(_to_f(r.get("n_dip5_nights"))) else 0
+        # Tighten DOUBLE_2X asymmetry gate (fixes EPIC 212235321 2x doubling without Phase 1 rerun).
+        is_2x_orig = str(r_mut.get("is_ellipsoidal_2x", "")).strip().lower() in ("true", "1", "1.0")
+        h_snr1 = _to_f(r_mut.get("harm_snr_a1"))
+        orb_raw_p = _to_f(r_mut.get("orb_raw_ls_period_d"))
+        if is_2x_orig and math.isfinite(h_snr1) and h_snr1 < 4.0 and math.isfinite(orb_raw_p) and orb_raw_p > 0.0:
+            r_mut["is_ellipsoidal_2x"] = False
+            r_mut["orb_period_d"] = orb_raw_p
+
+        n_d5_ng = int(_to_f(r_mut.get("n_dip5_nights"))) if math.isfinite(_to_f(r_mut.get("n_dip5_nights"))) else 0
         c4_v, c30_v = 0, 0
+        loaded_full = None
         if n_d5_ng >= 4:
-            loaded = _load_aligned_ztf_for_dither(r)
-            if loaded is not None:
-                c4_v, c30_v = audit_dip5_dither_consistency(loaded[0], loaded[1], loaded[2])
+            loaded_full = _load_aligned_ztf_full(r_mut)
+            if loaded_full is not None:
+                c4_v, c30_v = audit_dip5_dither_consistency(loaded_full[0], loaded_full[1], loaded_full[2])
 
         fb, bc, rsn = classify_wd400_candidate({
-            **r,
+            **r_mut,
             "instability_strip": strip,
             "dip5_contra_4m": c4_v,
             "dip5_confirm_30m": c30_v,
         })
 
+        # Finding #1: resolve integer harmonic multiples P/k (k = 16..2) on sub-day BLS hits!
+        div_k = 1
+        if bc in ("BLIND_STRONG_SUBDAY_ECLIPSER", "BLIND_CAND_SUBDAY_ECLIPSER", "BLIND_ECLIPSING_CV_OR_WD_BINARY"):
+            p0 = _to_f(r_mut.get("sub_bls_period_d"))
+            t0_0 = _to_f(r_mut.get("sub_bls_t0_mjd"))
+            dur0 = _to_f(r_mut.get("sub_bls_dur_min")) / 1440.0
+            if loaded_full is None:
+                loaded_full = _load_aligned_ztf_full(r_mut)
+            if loaded_full is not None and math.isfinite(p0) and math.isfinite(t0_0) and math.isfinite(dur0) and dur0 > 0.0:
+                tt, yy, ee, ig, ir = loaded_full
+                sig_h = max(float(np.median(ee)), 0.015)
+                y_cl = np.clip(yy, -0.5, 4.0)
+                pk, t0k, durk, depk, nink, nigk, nirk, nngk, nflk, slk, div_k = resolve_bls_submultiple_period(
+                    tt, y_cl, ig, ir, sig_h, p0, t0_0, dur0, max_k=16
+                )
+                if div_k > 1:
+                    n_sub_resolved += 1
+                    r_mut.update({
+                        "sub_bls_period_d": pk, "sub_bls_t0_mjd": t0k, "sub_bls_dur_min": durk * 1440.0,
+                        "sub_bls_depth_mag": depk, "sub_bls_n_in": nink, "sub_bls_n_in_g": nigk,
+                        "sub_bls_n_in_r": nirk, "sub_bls_n_nights": nngk, "sub_bls_n_flat_core": nflk,
+                        "sub_bls_snr_lono": slk,
+                    })
+                    fb, bc, rsn = classify_wd400_candidate({
+                        **r_mut, "instability_strip": strip, "dip5_contra_4m": c4_v, "dip5_confirm_30m": c30_v,
+                    })
+
+        # Finding #3 (Trap #18): permutation null test on sparse 1.025-30 d periodic dip-pair candidates!
+        perm_fap = float("nan")
+        perm_hits = 0
+        if bc in ("BLIND_LOW_FAP_LONGP_TRANSIT_OR_ECLIPSER", "BLIND_MOD_FAP_LONGP_TRANSIT_CAND"):
+            if loaded_full is None:
+                loaded_full = _load_aligned_ztf_full(r_mut)
+            if loaded_full is not None:
+                tt, yy, ee, ig, ir = loaded_full
+                sig_h = max(float(np.median(ee)), 0.015)
+                dur_l = max(_to_f(r_mut.get("long_bls_dur_min")) / 1440.0, 0.004)
+                n_ng_l = int(_to_f(r_mut.get("long_bls_n_nights"))) if math.isfinite(_to_f(r_mut.get("long_bls_n_nights"))) else 3
+                s_lono_l = _to_f(r_mut.get("long_bls_snr_lono"))
+                perm_fap, perm_hits = compute_longp_permutation_fap(
+                    tt, yy, ee, ig, ir, sig_h, dur_l, n_ng_l, s_lono_l, n_trials=200, seed=42
+                )
+                r_mut["long_bls_perm_fap"] = perm_fap
+                fb, bc, rsn = classify_wd400_candidate({
+                    **r_mut, "instability_strip": strip, "dip5_contra_4m": c4_v, "dip5_confirm_30m": c30_v,
+                })
+
+        # Finding #2: compute hypothetical WD+WD Peters (1964) t_GW ONLY for non-eruptive detached compact WDs!
         best_p = float("nan")
         t0_mjd = float("nan")
         tgw = float("nan")
-        if bc in ("BLIND_STRONG_SUBDAY_ECLIPSER", "BLIND_CAND_SUBDAY_ECLIPSER", "BLIND_ECLIPSING_CV_OR_WD_BINARY"):
-            best_p = _to_f(r.get("sub_bls_period_d"))
-            t0_mjd = _to_f(r.get("sub_bls_t0_mjd"))
+        if bc in ("BLIND_STRONG_SUBDAY_ECLIPSER", "BLIND_CAND_SUBDAY_ECLIPSER"):
+            best_p = _to_f(r_mut.get("sub_bls_period_d"))
+            t0_mjd = _to_f(r_mut.get("sub_bls_t0_mjd"))
             tgw = compute_gw_merger_myr(best_p, m1_eff, 0.50)
+        elif bc == "BLIND_ECLIPSING_CV_OR_WD_BINARY":
+            best_p = _to_f(r_mut.get("sub_bls_period_d"))
+            t0_mjd = _to_f(r_mut.get("sub_bls_t0_mjd"))
+            # Mass transfer dominates in CVs (M2 ~ 0.1 Msun); leave DWD GW merger time NaN!
+            tgw = float("nan")
         elif bc == "BLIND_ULTRACOMPACT_ELLIPSOIDAL_DOUBLE_WD":
-            best_p = _to_f(r.get("orb_period_d"))
-            t0_mjd = _to_f(r.get("harm_t0_min_mjd"))
+            best_p = _to_f(r_mut.get("orb_period_d"))
+            t0_mjd = _to_f(r_mut.get("harm_t0_min_mjd"))
             tgw = compute_gw_merger_myr(best_p, m1_eff, 0.50)
-        elif bc in ("BLIND_GOLD_LONGP_EXOPLANET_OR_ECLIPSER", "BLIND_SILVER_LONGP_TRANSIT_OR_DIPPER"):
-            best_p = _to_f(r.get("long_bls_period_d"))
-            t0_mjd = _to_f(r.get("long_bls_t0_mjd"))
-        elif bc in ("BLIND_ZZ_CETI_OR_STRIP_PULSATOR", "BLIND_ULTRARAPID_OFFSTRIP_ROTATOR_OR_AMCVN"):
-            best_p = _to_f(r.get("puls_period_d"))
+        elif bc in ("BLIND_LOW_FAP_LONGP_TRANSIT_OR_ECLIPSER", "BLIND_MOD_FAP_LONGP_TRANSIT_CAND"):
+            best_p = _to_f(r_mut.get("long_bls_period_d"))
+            t0_mjd = _to_f(r_mut.get("long_bls_t0_mjd"))
+        elif bc in ("BLIND_ZZ_CETI_OR_STRIP_PULSATOR", "BLIND_ULTRASHORT_PULSATOR_OR_RAPID_BINARY", "BLIND_ULTRARAPID_OFFSTRIP_ROTATOR_OR_AMCVN"):
+            best_p = _to_f(r_mut.get("puls_period_d"))
         elif bc in ("BLIND_SUBDAY_ROTATOR_OR_REFLECTION", "BLIND_LONGP_MAGNETIC_ROTATOR_OR_REFLECTION"):
-            best_p = _to_f(r.get("orb_period_d"))
-            t0_mjd = _to_f(r.get("harm_t0_min_mjd"))
+            best_p = _to_f(r_mut.get("orb_period_d"))
+            t0_mjd = _to_f(r_mut.get("harm_t0_min_mjd"))
 
-        bjd_v = _mjd_to_bjd_tdb(t0_mjd, _to_f(r.get("ra")), _to_f(r.get("dec"))) if math.isfinite(t0_mjd) else float("nan")
+        bjd_v = _mjd_to_bjd_tdb(t0_mjd, _to_f(r_mut.get("ra")), _to_f(r_mut.get("dec"))) if math.isfinite(t0_mjd) else float("nan")
 
         dist_l.append(dist_pc)
         mg_abs_l.append(mg_abs)
@@ -222,15 +301,44 @@ def main() -> None:
         t0_bjd_l.append(bjd_v)
         c4_l.append(c4_v)
         c30_l.append(c30_v)
+        divk_l.append(div_k)
+        perm_fap_l.append(perm_fap)
+        perm_hits_l.append(perm_hits)
+        upd_sub_p_l.append(_to_f(r_mut.get("sub_bls_period_d")))
+        upd_sub_t0_l.append(_to_f(r_mut.get("sub_bls_t0_mjd")))
+        upd_sub_dur_l.append(_to_f(r_mut.get("sub_bls_dur_min")))
+        upd_sub_dep_l.append(_to_f(r_mut.get("sub_bls_depth_mag")))
+        upd_sub_nin_l.append(int(_to_f(r_mut.get("sub_bls_n_in"))) if math.isfinite(_to_f(r_mut.get("sub_bls_n_in"))) else 0)
+        upd_sub_nig_l.append(int(_to_f(r_mut.get("sub_bls_n_in_g"))) if math.isfinite(_to_f(r_mut.get("sub_bls_n_in_g"))) else 0)
+        upd_sub_nir_l.append(int(_to_f(r_mut.get("sub_bls_n_in_r"))) if math.isfinite(_to_f(r_mut.get("sub_bls_n_in_r"))) else 0)
+        upd_sub_nng_l.append(int(_to_f(r_mut.get("sub_bls_n_nights"))) if math.isfinite(_to_f(r_mut.get("sub_bls_n_nights"))) else 0)
+        upd_sub_lono_l.append(_to_f(r_mut.get("sub_bls_snr_lono")))
+        upd_orb_p_l.append(_to_f(r_mut.get("orb_period_d")))
+        upd_is2x_l.append(bool(str(r_mut.get("is_ellipsoidal_2x", "")).strip().lower() in ("true", "1", "1.0")))
 
     extra = pd.DataFrame({
         "dist_pc": dist_l,
         "mg_abs": mg_abs_l,
         "instability_strip": strip_l,
         "m1_est_msun": m1_l,
+        "t_gw_dwd_hyp_myr": tgw_l,
         "t_gw_merger_myr": tgw_l,
         "dip5_contra_4m": c4_l,
         "dip5_confirm_30m": c30_l,
+        "sub_bls_period_d": upd_sub_p_l,
+        "sub_bls_t0_mjd": upd_sub_t0_l,
+        "sub_bls_dur_min": upd_sub_dur_l,
+        "sub_bls_depth_mag": upd_sub_dep_l,
+        "sub_bls_n_in": upd_sub_nin_l,
+        "sub_bls_n_in_g": upd_sub_nig_l,
+        "sub_bls_n_in_r": upd_sub_nir_l,
+        "sub_bls_n_nights": upd_sub_nng_l,
+        "sub_bls_snr_lono": upd_sub_lono_l,
+        "sub_bls_divisor_k": divk_l,
+        "orb_period_d": upd_orb_p_l,
+        "is_ellipsoidal_2x": upd_is2x_l,
+        "long_bls_perm_fap": perm_fap_l,
+        "long_bls_perm_hits": perm_hits_l,
         "final_bucket": fb_l,
         "blind_class": bc_l,
         "decision_reason": rsn_l,
@@ -285,6 +393,9 @@ def main() -> None:
             "sub_bls_snr_lono": _rn("sub_bls_snr_lono", 1),
             "long_bls_depth_mag": _rn("long_bls_depth_mag", 3),
             "long_bls_snr_lono": _rn("long_bls_snr_lono", 1),
+            "long_bls_perm_fap": _rn("long_bls_perm_fap", 3),
+            "sub_bls_divisor_k": int(_to_f(r.get("sub_bls_divisor_k"))) if math.isfinite(_to_f(r.get("sub_bls_divisor_k"))) else 1,
+            "t_gw_dwd_hyp_myr": _rn("t_gw_dwd_hyp_myr", 1),
             "t_gw_merger_myr": _rn("t_gw_merger_myr", 1),
             "puls_period_s": _rn("puls_period_s", 2),
             "puls_lono_log10_fap": _rn("puls_lono_log10_fap", 1),
@@ -301,13 +412,20 @@ def main() -> None:
 
     b1 = clean_df[clean_df["final_bucket"] == BUCKET_SUBDAY_ECLIPSER_OR_LISA].copy()
     b1["_p"] = pd.to_numeric(b1["best_period_d"], errors="coerce").fillna(999.0)
-    b2 = clean_df[clean_df["blind_class"].isin(["BLIND_GOLD_LONGP_EXOPLANET_OR_ECLIPSER", "BLIND_SILVER_LONGP_TRANSIT_OR_DIPPER"])].copy()
+    b2 = clean_df[clean_df["blind_class"].isin(["BLIND_LOW_FAP_LONGP_TRANSIT_OR_ECLIPSER", "BLIND_MOD_FAP_LONGP_TRANSIT_CAND"])].copy()
     b2["_l"] = pd.to_numeric(b2["long_bls_snr_lono"], errors="coerce").fillna(0.0)
-    b3 = clean_df[clean_df["blind_class"].isin(["BLIND_ZZ_CETI_OR_STRIP_PULSATOR", "BLIND_ULTRARAPID_OFFSTRIP_ROTATOR_OR_AMCVN"])].copy()
+    b3 = clean_df[clean_df["blind_class"].isin(["BLIND_ZZ_CETI_OR_STRIP_PULSATOR", "BLIND_ULTRASHORT_PULSATOR_OR_RAPID_BINARY", "BLIND_ULTRARAPID_OFFSTRIP_ROTATOR_OR_AMCVN"])].copy()
     b3["_f"] = pd.to_numeric(b3["puls_lono_log10_fap"], errors="coerce").fillna(0.0)
 
     n_unlisted_clean = int((clean_df["vsx_provenance"].astype(str) != "VSX_INDEPENDENT").sum())
-    n_lisa_hubble = int((pd.to_numeric(b1["t_gw_merger_myr"], errors="coerce") < 13800.0).sum())
+    tgw_b1 = pd.to_numeric(b1["t_gw_dwd_hyp_myr"], errors="coerce")
+    dwd_lt_h_df = b1[tgw_b1 < 13800.0]
+    n_lisa_hubble = int(len(dwd_lt_h_df))
+    dwd_indep = dwd_lt_h_df[dwd_lt_h_df["vsx_provenance"].astype(str) == "VSX_INDEPENDENT"]
+    dwd_vtu = dwd_indep["vsx_type"].astype(str).str.upper()
+    n_dwd_known_wddm = int(dwd_vtu.str.contains(r"EA/WD", regex=True, na=False).sum())
+    n_dwd_known_cv = int(dwd_vtu.str.contains(r"\b(?:UG|UGSU|UGSS|UGZ|UGWZ|CV|NL|AM|DQ|DN|IP|NA|NB|NR)\b", regex=True, na=False).sum())
+    n_dwd_unlisted = int(len(dwd_lt_h_df) - len(dwd_indep))
 
     summary = {
         "n_total": int(len(df)),
@@ -316,7 +434,16 @@ def main() -> None:
         "vsx_provenance_counts": df["vsx_provenance"].value_counts().to_dict(),
         "n_clean_discoveries": int(len(clean_df)),
         "n_clean_absent_indep_vsx": n_unlisted_clean,
+        "n_subday_submultiples_resolved": int(n_sub_resolved),
+        "n_detached_subday_eclipsers": int(b1["blind_class"].isin(["BLIND_STRONG_SUBDAY_ECLIPSER", "BLIND_CAND_SUBDAY_ECLIPSER", "BLIND_ULTRACOMPACT_ELLIPSOIDAL_DOUBLE_WD"]).sum()),
         "n_lisa_hubble_mergers": n_lisa_hubble,
+        "n_compact_dwd_hyp_lt_hubble": n_lisa_hubble,
+        "dwd_hyp_lt_hubble_vsx_breakdown": {
+            "total_non_eruptive": n_lisa_hubble,
+            "known_vsx_ea_wd_dM": n_dwd_known_wddm,
+            "known_vsx_cv": n_dwd_known_cv,
+            "unlisted_in_indep_vsx": n_dwd_unlisted,
+        },
         "n_flat_core_vetoed": int((df["blind_class"] == "BLIND_FP_FLAT_CORE").sum()),
         "n_lunar_or_diurnal_aliases_killed": int((df["blind_class"] == "BLIND_FP_LUNAR_OR_DIURNAL_ALIAS").sum()),
         "n_outofband_beats_killed": int((df["blind_class"] == "BLIND_FP_OUTOFBAND_BEAT").sum()),
@@ -324,7 +451,9 @@ def main() -> None:
         "n_halo_blends_killed": int((df["blind_class"] == "BLIND_FP_HALO_OR_BLEND").sum()),
         "n_non_wd_contaminants_killed": int((df["blind_class"] == "BLIND_FP_NON_WD_CONTAMINANT").sum()),
         "n_inverted_or_dither_killed": int((df["blind_class"] == "BLIND_FP_INVERTED_BOX_OR_DITHER_DROPOUT").sum()),
-        "n_dbv_cand_no_spec_puls": int(((df["blind_class"] == "BLIND_ZZ_CETI_OR_STRIP_PULSATOR") & (df["instability_strip"] == "DBV_CAND_NO_SPEC")).sum()),
+        "n_trap18_chance_dip_rejected": int((df["blind_class"] == "BLIND_FP_CHANCE_DIP_ALIGNMENT").sum()),
+        "n_ultrashort_ambig_puls_or_binary": int((df["blind_class"] == "BLIND_ULTRASHORT_PULSATOR_OR_RAPID_BINARY").sum()),
+        "n_dbv_cand_no_spec_puls": int((df["blind_class"].isin(["BLIND_ZZ_CETI_OR_STRIP_PULSATOR", "BLIND_ULTRASHORT_PULSATOR_OR_RAPID_BINARY"]) & (df["instability_strip"] == "DBV_CAND_NO_SPEC")).sum()),
         "blind_benchmark": {
             "indep_vsx_ecl_n": int(len(v_ecl)),
             "indep_vsx_ecl_recovered_clean": int(v_ecl["final_bucket"].isin(clean_buckets).sum()) if len(v_ecl) else 0,

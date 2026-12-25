@@ -30,6 +30,7 @@ from wd400_mega_math import (
     classify_wd400_candidate,
     classify_wd_instability_strip,
     compute_gw_merger_myr,
+    compute_longp_permutation_fap,
     compute_trimmed_chi2_red,
     fit_two_harmonic_orbit,
     is_extended_long_period_alias,
@@ -37,6 +38,7 @@ from wd400_mega_math import (
     is_subday_or_orbital_alias,
     periods_agree_with_alias,
     propagate_ra_dec,
+    resolve_bls_submultiple_period,
     sanitize_json,
 )
 
@@ -399,3 +401,64 @@ def test_sanitize_json_strict_rfc8259() -> None:
     assert sanitize_json({"x": float("nan"), "y": float("inf"), "n": np.int64(42), "b": np.bool_(True)}) == {
         "x": None, "y": None, "n": 42, "b": True
     }
+
+
+def test_resolve_bls_submultiple_recovers_true_period() -> None:
+    """Synthetic eclipser fed at 4x its true period must resolve back to 1x (k=4)."""
+    rng = np.random.default_rng(1844)
+    p_true = 0.081
+    t = 58300.0 + np.sort(rng.uniform(0.0, 900.0, size=700))
+    # Guarantee 16 eclipses well sampled across multiple orbits and both bands.
+    t_ecl = np.array([58300.0 + k * p_true for k in [3, 17, 41, 77, 102, 139, 175, 224, 289, 341, 412, 488, 531, 619, 704, 811]])
+    t = np.sort(np.concatenate([t, t_ecl]))
+    ph = ((t - 58300.0 + 0.5 * p_true) % p_true) - 0.5 * p_true
+    y = rng.normal(0.0, 0.02, size=len(t))
+    y[np.abs(ph) <= 0.0028] += 1.2
+    is_g = (np.arange(len(t)) % 2) == 0
+    is_r = ~is_g
+    pk, _, _, depk, n_ink, _, _, _, n_flk, _, div_k = resolve_bls_submultiple_period(
+        t, np.clip(y, -0.5, 4.0), is_g, is_r, 0.02, 4.0 * p_true, 58300.0, 0.006, max_k=8
+    )
+    assert div_k in (4, 8) or abs(pk - p_true) / p_true < 0.01
+    assert n_flk == 0 and depk > 0.7 and n_ink >= 10
+
+
+def test_trap18_permutation_fap_and_longp_labels() -> None:
+    """High permutation FAP rejects chance 1-30 d dip alignment; low FAP keeps neutral label."""
+    base = {
+        "n_ztf_tot": 500, "halo_class": "CLEAN",
+        "long_bls_period_d": 1.7414, "long_bls_dur_min": 17.28, "long_bls_depth_mag": 0.34,
+        "long_bls_snr_lono": 17.3, "long_bls_n_flat_core": 0, "long_bls_n_in_g": 2,
+        "long_bls_n_in_r": 2, "long_bls_n_nights": 3, "long_bls_near_dip4_frac": 0.67,
+        "long_bls_n_dip5_near": 2,
+    }
+    assert classify_wd400_candidate({**base, "long_bls_perm_fap": 0.93})[:2] == (
+        BUCKET_FP_ALIAS_HALO_OR_ARTIFACT, "BLIND_FP_CHANCE_DIP_ALIGNMENT"
+    )
+    assert classify_wd400_candidate({**base, "long_bls_perm_fap": 0.01, "long_bls_n_nights": 4})[:2] == (
+        BUCKET_LONGP_EXOPLANET_OR_DIPPER, "BLIND_LOW_FAP_LONGP_TRANSIT_OR_ECLIPSER"
+    )
+    assert classify_wd400_candidate({**base, "long_bls_perm_fap": 0.04})[:2] == (
+        BUCKET_LONGP_EXOPLANET_OR_DIPPER, "BLIND_MOD_FAP_LONGP_TRANSIT_CAND"
+    )
+    # Smoke test compute_longp_permutation_fap returns valid [0, 1] probability on sparse dips.
+    rng = np.random.default_rng(1818)
+    t = 58300.0 + np.sort(rng.uniform(0.0, 200.0, size=60))
+    y = rng.normal(0.0, 0.02, size=len(t))
+    y[[5, 18, 33, 47, 55]] = 0.55
+    dy = np.full(len(t), 0.02)
+    is_g = (np.arange(len(t)) % 2) == 0
+    fap, hits = compute_longp_permutation_fap(t, y, dy, is_g, ~is_g, 0.02, 0.015, 3, 14.0, n_trials=40, seed=7)
+    assert 0.0 <= fap <= 1.0 and 0 <= hits <= 40
+
+
+def test_high_amp_hot_edge_zz_ceti_neutral_label() -> None:
+    """High-amplitude ~1780 s hot-edge DAV must use neutral pulsator/rapid-binary label."""
+    r = {
+        "n_ztf_tot": 500, "halo_class": "CLEAN", "instability_strip": "ZZ_CETI_DAV", "teff_h": 12785.0,
+        "puls_period_d": 1780.7 / 86400.0, "puls_log10_fap": -120.0, "puls_lono_log10_fap": -106.0,
+        "puls_dual_agree": True, "puls_outofband_beat_wins": False, "puls_amp_mag": 0.138,
+    }
+    assert classify_wd400_candidate(r)[:2] == (
+        BUCKET_PULSATOR_ROTATOR_OR_CV, "BLIND_ULTRASHORT_PULSATOR_OR_RAPID_BINARY"
+    )

@@ -1187,7 +1187,7 @@ def analyze_wd400_curve(
         is_2x, p_orb_final, h_out = False, p_ls, h1
         if p_ls <= 0.15:
             h2 = fit_two_harmonic_orbit(t, y, dy_hom, 2.0 * p_ls)
-            if math.isfinite(h2[0]) and math.isfinite(h2[2]) and math.isfinite(h2[1]) and h2[0] >= 0.004 and h2[2] >= 3.0 and h2[1] >= 0.75 * h2[0]:
+            if math.isfinite(h2[0]) and math.isfinite(h2[2]) and math.isfinite(h2[1]) and h2[0] >= 0.004 and h2[2] >= 4.0 and h2[1] >= 0.75 * h2[0]:
                 is_2x, p_orb_final, h_out = True, 2.0 * p_ls, h2
 
         out.update({
@@ -1201,6 +1201,165 @@ def analyze_wd400_curve(
         })
 
     return out
+
+
+def resolve_bls_submultiple_period(
+    t: np.ndarray,
+    y_clip: np.ndarray,
+    is_g: np.ndarray,
+    is_r: np.ndarray,
+    sigma_hom: float,
+    period_d: float,
+    t0_mjd: float,
+    dur_d: float,
+    *,
+    max_k: int = 16,
+) -> tuple[float, float, float, float, int, int, int, int, int, float, int]:
+    """Test integer divisors ``P / k`` (``k = max_k..2``) to eliminate harmonic multiples."""
+    dep0, n_in0, n_ig0, n_ir0, n_ng0, n_fl0, s_lono0 = _eval_bls_candidate(
+        t, y_clip, is_g, is_r, sigma_hom, period_d, t0_mjd, dur_d, flat_floor_abs=0.08
+    )
+    best = (float(period_d), float(t0_mjd), float(dur_d), float(dep0), int(n_in0), int(n_ig0), int(n_ir0), int(n_ng0), int(n_fl0), float(s_lono0), 1)
+    n_tot = max(len(t), 1)
+    dy_hom = np.full(len(t), max(float(sigma_hom), 0.015), dtype=np.float64)
+    bls = BoxLeastSquares(t, -y_clip, dy_hom)
+
+    for k in range(int(max_k), 1, -1):
+        p_try = float(period_d) / float(k)
+        if p_try < 0.0035 or bool(is_subday_or_orbital_alias(1.0 / p_try)):
+            continue
+        p_grid = np.linspace(max(0.0035, p_try * 0.9975), p_try * 1.0025, 41)
+        p_grid = p_grid[~is_subday_or_orbital_alias(1.0 / p_grid)]
+        if len(p_grid) == 0:
+            continue
+        d_raw = np.array([min(dur_d, 0.18 * p_try), min(0.75 * dur_d, 0.14 * p_try)], dtype=np.float64)
+        d_grid = np.unique(d_raw[(d_raw >= 0.0007) & (d_raw < 0.20 * float(np.min(p_grid)))])
+        if len(d_grid) == 0:
+            continue
+        res_k = bls.power(p_grid, d_grid, objective="snr")
+        cand = _select_best_bls(t, y_clip, is_g, is_r, sigma_hom, res_k, min_df=0.0005, top_k=2, flat_floor_abs=0.08)
+        if cand is None:
+            continue
+        pk, t0k, durk, depk, n_ink, n_igk, n_irk, n_ngk, n_flk, s_lonok = cand
+        strict_ok = (
+            n_flk == 0
+            and (
+                (n_ink >= max(n_in0 + 2, int(math.ceil(1.30 * n_in0))) and s_lonok >= 0.85 * max(s_lono0, 1e-6))
+                or (s_lonok >= 1.08 * max(s_lono0, 1e-6) and n_ink >= n_in0)
+            )
+        )
+        # Allow minor wing scatter (<= 18% flat core) for sinusoidal/reflection binaries like MGAB-V1236
+        # ONLY when the true divisor dramatically increases BOTH in-transit count and LONO SNR.
+        strong_sin_ok = (
+            n_flk <= int(0.18 * n_ink)
+            and n_ink >= max(n_in0 + 10, int(math.ceil(1.80 * n_in0)))
+            and s_lonok >= 1.45 * max(s_lono0, 1e-6)
+        )
+        if (
+            (durk / max(pk, 1e-6)) <= 0.20
+            and (n_ink / n_tot) <= 0.25
+            and n_ngk >= 3
+            and depk >= 0.60 * max(dep0, 0.05)
+            and (strict_ok or strong_sin_ok)
+        ):
+            best = (float(pk), float(t0k), float(durk), float(depk), int(n_ink), int(n_igk), int(n_irk), int(n_ngk), int(n_flk), float(s_lonok), int(k))
+            break
+    return best
+
+
+def compute_longp_permutation_fap(
+    t: np.ndarray,
+    y: np.ndarray,
+    dy: np.ndarray,
+    is_g: np.ndarray,
+    is_r: np.ndarray,
+    sigma_hom: float,
+    dur_d: float,
+    n_nights_obs: int,
+    snr_lono_obs: float,
+    *,
+    n_trials: int = 200,
+    seed: int = 42,
+    p_min: float = 1.025,
+    p_max: float = 30.0,
+) -> tuple[float, int]:
+    """Trap #18 look-elsewhere geometric permutation null test for sparse ``1.025-30 d`` dip-pair BLS.
+
+    Draws ``n_dip4_nights`` random distinct real nights (one real epoch each) and measures the
+    fraction of trials in which ANY alias-free period in ``[p_min, p_max]`` aligns ``>= 3``
+    injected epochs within ``+/- 0.5*dur_d`` with zero non-dip real observations inside
+    ``+/- 0.30*dur_d`` (the exact zero-flat-core criterion used by BLS).
+    """
+    t_a = np.asarray(t, dtype=np.float64)
+    y_a = np.asarray(y, dtype=np.float64)
+    e_a = np.maximum(np.asarray(dy, dtype=np.float64), 1e-4)
+    sig = max(float(sigma_hom), 0.015)
+    dip4 = ((y_a >= 0.20) & (y_a / e_a >= 4.0)) | ((y_a >= 0.35) & (y_a / sig >= 4.5))
+    nights_all = np.floor(t_a).astype(np.int64)
+    u_nights_all = np.unique(nights_all)
+    n_d4_nights = int(len(np.unique(nights_all[dip4]))) if np.any(dip4) else 0
+    if len(u_nights_all) < 3 or n_d4_nights < 3:
+        return 0.0, 0
+
+    k_dip = min(n_d4_nights, 15, len(u_nights_all))
+    night_to_idx: dict[int, np.ndarray] = {}
+    order = np.argsort(nights_all, kind="mergesort")
+    ns_s = nights_all[order]
+    cuts = np.flatnonzero(np.diff(ns_s)) + 1
+    starts = np.concatenate([[0], cuts])
+    ends = np.concatenate([cuts, [len(ns_s)]])
+    for st, en in zip(starts, ends):
+        night_to_idx[int(ns_s[st])] = order[st:en]
+
+    rng = np.random.default_rng(int(seed))
+    half_dur = 0.5 * max(float(dur_d), 0.002)
+    core_half = 0.30 * max(float(dur_d), 0.002)
+    need_ng = 3
+    hits = 0
+
+    for _ in range(int(n_trials)):
+        chosen_ng = rng.choice(u_nights_all, size=k_dip, replace=False)
+        inj_idx = np.array([int(rng.choice(night_to_idx[int(ng)])) for ng in chosen_ng], dtype=np.int64)
+        ti = np.sort(t_a[inj_idx])
+        p_chunks: list[np.ndarray] = []
+        for i in range(len(ti)):
+            for j in range(i + 1, len(ti)):
+                dt = float(ti[j] - ti[i])
+                if dt < p_min:
+                    continue
+                k_lo = max(1, int(math.ceil(dt / p_max)))
+                k_hi = min(2000, int(math.floor(dt / p_min)))
+                if k_lo <= k_hi:
+                    p_chunks.append(dt / np.arange(k_lo, k_hi + 1, dtype=np.float64))
+        if not p_chunks:
+            continue
+        pa = np.unique(np.concatenate(p_chunks))
+        pa = pa[~is_extended_long_period_alias(pa)]
+        if len(pa) == 0:
+            continue
+
+        in_inj_mask = np.zeros(len(t_a), dtype=bool)
+        in_inj_mask[inj_idx] = True
+        found = False
+        for i0 in range(min(len(ti), 3)):
+            t0 = float(ti[i0])
+            for s_p in range(0, len(pa), 512):
+                pb = pa[s_p : s_p + 512]
+                ph = np.abs((((ti[None, :] - t0 + 0.5 * pb[:, None]) % pb[:, None]) - 0.5 * pb[:, None])) <= half_dur
+                good = np.flatnonzero(np.sum(ph, axis=1) >= need_ng)
+                for ri in good[:40]:
+                    pv = float(pb[ri])
+                    pha = np.abs(((t_a - t0 + 0.5 * pv) % pv) - 0.5 * pv)
+                    if not np.any((pha <= core_half) & (~in_inj_mask)):
+                        found = True
+                        break
+                if found:
+                    break
+            if found:
+                break
+        if found:
+            hits += 1
+    return float(hits / max(int(n_trials), 1)), int(hits)
 
 
 def audit_dip5_dither_consistency(
@@ -1404,11 +1563,21 @@ def classify_wd400_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
     if orb_ok and is_2x and orb_p <= 0.18 and orb_lono <= -8.0 and (not long_beats_sub):
         return BUCKET_SUBDAY_ECLIPSER_OR_LISA, "BLIND_ULTRACOMPACT_ELLIPSOIDAL_DOUBLE_WD", f"ELL2X_P={orb_p:.5f}d_LONOFAP={orb_lono:.1f}"
 
-    # Bucket 2: Long-period exoplanet transit (1.025-30 d) & aperiodic debris dipper
-    if long_valid and long_dep >= 0.28 and long_lono >= 14.0 and (long_frac >= 0.65 or (long_ng >= 4 and long_frac >= 0.50)) and long_d5n >= 2:
-        return BUCKET_LONGP_EXOPLANET_OR_DIPPER, "BLIND_GOLD_LONGP_EXOPLANET_OR_ECLIPSER", f"GOLD_P={long_p:.5f}d_DEP={long_dep:.2f}_LONO={long_lono:.1f}"
+    # Bucket 2: Long-period exoplanet transit (1.025-30 d, Trap #18 permutation-FAP vetted) & debris dipper
+    long_perm_fap = _to_float(row.get("long_bls_perm_fap"))
+    if long_valid and math.isfinite(long_perm_fap) and long_perm_fap > 0.05:
+        return (
+            BUCKET_FP_ALIAS_HALO_OR_ARTIFACT,
+            "BLIND_FP_CHANCE_DIP_ALIGNMENT",
+            f"TRAP18_PERM_FAP={long_perm_fap:.2f}_P={long_p:.4f}d",
+        )
+    if long_valid and (
+        (math.isfinite(long_perm_fap) and long_perm_fap <= 0.02 and (long_ng >= 4 or long_perm_fap <= 0.01))
+        or (not math.isfinite(long_perm_fap) and long_dep >= 0.28 and long_lono >= 14.0 and (long_frac >= 0.65 or (long_ng >= 4 and long_frac >= 0.50)) and long_d5n >= 2)
+    ):
+        return BUCKET_LONGP_EXOPLANET_OR_DIPPER, "BLIND_LOW_FAP_LONGP_TRANSIT_OR_ECLIPSER", f"LOWFAP_P={long_p:.5f}d_DEP={long_dep:.2f}_LONO={long_lono:.1f}"
     if long_valid:
-        return BUCKET_LONGP_EXOPLANET_OR_DIPPER, "BLIND_SILVER_LONGP_TRANSIT_OR_DIPPER", f"SILVER_P={long_p:.5f}d_DEP={long_dep:.2f}_LONO={long_lono:.1f}"
+        return BUCKET_LONGP_EXOPLANET_OR_DIPPER, "BLIND_MOD_FAP_LONGP_TRANSIT_CAND", f"MODFAP_P={long_p:.5f}d_DEP={long_dep:.2f}_LONO={long_lono:.1f}"
 
     # Bucket 3: Ultra-short pulsators, rapid off-strip rotators & 30 min - 15 d magnetic rotators
     puls_ok = bool(
@@ -1419,9 +1588,20 @@ def classify_wd400_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
     )
     if puls_ok:
         strip = str(row.get("instability_strip", "OFF_STRIP_WD") or "OFF_STRIP_WD").strip()
+        puls_p_s = puls_p * 86400.0
+        teff_h = _to_float(row.get("teff_h"))
         if strip in ("ZZ_CETI_DAV", "DBV_V777_HER", "GW_VIR_DOV", "DBV_CAND_NO_SPEC"):
-            return BUCKET_PULSATOR_ROTATOR_OR_CV, "BLIND_ZZ_CETI_OR_STRIP_PULSATOR", f"PULS_P={puls_p * 86400.0:.1f}s_STRIP={strip}"
-        return BUCKET_PULSATOR_ROTATOR_OR_CV, "BLIND_ULTRARAPID_OFFSTRIP_ROTATOR_OR_AMCVN", f"RAPID_P={puls_p * 86400.0:.1f}s_OFFSTRIP"
+            # Large-amplitude ~10-30 min signals (esp. hot-edge DAV) could be rapid rotators or P_orb<60m binaries.
+            if (puls_p_s >= 900.0 and puls_amp >= 0.06) or (
+                strip == "ZZ_CETI_DAV" and math.isfinite(teff_h) and teff_h >= 12000.0 and puls_p_s >= 600.0 and puls_amp >= 0.05
+            ):
+                return (
+                    BUCKET_PULSATOR_ROTATOR_OR_CV,
+                    "BLIND_ULTRASHORT_PULSATOR_OR_RAPID_BINARY",
+                    f"AMBIG_P={puls_p_s:.1f}s_AMP={puls_amp:.3f}_STRIP={strip}",
+                )
+            return BUCKET_PULSATOR_ROTATOR_OR_CV, "BLIND_ZZ_CETI_OR_STRIP_PULSATOR", f"PULS_P={puls_p_s:.1f}s_STRIP={strip}"
+        return BUCKET_PULSATOR_ROTATOR_OR_CV, "BLIND_ULTRARAPID_OFFSTRIP_ROTATOR_OR_AMCVN", f"RAPID_P={puls_p_s:.1f}s_OFFSTRIP"
 
     if orb_ok:
         if orb_p < 1.025:

@@ -26,11 +26,12 @@ SIDEREAL_FREQ_INV_DAY = 1.002737909350795
 SYNODIC_MONTH_D = 29.530588
 SAFE_NA_VALUES = ["", "null", "NULL", "nan", "NaN"]
 
-# Exact SI constants for Keplerian mass function and orbital geometry.
+# Exact SI constants for Keplerian mass function, orbital geometry & RVS 860 nm Planck ratio.
 _GM_SUN_SI = 1.32712440018e20
 _RSUN_M = 6.957e8
 _AU_M = 1.495978707e11
 _SEC_PER_DAY = 86400.0
+_HC_OVER_LAMBDA_KB_860NM = 1.43877688e7 / 860.0  # K (hc / (lambda * k_B) at Gaia RVS 860 nm)
 
 # Final 5-bucket classification constants for Color #17.
 BUCKET_DORMANT_REMNANT = "DORMANT_COMPACT_REMNANT_BH_NS_WD_CANDIDATE"
@@ -221,6 +222,56 @@ def expected_ms_luminosity_lsun(mass_msun: float) -> float:
     return float(32000.0 * (m / 20.0))
 
 
+def expected_ms_radius_rsun(mass_msun: float) -> float:
+    """Return canonical main-sequence radius ``R(M)`` in solar units."""
+    m = _to_float(mass_msun)
+    if not math.isfinite(m) or m <= 0.0:
+        return float("nan")
+    return float(m ** 0.80) if m <= 1.0 else float(m ** 0.57)
+
+
+def expected_ms_teff_k(mass_msun: float) -> float:
+    """Return canonical main-sequence effective temperature via Stefan-Boltzmann (K)."""
+    lum = expected_ms_luminosity_lsun(mass_msun)
+    rad = expected_ms_radius_rsun(mass_msun)
+    if not (math.isfinite(lum) and math.isfinite(rad) and rad > 0.0):
+        return float("nan")
+    return float(min(max(5772.0 * ((lum / (rad * rad)) ** 0.25), 2500.0), 45000.0))
+
+
+def planck_ratio_860nm(teff2_k: float, teff1_k: float) -> float:
+    """Return blackbody surface-brightness ratio ``B_860(T2) / B_860(T1)`` at Gaia RVS 860 nm."""
+    t2 = _to_float(teff2_k)
+    t1 = _to_float(teff1_k)
+    if not (math.isfinite(t2) and math.isfinite(t1) and t2 > 500.0 and t1 > 500.0):
+        return float("nan")
+    x1 = min(max(_HC_OVER_LAMBDA_KB_860NM / t1, 1e-4), 50.0)
+    x2 = min(max(_HC_OVER_LAMBDA_KB_860NM / t2, 1e-4), 50.0)
+    return float(math.expm1(x1) / math.expm1(x2))
+
+
+def estimate_bc_g(bprp0: float) -> float:
+    """Empirical Gaia ``G``-band bolometric correction ``BC_G`` for cool giants/dwarfs (mag)."""
+    c = _to_float(bprp0)
+    if not math.isfinite(c):
+        return 0.0
+    if c <= 0.80:
+        return -0.05
+    return float(max(-2.0, min(0.05, -0.05 - 0.35 * ((c - 0.80) ** 2))))
+
+
+def estimate_teff_from_bprp0(bprp0: float) -> float:
+    """Smooth empirical ``(BP-RP)_0 -> Teff`` fallback (K) when GSP-Phot ``Teff`` is missing."""
+    c = _to_float(bprp0)
+    if not math.isfinite(c):
+        return float("nan")
+    cc = min(max(c, -0.4), 3.0)
+    denom = 0.4929 + 0.5092 * cc - 0.0353 * (cc * cc)
+    if denom <= 0.05:
+        return 12000.0
+    return float(min(max(5040.0 / denom, 3300.0), 12000.0))
+
+
 def _invert_ms_mass_from_lum(lum_lsun: float) -> float:
     """Invert canonical main-sequence ``L(M)`` relation, clipped to ``[0.18, 8.0] Msun``."""
     lum = max(_to_float(lum_lsun), 1e-4)
@@ -318,19 +369,29 @@ def estimate_primary_parameters(row: dict[str, Any]) -> dict[str, Any]:
     else:
         m1, m1_src = 1.00, "DEFAULT_1P0"
 
+    has_flame_params = bool(
+        math.isfinite(l_fl) and (1e-4 <= l_fl <= 1e6) and math.isfinite(teff) and teff > 1500.0
+    )
     if math.isfinite(l_fl) and 1e-4 <= l_fl <= 1e6:
-        l1 = float(l_fl)
+        l1, l1_src = float(l_fl), "FLAME"
     elif math.isfinite(mg0):
-        l1 = float(10.0 ** (0.4 * (4.67 - mg0)))
+        bc_g = estimate_bc_g(bprp0)
+        l1, l1_src = float(10.0 ** (0.4 * (4.74 - (mg0 + bc_g)))), "MG0_BCG_NO_FLAME"
     elif evol == "GIANT_OR_SUBGIANT":
-        l1 = 40.0
+        l1, l1_src = 40.0, "DEFAULT_GIANT"
     else:
-        l1 = expected_ms_luminosity_lsun(m1)
+        l1, l1_src = expected_ms_luminosity_lsun(m1), "DEFAULT_MS"
+
+    if math.isfinite(teff) and teff > 1500.0:
+        teff1_eff = float(teff)
+    else:
+        teff_fb = estimate_teff_from_bprp0(bprp0)
+        teff1_eff = teff_fb if math.isfinite(teff_fb) else (4500.0 if evol == "GIANT_OR_SUBGIANT" else 5800.0)
 
     if math.isfinite(r_fl) and 0.08 <= r_fl <= 600.0:
         r1 = float(r_fl)
-    elif math.isfinite(l1) and math.isfinite(teff) and teff > 1500.0:
-        r1 = float(math.sqrt(max(l1, 1e-5)) * ((5772.0 / teff) ** 2))
+    elif math.isfinite(l1) and math.isfinite(teff1_eff) and teff1_eff > 1500.0:
+        r1 = float(math.sqrt(max(l1, 1e-5)) * ((5772.0 / teff1_eff) ** 2))
     elif evol == "GIANT_OR_SUBGIANT":
         r1 = 8.0
     else:
@@ -358,11 +419,19 @@ def estimate_primary_parameters(row: dict[str, Any]) -> dict[str, Any]:
         if (math.isfinite(m2_lo) and math.isfinite(l1))
         else float("nan")
     )
-    single_ms_ruled_out = bool(
-        math.isfinite(m2_lo)
-        and math.isfinite(l2_ms_over_l1)
-        and m2_lo > 1.05 * m1
-        and l2_ms_over_l1 >= 1.25
+    if math.isfinite(m2_lo) and math.isfinite(r1) and r1 > 0.0 and math.isfinite(teff1_eff):
+        r2_ms = expected_ms_radius_rsun(m2_lo)
+        teff2_ms = expected_ms_teff_k(m2_lo)
+        b_ratio = planck_ratio_860nm(teff2_ms, teff1_eff)
+        f2_rvs860 = float(((r2_ms / max(r1, 0.05)) ** 2) * b_ratio) if (math.isfinite(r2_ms) and math.isfinite(b_ratio)) else float("nan")
+    else:
+        f2_rvs860 = float("nan")
+
+    single_ms_ruled_out_bol = bool(
+        math.isfinite(m2_lo) and math.isfinite(l2_ms_over_l1) and m2_lo > 1.05 * m1 and l2_ms_over_l1 >= 1.25
+    )
+    single_ms_ruled_out_rvs860 = bool(
+        has_flame_params and math.isfinite(m2_lo) and math.isfinite(f2_rvs860) and m2_lo > 1.05 * m1 and f2_rvs860 >= 1.0
     )
 
     return {
@@ -374,6 +443,9 @@ def estimate_primary_parameters(row: dict[str, Any]) -> dict[str, Any]:
         "mg0": mg0,
         "bprp0": bprp0,
         "primary_evol_class": evol,
+        "has_flame_params": has_flame_params,
+        "l1_source": l1_src,
+        "teff1_eff_k": teff1_eff,
         "m1_est_msun": m1,
         "m1_source": m1_src,
         "r1_est_rsun": r1,
@@ -387,7 +459,10 @@ def estimate_primary_parameters(row: dict[str, Any]) -> dict[str, Any]:
         "roche_fill_peri": roche_fill,
         "astrom_wobble_mas_est": wobble_mas,
         "l2_ms_over_l1": l2_ms_over_l1,
-        "single_ms_companion_ruled_out": single_ms_ruled_out,
+        "f2_ms_over_f1_rvs860": f2_rvs860,
+        "single_ms_ruled_out_bol": single_ms_ruled_out_bol,
+        "single_ms_ruled_out_rvs860": single_ms_ruled_out_rvs860,
+        "single_ms_companion_ruled_out": single_ms_ruled_out_rvs860,
     }
 
 
@@ -1368,7 +1443,11 @@ def classify_sb1_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
     roche_fill = _to_float(row.get("roche_fill_peri"))
     single_ms_out = _is_true(row.get("single_ms_companion_ruled_out"))
     l2_ratio = _to_float(row.get("l2_ms_over_l1"))
-    giant_lum_ok = (evol == "MAIN_SEQUENCE_OR_TURN_OFF") or (math.isfinite(l2_ratio) and l2_ratio >= 0.50)
+    f2_rvs = _to_float(row.get("f2_ms_over_f1_rvs860"))
+    has_flame = _is_true(row.get("has_flame_params")) if "has_flame_params" in row else True
+    # Use Gaia RVS 860 nm flux ratio (falls back to bolometric only when legacy row omits f2_ms_over_f1_rvs860).
+    glare_ratio = f2_rvs if math.isfinite(f2_rvs) else (float("nan") if "f2_ms_over_f1_rvs860" in row else l2_ratio)
+    giant_lum_ok = (evol == "MAIN_SEQUENCE_OR_TURN_OFF") or (math.isfinite(glare_ratio) and glare_ratio >= 0.50)
 
     ellip_locked = (
         math.isfinite(flono) and flono <= -8.0 and math.isfinite(fs2) and fs2 >= 5.5
@@ -1384,11 +1463,13 @@ def classify_sb1_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
     if quiet_detached and math.isfinite(m2_lo):
         if m2_lo >= 1.35 and (evol == "MAIN_SEQUENCE_OR_TURN_OFF" or m2_lo >= 2.20):
             if giant_lum_ok:
+                if evol != "MAIN_SEQUENCE_OR_TURN_OFF" and not has_flame:
+                    return BUCKET_DORMANT_REMNANT, "BLIND_DORMANT_BH_OR_NS_NO_FLAME_UNCONSTRAINED", f"NO_FLAME_F2F1_860={glare_ratio:.3f}_M2LO={m2_lo:.2f}"
                 return BUCKET_DORMANT_REMNANT, "BLIND_DORMANT_BH_OR_NS_DETACHED", f"DETACHED_M2LO={m2_lo:.2f}_EVOL={evol}"
             return (
                 BUCKET_ECLIPSING_OR_LUMINOUS,
                 "BLIND_LUMINOUS_GIANT_CAN_HIDE_MS_COMPANION",
-                f"GLARE_L2L1={l2_ratio:.3f}_M2LO={m2_lo:.2f}",
+                f"RVS860_GLARE_F2F1={glare_ratio:.3f}_M2LO={m2_lo:.2f}",
             )
         if evol == "MAIN_SEQUENCE_OR_TURN_OFF" and single_ms_out and m2_lo >= 0.85:
             return BUCKET_DORMANT_REMNANT, "BLIND_DORMANT_MASSIVE_WD_OR_NS_MS_HOST", f"DARK_WD_NS_M2LO={m2_lo:.2f}"
@@ -1399,11 +1480,13 @@ def classify_sb1_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
         and (evol == "MAIN_SEQUENCE_OR_TURN_OFF" or m2_lo >= 2.20)
     ):
         if giant_lum_ok:
+            if evol != "MAIN_SEQUENCE_OR_TURN_OFF" and not has_flame:
+                return BUCKET_DORMANT_REMNANT, "BLIND_DORMANT_BH_OR_NS_NO_FLAME_UNCONSTRAINED", f"NO_FLAME_ELLIP_F2F1_860={glare_ratio:.3f}_M2LO={m2_lo:.2f}"
             return BUCKET_DORMANT_REMNANT, "BLIND_ELLIPSOIDAL_COMPACT_REMNANT", f"ELLIP_M2LO={m2_lo:.2f}_EVOL={evol}"
         return (
             BUCKET_ECLIPSING_OR_LUMINOUS,
             "BLIND_LUMINOUS_GIANT_CAN_HIDE_MS_COMPANION",
-            f"GLARE_L2L1={l2_ratio:.3f}_M2LO={m2_lo:.2f}",
+            f"RVS860_GLARE_F2F1={glare_ratio:.3f}_M2LO={m2_lo:.2f}",
         )
 
     if ellip_locked or (orb_ok and ztf_confirms):

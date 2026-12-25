@@ -143,6 +143,7 @@ def main() -> None:
         "BLIND_DORMANT_BH_OR_NS_DETACHED": 0,
         "BLIND_ELLIPSOIDAL_COMPACT_REMNANT": 1,
         "BLIND_DORMANT_MASSIVE_WD_OR_NS_MS_HOST": 2,
+        "BLIND_DORMANT_BH_OR_NS_NO_FLAME_UNCONSTRAINED": 3,
     }
     tap_in["_tr"] = tap_in["blind_class"].map(tier_ord).fillna(9)
     tap_in["_m2lo"] = pd.to_numeric(tap_in["m2_min_1sig_lo_msun"], errors="coerce").fillna(0.0)
@@ -193,6 +194,11 @@ def main() -> None:
             "m1_source": _clean_s(r.get("m1_source")),
             "m2_min_msun": _rn("m2_min_msun", 2),
             "m2_min_1sig_lo_msun": _rn("m2_min_1sig_lo_msun", 2),
+            "l1_source": _clean_s(r.get("l1_source")),
+            "has_flame_params": bool(str(r.get("has_flame_params", "")).strip().lower() in ("true", "1", "1.0")),
+            "teff1_eff_k": _rn("teff1_eff_k", 0),
+            "l2_ms_over_l1": _rn("l2_ms_over_l1", 3),
+            "f2_ms_over_f1_rvs860": _rn("f2_ms_over_f1_rvs860", 3),
             "roche_fill_peri": _rn("roche_fill_peri", 3),
             "blind_class": _clean_s(r.get("blind_class")),
             "t0_min_bjd_tdb": _rn("t0_min_bjd_tdb", 5),
@@ -220,8 +226,15 @@ def main() -> None:
         "n_tier1a_bh_ns_detached": int((df["blind_class"] == "BLIND_DORMANT_BH_OR_NS_DETACHED").sum()),
         "n_tier1b_massive_wd_ns_ms": int((df["blind_class"] == "BLIND_DORMANT_MASSIVE_WD_OR_NS_MS_HOST").sum()),
         "n_tier1c_ellipsoidal_remnant": int((df["blind_class"] == "BLIND_ELLIPSOIDAL_COMPACT_REMNANT").sum()),
+        "n_tier1d_no_flame_unconstrained": int((df["blind_class"] == "BLIND_DORMANT_BH_OR_NS_NO_FLAME_UNCONSTRAINED").sum()),
+        "n_dark_remnant_flame_verified": int(
+            (remnants["has_flame_params"].astype(str).str.lower().isin(["true", "1", "1.0"])).sum()
+        ),
         "n_strict_single_ms_ruled_out": int(
-            remnants["single_ms_companion_ruled_out"].astype(str).str.lower().isin(["true", "1", "1.0"]).sum()
+            remnants["single_ms_ruled_out_rvs860"].astype(str).str.lower().isin(["true", "1", "1.0"]).sum()
+        ),
+        "n_strict_single_ms_ruled_out_bol": int(
+            remnants["single_ms_ruled_out_bol"].astype(str).str.lower().isin(["true", "1", "1.0"]).sum()
         ),
         "n_luminous_giant_glare_vetoed": int((df["blind_class"] == "BLIND_LUMINOUS_GIANT_CAN_HIDE_MS_COMPANION").sum()),
         "n_trap16_pulsator_mimics": int((df["blind_class"] == "BLIND_PULSATOR_RV_ORBIT_MIMIC").sum()),

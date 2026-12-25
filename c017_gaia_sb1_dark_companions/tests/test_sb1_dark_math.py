@@ -86,7 +86,7 @@ def test_single_ms_companion_ruled_out_ms_vs_giant() -> None:
         "gaia_per_d": 45.0, "gaia_k1_kms": 55.0, "gaia_ecc": 0.2,
         "gaia_e_per_d": 0.05, "gaia_e_k1_kms": 1.0, "gaia_e_ecc": 0.01,
         "parallax": 2.0, "parallax_error": 0.05, "phot_g_mean_mag": 13.17,
-        "bp_rp": 0.80, "logg_gspphot": 4.4, "mass_flame": 1.0, "lum_flame": 1.0, "rad_flame": 1.0,
+        "bp_rp": 0.80, "logg_gspphot": 4.4, "teff_gspphot": 5772.0, "mass_flame": 1.0, "lum_flame": 1.0, "rad_flame": 1.0,
     })
     assert ms["primary_evol_class"] == "MAIN_SEQUENCE_OR_TURN_OFF"
     assert ms["single_ms_companion_ruled_out"] is True
@@ -487,3 +487,42 @@ def test_distant_high_snr_supergiant_parallax_not_dropped() -> None:
     assert math.isfinite(phys["mg0"]) and phys["mg0"] < -4.5
     assert phys["m1_source"] == "SUPERGIANT_LUM"
     assert phys["m1_est_msun"] > 3.5
+
+
+def test_rvs860_planck_glare_veto_and_no_flame_split() -> None:
+    """RVS 860 nm Planck ratio drops sharply for hot MS companions behind cool giants."""
+    from sb1_dark_math import estimate_bc_g, planck_ratio_860nm
+    # Hot 18 kK B-star vs 7 kK yellow supergiant has much smaller contrast at 860 nm than bolometric.
+    assert 4.0 < planck_ratio_860nm(18370.0, 7016.0) < 9.0
+    assert estimate_bc_g(1.85) < estimate_bc_g(0.50)
+
+    # Giant with bolometric L2/L1 = 0.61 but RVS 860 nm F2/F1 = 0.09 must be demoted to Bucket 2.
+    base = {
+        "halo_class": "CLEAN",
+        "phot_g_mean_mag": 13.0,
+        "n_ztf_tot": 400,
+        "gaia_per_d": 457.0,
+        "gaia_ecc": 0.1,
+        "gaia_n_rv": 22,
+        "gaia_signi": 24.0,
+        "f_mass_snr": 12.0,
+        "primary_evol_class": "GIANT_OR_SUBGIANT",
+        "m2_min_1sig_lo_msun": 5.86,
+        "roche_fill_peri": 0.10,
+        "max_oid_offset_mag": 0.01,
+        "max_bright_mag_3rd": 0.03,
+        "chi2_trim_comb": 1.1,
+        "l2_ms_over_l1": 0.61,
+        "f2_ms_over_f1_rvs860": 0.091,
+        "has_flame_params": True,
+    }
+    assert classify_sb1_candidate(base)[:2] == (
+        BUCKET_ECLIPSING_OR_LUMINOUS,
+        "BLIND_LUMINOUS_GIANT_CAN_HIDE_MS_COMPANION",
+    )
+    # Giant passing F2/F1_860 >= 0.50 WITHOUT FLAME is flagged NO_FLAME_UNCONSTRAINED.
+    no_flame = {**base, "f2_ms_over_f1_rvs860": 0.78, "has_flame_params": False}
+    assert classify_sb1_candidate(no_flame)[:2] == (
+        BUCKET_DORMANT_REMNANT,
+        "BLIND_DORMANT_BH_OR_NS_NO_FLAME_UNCONSTRAINED",
+    )
