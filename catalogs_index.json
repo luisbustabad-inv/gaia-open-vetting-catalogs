@@ -5,11 +5,11 @@
   "orcid": "0009-0007-7015-0353",
   "license_code": "MIT",
   "license_data": "CC-BY-4.0",
-  "total_catalogs": 19,
-  "total_unit_tests": 348,
-  "unique_audited_stars": 159988,
-  "star_catalog_audits": 164259,
-  "traps_documented": 18,
+  "total_catalogs": 20,
+  "total_unit_tests": 384,
+  "unique_audited_stars": 169554,
+  "star_catalog_audits": 173840,
+  "traps_documented": 19,
   "catalogs": [
     {
       "color": 1,
@@ -202,12 +202,12 @@
       "id": "c015",
       "directory": "c015_wd_exoplanet_transit_sweep",
       "title": "0-200 pc WD Blind 1.025-30 d Exoplanet Transit & Rotator Sweep",
-      "version": "1.0",
+      "version": "1.1",
       "sample_size": 48487,
-      "status": "published",
+      "status": "v1.1_ready_for_zenodo",
       "zenodo_doi": "10.5281/zenodo.25595970",
       "zenodo_concept_doi": "10.5281/zenodo.25595969",
-      "unit_tests": 19,
+      "unit_tests": 20,
       "readme_path": "c015_wd_exoplanet_transit_sweep/README.md",
       "reuses_sample_from": [
         "c008",
@@ -219,12 +219,12 @@
       "id": "c016",
       "directory": "c016_hotsd_compact_binaries",
       "title": "Confirmed Hot Subdwarfs (sdB/sdOB/sdO) Multi-Engine & GW-Progenitor Audit",
-      "version": "1.0",
+      "version": "1.1",
       "sample_size": 5226,
-      "status": "published",
+      "status": "v1.1_ready_for_zenodo",
       "zenodo_doi": "10.5281/zenodo.25600141",
       "zenodo_concept_doi": "10.5281/zenodo.25600140",
-      "unit_tests": 24,
+      "unit_tests": 27,
       "readme_path": "c016_hotsd_compact_binaries/README.md"
     },
     {
@@ -263,8 +263,21 @@
       "status": "draft_ready_for_zenodo",
       "zenodo_doi": null,
       "zenodo_concept_doi": null,
-      "unit_tests": 30,
+      "unit_tests": 36,
       "readme_path": "c019_hotsd_candidates_megasweep/README.md"
+    },
+    {
+      "color": 20,
+      "id": "c020",
+      "directory": "c020_dr4_exoplanet_transit_vetting",
+      "title": "First Gaia DR4 Catalog - Exoplanet Candidates (gaia_exoplanet_candidates)",
+      "version": "1.0",
+      "sample_size": 9581,
+      "status": "draft_ready_for_zenodo",
+      "zenodo_doi": null,
+      "zenodo_concept_doi": null,
+      "unit_tests": 26,
+      "readme_path": "c020_dr4_exoplanet_transit_vetting/README.md"
     }
   ]
 }

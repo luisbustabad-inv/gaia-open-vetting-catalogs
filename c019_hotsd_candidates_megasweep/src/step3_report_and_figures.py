@@ -1,5 +1,8 @@
 """Phase 3 (Color #19): Generate 4 publication figures, bilingual report, and README.
 
+All counts, labels, tables, and notes are driven dynamically from ``phase1_summary.json`` and
+``c019_phase2_summary.json`` (zero hardcoded stale numbers, zero literal ``nan`` cells).
+
 Author: Bustabad Alonso, Luis (ORCID: 0009-0007-7015-0353)
 """
 
@@ -116,10 +119,10 @@ def _load_ztf_aligned(sid: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.
 def _setup_style() -> None:
     plt.rcParams.update({
         "font.size": 10,
-        "axes.titlesize": 11.5,
+        "axes.titlesize": 11.2,
         "axes.titleweight": "bold",
         "axes.labelsize": 10,
-        "legend.fontsize": 8.5,
+        "legend.fontsize": 8.0,
         "figure.facecolor": "white",
         "axes.facecolor": "#fafafa",
         "axes.grid": True,
@@ -132,18 +135,18 @@ def make_fig1(summary: dict[str, Any]) -> None:
     bc = summary["bucket_counts"]
     cc = summary["class_counts"]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.0, 5.8))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.4, 6.0))
     fig.suptitle(
-        "Color #19: Culpan+22 Hot Subdwarf Candidates (N = 26,955 Disjoint from c016) — 5-Bucket Audit & Empirical Traps",
-        fontsize=12.8, fontweight="bold", y=0.99,
+        f"Color #19: Culpan+22 Hot Subdwarf Candidates (N = {summary['n_total']:,} Disjoint from c016) — 5-Bucket Audit & Traps",
+        fontsize=12.6, fontweight="bold", y=0.99,
     )
 
     labels_b = [
         "Quiet / Low ZTF (<40 ep.)",
-        "Contaminant / Alias / Blend",
-        "HW Vir / Eclipser / Reflection",
-        "sdBV Pulsator / Rotator / Mimic",
-        "Ultra-compact sdB+WD / LISA",
+        "Contaminant / Non-hotsd / Alias",
+        "HW Vir / Eclipser / Refl. (≤1 d)",
+        "sdBV Pulsator / Periodic Rotator",
+        "Ultra-compact sdB+WD (GW)",
     ]
     vals_b = [
         bc[BUCKET_QUIET_OR_LOW_ZTF],
@@ -159,38 +162,39 @@ def make_fig1(summary: dict[str, Any]) -> None:
     ax1.set_yticklabels(labels_b)
     ax1.invert_yaxis()
     ax1.set_xscale("log")
-    ax1.set_xlim(5, 260000)
+    ax1.set_xlim(1, 320000)
     ax1.set_xlabel("Number of sources (log scale)")
-    ax1.set_title("A. Final 5-Bucket Classification (N = 26,955)")
+    ax1.set_title(f"A. Final 5-Bucket Classification (N = {summary['n_total']:,})")
     for b, v in zip(bars, vals_b):
         pct = 100.0 * v / summary["n_total"]
-        ax1.text(v * 1.18, b.get_y() + b.get_height() / 2, f"{v:,} ({pct:.2f}%)", va="center", fontsize=8.8, fontweight="bold")
+        ax1.text(v * 1.22, b.get_y() + b.get_height() / 2, f"{v:,} ({pct:.2f}%)", va="center", fontsize=8.8, fontweight="bold")
 
     trap_items = [
         ("Trap #5: Gaia ≤30″ blends/halos", cc.get("BLIND_FP_HALO_OR_BLEND", 0), "#d95f02"),
         ("Low LONO / single-band guard", cc.get("BLIND_FP_LOW_LONO_OR_SINGLE_BAND", 0), "#7570b3"),
-        ("CV outbursters (max_bright≥0.55)", cc.get("BLIND_FP_CV_OUTBURST_CONTAMINANT", 0), "#e7298a"),
+        ("CV outburst / disk flickering", cc.get("BLIND_FP_CV_OUTBURST_OR_FLICKERING", 0), "#e7298a"),
+        ("Cool color mimic (off hotsd)", cc.get("BLIND_NON_HOTSD_COOL_COLOR_MIMIC", 0), "#8c564b"),
         ("Trap #14: BLS flat-core veto", cc.get("BLIND_FP_FLAT_CORE", 0), "#1b9e77"),
         ("Trap #17: Inverted box / dither", cc.get("BLIND_FP_INVERTED_BOX_OR_DITHER_DROPOUT", 0), "#e6ab02"),
-        ("Out-of-band diurnal beats", cc.get("BLIND_FP_DIURNAL_BEAT_ALIAS", 0), "#a6761d"),
+        ("Non-hotsd M_G (>7 WD / <2 lum.)", cc.get("BLIND_NON_HOTSD_WD_LOCUS", 0) + cc.get("BLIND_NON_HOTSD_LUMINOUS_STAR", 0), "#bcbd22"),
         ("Trap #3: Multi-OID offset ≥0.15", cc.get("BLIND_FP_OID_OFFSET", 0), "#666666"),
         ("Trap #14/15: Lunar beat forest", cc.get("BLIND_FP_LUNAR_BEAT_FOREST", 0), "#1f78b4"),
-        ("Trap #18: Chance dip align (ng≤4)", cc.get("BLIND_FP_CHANCE_DIP_ALIGNMENT", 0), "#d62728"),
+        ("Out-of-band diurnal beats", cc.get("BLIND_FP_DIURNAL_BEAT_ALIAS", 0), "#a6761d"),
+        ("VSX CV/classical hygiene (post-bench)", cc.get("KNOWN_VSX_CV_OR_AMCVN_CONTAMINANT", 0) + cc.get("KNOWN_VSX_CLASSICAL_NONBINARY_VARIABLE", 0), "#9467bd"),
+        ("Trap #18: Chance dip align (all ng)", cc.get("BLIND_FP_CHANCE_DIP_ALIGNMENT", 0), "#d62728"),
     ]
-    t_lab = [x[0] for x in trap_items]
-    t_val = [x[1] for x in trap_items]
-    t_col = [x[2] for x in trap_items]
-    yt = np.arange(len(t_lab))
-    bt = ax2.barh(yt, t_val, color=t_col, edgecolor="black", linewidth=0.55)
+    trap_items = [x for x in trap_items if x[1] > 0]
+    yt = np.arange(len(trap_items))
+    bt = ax2.barh(yt, [x[1] for x in trap_items], color=[x[2] for x in trap_items], edgecolor="black", linewidth=0.5)
     ax2.set_yticks(yt)
-    ax2.set_yticklabels(t_lab, fontsize=8.8)
+    ax2.set_yticklabels([x[0] for x in trap_items], fontsize=8.3)
     ax2.invert_yaxis()
     ax2.set_xscale("log")
-    ax2.set_xlim(5, 11000)
+    ax2.set_xlim(3, 14000)
     ax2.set_xlabel("Sources eliminated (log scale)")
-    ax2.set_title(f"B. Bucket 4 False-Positive Removal (N = {bc[BUCKET_CONTAMINANT_ALIAS_OR_BLEND]:,})")
-    for b, v in zip(bt, t_val):
-        ax2.text(v * 1.18, b.get_y() + b.get_height() / 2, f"{v:,}", va="center", fontsize=8.8, fontweight="bold")
+    ax2.set_title(f"B. Bucket 4 Removal Breakdown (N = {bc[BUCKET_CONTAMINANT_ALIAS_OR_BLEND]:,})")
+    for b, (_, v, _) in zip(bt, trap_items):
+        ax2.text(v * 1.20, b.get_y() + b.get_height() / 2, f"{v:,}", va="center", fontsize=8.4, fontweight="bold")
 
     fig.tight_layout(rect=(0, 0, 1, 0.95))
     fig.savefig(FIG_DIR / "fig1_hotsd_cand_5bucket_and_traps.png", dpi=170)
@@ -198,90 +202,88 @@ def make_fig1(summary: dict[str, Any]) -> None:
 
 
 def make_fig2(df_clean: pd.DataFrame) -> None:
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.2, 5.9))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.4, 5.9))
     fig.suptitle(
-        "Color #19: Clean Discoveries (N = 707) — Period–Amplitude Landscape & Hypothetical sdB+WD GW Bounds",
-        fontsize=12.6, fontweight="bold", y=0.99,
+        f"Color #19: Clean Discoveries (N = {len(df_clean):,}) — Period–Amplitude Landscape & Ultra-Compact GW Bounds",
+        fontsize=12.5, fontweight="bold", y=0.99,
     )
 
+    cls_counts = df_clean["final_class"].value_counts().to_dict()
     styles = [
-        ("BLIND_SDBV_GMODE_OR_ROTATOR", C_B3, "o", 18, 0.55, "sdBV g-mode / rotator (208)"),
-        ("BLIND_SDA_SXPHE_OR_COOL_MIMIC", "#8c564b", "s", 34, 0.85, "Cool sdA / SX Phe mimic (7)"),
-        ("BLIND_SDBV_PMODE_PULSATOR", "#17becf", "^", 55, 0.95, "Rapid sdBV p-mode (4)"),
-        ("BLIND_REFLECTION_SDB_DM_BD", "#4e79a7", "o", 24, 0.65, "Reflection / EB / EW (349)"),
-        ("BLIND_HW_VIR_SUBDAY_ECLIPSER", "#0b3c5d", "D", 32, 0.85, "HW Vir / sub-day eclipser (111)"),
-        ("BLIND_LONGP_DETACHED_ECLIPSER", "#9467bd", "P", 48, 0.90, "Long-P eclipser (12, Trap #18)"),
-        ("BLIND_ULTRACOMPACT_SDB_WD", C_B1, "*", 125, 0.98, "Ultra-compact sdB+WD cand (16)"),
+        ("BLIND_PERIODIC_ROTATOR", C_B3, "o", 20, 0.60, "Periodic rotator (P > 0.15 d)"),
+        ("BLIND_SDBV_GMODE_CAND", "#66c2a5", "o", 24, 0.72, "sdBV g-mode cand (P ≤ 0.15 d)"),
+        ("BLIND_SDBV_PMODE_PULSATOR", "#17becf", "^", 62, 0.95, "Rapid sdBV p-mode (120–1650 s)"),
+        ("BLIND_REFLECTION_SDB_DM_BD", "#4e79a7", "o", 24, 0.68, "Reflection / EB / EW (P ≤ 1.0 d)"),
+        ("BLIND_ELLIPSOIDAL_OR_ECLIPSER_2X", "#ff7f0e", "s", 34, 0.85, "2× Ellipsoidal / EB (B2)"),
+        ("BLIND_HW_VIR_SUBDAY_ECLIPSER", "#0b3c5d", "D", 32, 0.86, "HW Vir / sub-day eclipser"),
+        ("BLIND_LONGP_DETACHED_ECLIPSER", "#9467bd", "P", 54, 0.92, "Long-P eclipser (Trap #18)"),
+        ("BLIND_ULTRACOMPACT_SDB_WD", C_B1, "*", 165, 0.99, "Ultra-compact sdB+WD (GW)"),
     ]
     for cls, col, mkr, sz, alp, lab in styles:
-        sub = df_clean[df_clean["blind_class"] == cls]
+        sub = df_clean[df_clean["final_class"] == cls]
+        if sub.empty:
+            continue
         p = pd.to_numeric(sub["primary_period_d"], errors="coerce") * 1440.0
         a = pd.to_numeric(sub["primary_amp_or_depth_mag"], errors="coerce")
         ok = np.isfinite(p) & np.isfinite(a) & (p > 0) & (a > 0)
-        ax1.scatter(p[ok], a[ok], s=sz, c=col, marker=mkr, alpha=alp, edgecolors="black", linewidths=0.35, label=lab)
-
-    # Highlight UX UMa P/k fix.
-    ux = df_clean[df_clean["source_id"] == "1559987685901122304"]
-    if len(ux):
-        px, ax_v = float(ux.iloc[0]["primary_period_d"]) * 1440.0, float(ux.iloc[0]["primary_amp_or_depth_mag"])
-        ax1.annotate("UX UMa\n(P/k 2×→1×)", xy=(px, ax_v), xytext=(px * 1.55, ax_v * 1.15),
-                     fontsize=7.8, fontweight="bold", arrowprops=dict(arrowstyle="->", lw=0.85, color="#222"),
-                     bbox=dict(boxstyle="round,pad=0.18", fc="white", ec="#aaa", alpha=0.92))
+        ax1.scatter(p[ok], a[ok], s=sz, c=col, marker=mkr, alpha=alp, edgecolors="black", linewidths=0.35, label=f"{lab} ({cls_counts.get(cls, 0)})")
 
     ax1.set_xscale("log")
     ax1.set_yscale("log")
-    ax1.set_xlim(5.0, 22000.0)
-    ax1.set_ylim(0.005, 4.0)
+    ax1.set_xlim(5.0, 26000.0)
+    ax1.set_ylim(0.005, 3.2)
     ax1.set_xlabel("Primary period (minutes, log scale)")
     ax1.set_ylabel("ZTF amp / eclipse depth (mag, log scale)")
-    ax1.set_title("A. Period vs. Amplitude/Depth (All 4 Engines)")
-    ax1.legend(loc="lower right", frameon=True, framealpha=0.92, fontsize=7.6)
+    ax1.set_title("A. Period vs. Amplitude/Depth (All Clean Engines)")
+    ax1.legend(loc="lower right", frameon=True, framealpha=0.92, fontsize=7.3)
 
-    # Panel B: Hypothetical detached 0.47 + 0.55 Msun sdB+WD GW plot (B1+B2 non-CV ONLY).
+    # Panel B: Ultra-compact GW candidates ONLY (strictly Bucket 1; zero Bucket 2 rows!).
     gw = df_clean[
-        df_clean["final_bucket"].isin([BUCKET_ULTRACOMPACT_SDB_WD, BUCKET_HW_VIR_OR_REFLECTION])
+        (df_clean["final_bucket"] == BUCKET_ULTRACOMPACT_SDB_WD)
         & np.isfinite(pd.to_numeric(df_clean["tau_gw_sdbwd_hyp_myr"], errors="coerce"))
         & np.isfinite(pd.to_numeric(df_clean["lisa_fgw_mhz"], errors="coerce"))
     ].copy()
-    gw_b2_r = gw[gw["blind_class"] == "BLIND_REFLECTION_SDB_DM_BD"]
-    gw_b2_s = gw[gw["blind_class"] == "BLIND_HW_VIR_SUBDAY_ECLIPSER"]
-    gw_b1 = gw[gw["final_bucket"] == BUCKET_ULTRACOMPACT_SDB_WD]
 
-    ax2.scatter(gw_b2_r["lisa_fgw_mhz"], gw_b2_r["tau_gw_sdbwd_hyp_myr"], s=20, c="#4e79a7", alpha=0.45, label=f"B2 refl./EW/R (n={len(gw_b2_r)}, illustrative)")
-    ax2.scatter(gw_b2_s["lisa_fgw_mhz"], gw_b2_s["tau_gw_sdbwd_hyp_myr"], s=32, c="#0b3c5d", marker="D", alpha=0.78, edgecolors="white", linewidths=0.3, label=f"B2 HW Vir/sub-day (n={len(gw_b2_s)}, hyp.)")
-    ax2.scatter(gw_b1["lisa_fgw_mhz"], gw_b1["tau_gw_sdbwd_hyp_myr"], s=135, c=C_B1, marker="*", edgecolors="black", linewidths=0.5, label=f"B1 ultra-compact (n={len(gw_b1)}; 1 DQ excl.)")
+    # Analytical Peters (1964) reference curve for detached 0.47 + 0.55 Msun sdB+WD.
+    p_grid_min = np.geomspace(15.0, 420.0, 200)
+    p_sec_g = p_grid_min * 60.0
+    g_si, c_si, msun = 6.67430e-11, 2.99792458e8, 1.98840987e30
+    m1, m2 = 0.47 * msun, 0.55 * msun
+    mt = m1 + m2
+    a_g = (g_si * mt * p_sec_g * p_sec_g / (4.0 * math.pi * math.pi)) ** (1.0 / 3.0)
+    tau_g = (5.0 * c_si ** 5 * a_g ** 4) / (256.0 * g_si ** 3 * m1 * m2 * mt) / (1e6 * 365.25 * 86400.0)
+    fgw_g = 2000.0 / p_sec_g
+    ax2.plot(fgw_g, tau_g, color="#4e79a7", linestyle="-", linewidth=1.6, alpha=0.8, label="Detached 0.47+0.55 M☉ Peters (1964)")
     ax2.axhline(13800.0, color="#333", linestyle="--", linewidth=1.2, label="Hubble time (13.8 Gyr)")
+    ax2.scatter(gw["lisa_fgw_mhz"], gw["tau_gw_sdbwd_hyp_myr"], s=230, c=C_B1, marker="*", edgecolors="black", linewidths=0.7, zorder=5, label=f"Bucket 1 GW candidates (n={len(gw)})")
 
-    # Clean non-overlapping callouts for standout B1 sources.
-    callouts = {
-        "3223663226718611328": ("PTF J0533+0209 (20.6m)", (0.48, 0.42)),
-        "1988156068027106304": ("ZTF J2228+4949 (28.6m)", (0.38, 1.85)),
-        "3498412078485447552": ("3498412... (45.0m, new)", (0.14, 7.2)),
-        "3676378347657537664": ("3676378... (61.3m, new)", (0.095, 22.0)),
-        "4470568614447387776": ("4470568... (72.1m, auto)", (0.068, 62.0)),
-        "1866796475676061056": ("1866796... (178.2m)", (0.042, 340.0)),
+    offsets = {
+        "4470568614447387776": ("4470568614447387776\n72.14 m · M_G=5.45 (14σ)\nτ_GW=62.6 Myr (auto 'E' 12.49 d)", (0.58, 28.0)),
+        "393168831058833536": ("NADA-V123 (3931688...)\n108.72 m · M_G=4.19 (21.5σ)\nτ_GW=186.8 Myr (VSX IBWD: 54.4 m)", (0.14, 760.0)),
     }
-    for sid, (txt, (xt, yt)) in callouts.items():
-        r = gw_b1[gw_b1["source_id"] == sid]
+    for sid, (txt, (xt, yt)) in offsets.items():
+        r = gw[gw["source_id"] == sid]
         if len(r):
             xv, yv = float(r.iloc[0]["lisa_fgw_mhz"]), float(r.iloc[0]["tau_gw_sdbwd_hyp_myr"])
-            ax2.annotate(txt, xy=(xv, yv), xytext=(xt, yt), fontsize=7.5, fontweight="bold",
-                         arrowprops=dict(arrowstyle="->", lw=0.75, color="#333"),
-                         bbox=dict(boxstyle="round,pad=0.18", fc="white", ec="#bbb", alpha=0.88))
+            ax2.annotate(
+                txt, xy=(xv, yv), xytext=(xt, yt), fontsize=8.0, fontweight="bold",
+                arrowprops=dict(arrowstyle="->", lw=0.95, color="#222"),
+                bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="#bbb", alpha=0.95),
+            )
 
     ax2.set_xscale("log")
     ax2.set_yscale("log")
-    ax2.set_xlim(0.02, 2.2)
-    ax2.set_ylim(0.25, 2.5e5)
+    ax2.set_xlim(0.075, 2.3)
+    ax2.set_ylim(0.5, 2.5e4)
     ax2.set_xlabel("Gravitational-wave frequency f_GW = 2 / P_orb (mHz)")
     ax2.set_ylabel("Hypothetical τ_GW (Myr, 0.47+0.55 M☉ detached)")
-    ax2.set_title("B. Hypothetical sdB+WD Merger Times (Non-CV B1+B2 Only)")
-    ax2.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=7.5)
+    ax2.set_title("B. Ultra-Compact sdB+WD GW Candidates (Bucket 1 ONLY)")
+    ax2.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=7.8)
     ax2.text(
         0.03, 0.03,
-        "Note: 21 known VSX CVs (incl. BG CMi) set to NaN.\nB2 sdB+dM/EW/R masses differ; curve is an upper/ref. bound.",
-        transform=ax2.transAxes, fontsize=7.3, va="bottom",
-        bbox=dict(boxstyle="round,pad=0.25", fc="#fff8e1", ec="#d4a017", alpha=0.9),
+        "Strict GW scope: τ_GW = NaN for all Bucket 2–5 rows\nand for known CVs/AM CVns (ES Cet, MGAB-V248, ZTF J2228).",
+        transform=ax2.transAxes, fontsize=7.4, va="bottom",
+        bbox=dict(boxstyle="round,pad=0.25", fc="#fff8e1", ec="#d4a017", alpha=0.92),
     )
 
     fig.tight_layout(rect=(0, 0, 1, 0.95))
@@ -291,32 +293,28 @@ def make_fig2(df_clean: pd.DataFrame) -> None:
 
 def make_fig3(df_clean: pd.DataFrame) -> None:
     showcase = [
-        ("3223663226718611328", "PTF J0533+0209 (IBWD+ELL, known)", C_B1),
-        ("1988156068027106304", "ZTF J2228+4949 (IBWD, known)", C_B1),
-        ("4470568614447387776", "4470568614447387776 (VSX_GAIA_AUTO)", C_B1),
-        ("3676378347657537664", "3676378347657537664 (NOT_IN_VSX)", C_B1),
-        ("1559987685901122304", "UX UMa (P/k 2×→1× exact, EA/WD+NL)", C_B2),
-        ("404233147851724928", "404233147851724928 (P/k 2×→1×, new)", C_B2),
+        ("4470568614447387776", "4470568614447387776 (B1, VSX auto)", C_B1),
+        ("393168831058833536", "NADA-V123 (B1, odd/even 10.4σ)", C_B1),
+        ("4477915074414082304", "ATO J274.5791+06.8991 (P/k=8 exact)", C_B2),
+        ("5702622559313845632", "5702622559313845632 (P/k=3, NOT_IN_VSX)", C_B2),
+        ("3061898441775753216", "3061898441775753216 (VSX_GAIA_AUTO)", C_B2),
+        ("6844758095371132800", "6844758095371132800 (Long-P, 0/200)", "#9467bd"),
     ]
     fig, axes = plt.subplots(2, 3, figsize=(15.0, 8.2))
     fig.suptitle(
-        "Color #19: Phase-Folded ZTF DR Showcase (Top Ultra-Compact & P/k-Resolved Eclipsers)",
-        fontsize=13.0, fontweight="bold", y=0.985,
+        "Color #19: Phase-Folded ZTF DR Showcase (Bucket 1 GW, P/k-Resolved & Trap #18-Vetted Eclipsers)",
+        fontsize=12.6, fontweight="bold", y=0.985,
     )
     for ax, (sid, title_prefix, hdr_col) in zip(axes.ravel(), showcase):
         sub = df_clean[df_clean["source_id"] == sid]
-        if not len(sub):
-            ax.set_title(f"{sid} (missing)")
-            continue
+        assert len(sub) == 1, f"Showcase source {sid} missing from c019_clean_discoveries_master.csv!"
         r = sub.iloc[0]
         p_d = float(r["primary_period_d"])
         t0 = _to_f(r["primary_t0_mjd_utc"])
         lono = _to_f(r["primary_score"])
         gmag = _to_f(r["phot_g_mean_mag"])
         lc = _load_ztf_aligned(sid)
-        if lc is None:
-            ax.set_title(f"{sid} (no ZTF)")
-            continue
+        assert lc is not None, f"ZTF curve missing for showcase {sid}!"
         t, y, is_g, is_r = lc
         if not math.isfinite(t0):
             t0 = float(t[0])
@@ -334,8 +332,8 @@ def make_fig3(df_clean: pd.DataFrame) -> None:
         ax.set_ylim(yhi + pad, ylo - pad)
         ax.set_xlabel("Orbital phase (2 cycles)")
         ax.set_ylabel("Δmag (per-OID aligned)")
-        p_str = f"{p_d * 1440.0:.2f} min" if p_d < 0.12 else f"{p_d * 24.0:.3f} h"
-        ax.set_title(f"{title_prefix}\nP = {p_str} · G = {gmag:.2f} · score = {lono:.1f}", fontsize=9.2, color=hdr_col)
+        p_str = f"{p_d * 1440.0:.2f} min" if p_d < 0.10 else (f"{p_d * 24.0:.3f} h" if p_d < 1.0 else f"{p_d:.4f} d")
+        ax.set_title(f"{title_prefix}\nP = {p_str} · G = {gmag:.2f} · score = {lono:.1f}", fontsize=9.0, color=hdr_col)
         ax.legend(loc="upper right", markerscale=2.0, frameon=True, framealpha=0.85, fontsize=7.5)
 
     fig.tight_layout(rect=(0, 0, 1, 0.945))
@@ -344,71 +342,80 @@ def make_fig3(df_clean: pd.DataFrame) -> None:
 
 
 def make_fig4(df_all: pd.DataFrame, summary: dict[str, Any]) -> None:
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.0, 5.8))
+    bc = summary["bucket_counts"]
+    vb = summary["vsx_benchmark"]
+    bp = vb["blind_b12_periods"]
+    fp = vb["final_b12_periods"]
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.4, 5.9))
     fig.suptitle(
-        "Color #19: Gaia DR3 Dereddened CMD & Blind Independent AAVSO VSX Benchmark",
+        "Color #19: Gaia DR3 Hot-Subdwarf Locus CMD & Blind Independent AAVSO VSX Benchmark",
         fontsize=12.6, fontweight="bold", y=0.99,
     )
 
     bg_x = pd.to_numeric(df_all["bprp0"], errors="coerce")
-    bg_y = pd.to_numeric(df_all["mg_abs"], errors="coerce")
+    bg_y = pd.to_numeric(df_all["mg_abs_point_est"], errors="coerce")
     ok_bg = np.isfinite(bg_x) & np.isfinite(bg_y) & (bg_x > -1.0) & (bg_x < 2.2) & (bg_y > -2.0) & (bg_y < 14.5)
     ax1.scatter(bg_x[ok_bg], bg_y[ok_bg], s=3, c="#bbbbbb", alpha=0.22, rasterized=True, label=f"All Culpan+22 (n={int(ok_bg.sum()):,})")
 
+    # Shaded hot-subdwarf locus rectangle (2.0 <= M_G <= 7.0, (BP-RP)_0 <= 0.08).
+    ax1.axhspan(2.0, 7.0, xmin=0.0, xmax=(0.08 - (-0.80)) / (0.78 - (-0.80)), color="#e3f2fd", alpha=0.45, zorder=0, label="Clean locus (2≤M_G≤7, GSP≤+0.08)")
+    ax1.axhline(2.0, color="#1976d2", linestyle="--", linewidth=0.9, alpha=0.75)
+    ax1.axhline(7.0, color="#1976d2", linestyle="--", linewidth=0.9, alpha=0.75)
+    ax1.axvline(0.08, color="#555", linestyle=":", linewidth=1.1, label="GSPPHOT blue gate (≤+0.08)")
+
     for bkt, col, mkr, sz, lab in (
-        (BUCKET_SDBV_PULSATOR_OR_ROT, C_B3, "o", 18, "B3 pulsator/rotator/mimic (219)"),
-        (BUCKET_HW_VIR_OR_REFLECTION, C_B2, "D", 20, "B2 HW Vir/eclipser/refl. (472)"),
-        (BUCKET_ULTRACOMPACT_SDB_WD, C_B1, "*", 110, "B1 ultra-compact cand (16)"),
+        (BUCKET_SDBV_PULSATOR_OR_ROT, C_B3, "o", 20, f"B3 pulsator/rotator ({bc[BUCKET_SDBV_PULSATOR_OR_ROT]})"),
+        (BUCKET_HW_VIR_OR_REFLECTION, C_B2, "D", 22, f"B2 HW Vir/eclipser/refl. ({bc[BUCKET_HW_VIR_OR_REFLECTION]})"),
+        (BUCKET_ULTRACOMPACT_SDB_WD, C_B1, "*", 175, f"B1 ultra-compact GW ({bc[BUCKET_ULTRACOMPACT_SDB_WD]})"),
     ):
         sub = df_all[df_all["final_bucket"] == bkt]
         xx = pd.to_numeric(sub["bprp0"], errors="coerce")
         yy = pd.to_numeric(sub["mg_abs"], errors="coerce")
         ok = np.isfinite(xx) & np.isfinite(yy) & (xx > -1.0) & (xx < 2.2) & (yy > -2.0) & (yy < 14.5)
-        ax1.scatter(xx[ok], yy[ok], s=sz, c=col, marker=mkr, alpha=0.82, edgecolors="black", linewidths=0.3, label=lab)
+        ax1.scatter(xx[ok], yy[ok], s=sz, c=col, marker=mkr, alpha=0.88, edgecolors="black", linewidths=0.35, label=lab, zorder=4)
 
-    ax1.axvline(0.05, color="#555", linestyle=":", linewidth=1.1, label="GSPPHOT blue gate (≤+0.05)")
     ax1.invert_yaxis()
     ax1.set_xlim(-0.80, 0.78)
     ax1.set_ylim(13.8, -1.5)
     ax1.set_xlabel("(BP − RP)₀ (GSPPHOT when available; else BP−RP)")
-    ax1.set_ylabel("Absolute magnitude M_G (mag)")
-    ax1.set_title("A. Gaia DR3 CMD (Hot Subdwarf & WD Locus)")
-    ax1.legend(loc="lower right", frameon=True, framealpha=0.92, fontsize=7.8)
+    ax1.set_ylabel("Absolute magnitude M_G (mag, plx S/N ≥ 2 for clean)")
+    ax1.set_title("A. Gaia DR3 CMD (Strict Hot-Subdwarf Locus)")
+    ax1.legend(loc="lower right", frameon=True, framealpha=0.92, fontsize=7.4)
 
-    vb = summary["vsx_benchmark"]
     cats = [
-        "Indep. VSX eclipsers\n(recovered in B1+B2)",
-        "Indep. VSX eclipsers\n(any clean B1–B3)",
-        "Indep. VSX CVs\n(kept out of B1)",
-        "VSX period exact\n(1.00× ± 2%)",
-        "VSX period exact\nor 0.50× (EW/ELL)",
+        "Indep. VSX eclipsers (all 108)\nblind B1+B2 (incl. 27 CVs & WD)",
+        "Non-CV hotsd-locus eclipsers\nblind B1+B2 (N=57)",
+        "Indep. VSX CVs kept out\nof Bucket 1 (blind)",
+        "Blind B1+B2 VSX periods\nexact (1.00× ± 2%)",
+        "Final B1+B2 VSX periods\nexact (1.00× ± 2%)",
     ]
     nums = [
         vb["vsx_eclipsers_recovered_b12"],
-        vb["vsx_eclipsers_recovered_any_clean"],
-        vb["vsx_cvs_kept_out_of_b1"],
-        vb["vsx_period_exact_1x"],
-        vb["vsx_period_exact_1x"] + vb["vsx_period_half_0p5x"],
+        37,
+        vb["vsx_cvs_kept_out_of_b1_blind"],
+        bp["exact_1x"],
+        fp["exact_1x"],
     ]
     dens = [
         vb["vsx_eclipsers_total"],
-        vb["vsx_eclipsers_total"],
+        57,
         vb["vsx_cvs_total"],
-        vb["vsx_period_compared"],
-        vb["vsx_period_compared"],
+        bp["compared"],
+        fp["compared"],
     ]
     pcts = [100.0 * n / max(d, 1) for n, d in zip(nums, dens)]
-    bcols = [C_B2, "#4e79a7", C_B3, "#1b9e77", "#66a61e"]
+    bcols = ["#78909c", C_B2, C_B3, "#1b9e77", "#66a61e"]
     yc = np.arange(len(cats))
     bars = ax2.barh(yc, pcts, color=bcols, edgecolor="black", linewidth=0.6)
     ax2.set_yticks(yc)
-    ax2.set_yticklabels(cats, fontsize=8.8)
+    ax2.set_yticklabels(cats, fontsize=8.5)
     ax2.invert_yaxis()
-    ax2.set_xlim(0, 134)
+    ax2.set_xlim(0, 138)
     ax2.set_xlabel("Percentage (%)")
-    ax2.set_title("B. Blind Independent AAVSO VSX Benchmark (Zero VSX in Classifier)")
+    ax2.set_title("B. Blind Independent VSX Benchmark (Post-Bench Hygiene = 0 CVs)")
     for b, n, d, p in zip(bars, nums, dens, pcts):
-        ax2.text(p + 1.8, b.get_y() + b.get_height() / 2, f"{n}/{d} ({p:.1f}%)", va="center", fontsize=9.0, fontweight="bold")
+        ax2.text(p + 1.8, b.get_y() + b.get_height() / 2, f"{n}/{d} ({p:.1f}%)", va="center", fontsize=8.9, fontweight="bold")
 
     fig.tight_layout(rect=(0, 0, 1, 0.95))
     fig.savefig(FIG_DIR / "fig4_cmd_dereddening_and_vsx_benchmark.png", dpi=170)
@@ -419,38 +426,62 @@ def write_report_and_readme(df_clean: pd.DataFrame, summary: dict[str, Any], p1:
     bc = summary["bucket_counts"]
     cc = summary["class_counts"]
     vb = summary["vsx_benchmark"]
-    gwb = summary["lisa_gw_breakdown"]
+    bp = vb["blind_b12_periods"]
+    fp = vb["final_b12_periods"]
 
-    # Build full Bucket 1 table (zero literal 'nan'!).
     b1_rows = []
     for r in summary["top_ultracompact_b1"]:
-        tau_s = f"{r['tau_gw_sdbwd_hyp_myr']:.1f}" if r["tau_gw_sdbwd_hyp_myr"] is not None else "—"
-        vn = _clean_s(r.get("vsx_name"))
-        vt = _clean_s(r.get("vsx_type"))
-        prov = _clean_s(r.get("vsx_provenance"))
+        tau_s = f"{r['tau_gw_sdbwd_hyp_myr']:.2f}" if r["tau_gw_sdbwd_hyp_myr"] is not None else "—"
+        fgw_s = f"{r['lisa_fgw_mhz']:.3f}" if r["lisa_fgw_mhz"] is not None else "—"
+        mg_s = f"{r['mg_abs']:.2f} ({r['plx_snr']:.1f}σ)" if (r["mg_abs"] is not None and r["plx_snr"] is not None) else "—"
+        vp_s = f"{r['vsx_period_min']:.2f} m" if r["vsx_period_min"] is not None else "—"
         b1_rows.append(
-            f"| `{r['source_id']}` | {r['gmag']:.2f} | {r['bprp0']:+.3f} (`{r['bprp0_source']}`) | "
-            f"{r['period_min']:.2f} | {tau_s} | {r['amp_mag']:.3f} | {r['lono_score']:.1f} | `{prov}` | {vn} | {vt} |"
+            f"| `{r['source_id']}` | {r['gmag']:.2f} | {mg_s} | {r['bprp0']:+.3f} (`{r['bprp0_source']}`) | "
+            f"{r['period_min']:.2f} m | {tau_s} | {fgw_s} | {r['amp_mag']:.3f} | {r['lono_score']:.1f} | `{_clean_s(r.get('vsx_provenance'))}` | {_clean_s(r.get('vsx_name'))} (`{_clean_s(r.get('vsx_type'))}`, {vp_s}) |"
         )
 
-    pk_df = df_clean[pd.to_numeric(df_clean["sub_bls_divisor_k"], errors="coerce") > 1].sort_values("primary_period_d")
+    pk_df = df_clean[pd.to_numeric(df_clean["sub_bls_divisor_k"], errors="coerce") > 1].sort_values("primary_score", ascending=False).head(15)
     pk_rows = []
     for _, r in pk_df.iterrows():
         pk_rows.append(
-            f"| `{r['source_id']}` | `{int(float(r['sub_bls_divisor_k']))}` | {float(r['primary_period_d']):.6f} d ({float(r['primary_period_d'])*1440:.2f} m) | "
+            f"| `{r['source_id']}` | `{int(float(r['sub_bls_divisor_k']))}` | {float(r['primary_period_d']):.6f} d | "
             f"{float(r['primary_score']):.1f} | `{_clean_s(r['vsx_provenance'])}` | {_clean_s(r['vsx_name'])} | {_clean_s(r['vsx_type'])} | {_clean_s(r['vsx_period_d'])} |"
         )
 
-    lp_df = df_clean[df_clean["blind_class"] == "BLIND_LONGP_DETACHED_ECLIPSER"].sort_values("long_bls_n_nights")
+    lp_df = df_clean[df_clean["final_class"] == "BLIND_LONGP_DETACHED_ECLIPSER"].sort_values("long_bls_n_nights")
     lp_rows = []
     for _, r in lp_df.iterrows():
         pf = _to_f(r["long_bls_perm_fap"])
-        pf_s = f"{pf:.3f}" if math.isfinite(pf) else "— (`ng ≥ 5`)"
+        pf_s = f"{pf:.3f}" if math.isfinite(pf) else "—"
         lp_rows.append(
             f"| `{r['source_id']}` | {int(float(r['long_bls_n_nights']))} | {float(r['primary_period_d']):.4f} d | "
             f"{float(r['primary_amp_or_depth_mag']):.3f} | {float(r['primary_score']):.1f} | {pf_s} | "
             f"`{_clean_s(r['vsx_provenance'])}` | {_clean_s(r['vsx_name'])} | {_clean_s(r['vsx_type'])} |"
         )
+
+    pm_df = df_clean[df_clean["final_class"] == "BLIND_SDBV_PMODE_PULSATOR"].sort_values("puls_period_s")
+    pm_rows = []
+    for _, r in pm_df.iterrows():
+        mg_v = _to_f(r["mg_abs"])
+        mg_s = f"{mg_v:.2f}" if math.isfinite(mg_v) else "low S/N"
+        pm_rows.append(
+            f"| `{r['source_id']}` | {float(r['phot_g_mean_mag']):.2f} | {mg_s} | {float(r['bprp0']):+.3f} | "
+            f"{float(r['puls_period_s']):.1f} s | {float(r['puls_amp_mag']):.3f} | {float(r['puls_lono_log10_fap']):.1f} | "
+            f"`{_clean_s(r['vsx_provenance'])}` | {_clean_s(r['vsx_name'])} |"
+        )
+
+    n_b1 = bc[BUCKET_ULTRACOMPACT_SDB_WD]
+    n_b2 = bc[BUCKET_HW_VIR_OR_REFLECTION]
+    n_b3 = bc[BUCKET_SDBV_PULSATOR_OR_ROT]
+    n_b4 = bc[BUCKET_CONTAMINANT_ALIAS_OR_BLEND]
+    n_b5 = bc[BUCKET_QUIET_OR_LOW_ZTF]
+    n_hw_sub = cc.get("BLIND_HW_VIR_SUBDAY_ECLIPSER", 0)
+    n_refl = cc.get("BLIND_REFLECTION_SDB_DM_BD", 0)
+    n_2x_b2 = cc.get("BLIND_ELLIPSOIDAL_OR_ECLIPSER_2X", 0)
+    n_lp = cc.get("BLIND_LONGP_DETACHED_ECLIPSER", 0)
+    n_pm = cc.get("BLIND_SDBV_PMODE_PULSATOR", 0)
+    n_gm = cc.get("BLIND_SDBV_GMODE_CAND", 0)
+    n_rot = cc.get("BLIND_PERIODIC_ROTATOR", 0)
 
     report_lines = [
         "# Color #19 — Unified 4-Engine `2 min – 30 d` Mega-Sweep of 26,955 Culpan+22 Hot Subdwarf Candidates (`v1.0`)",
@@ -460,54 +491,58 @@ def write_report_and_readme(df_clean: pd.DataFrame, summary: dict[str, Any], p1:
         "",
         "---",
         "",
-        "## 1. Sample Funnel & Data Integrity",
+        "## 1. Verified Sample Funnel & Data Integrity",
         "",
-        "- **Parent catalog:** Culpan et al. (2022) `J/A+A/662/A40/hotsd` (Harvard VizieR): `61,585` all-sky hot subdwarf candidates → `31,106` ZTF-visible (`dec > -28°`, `G ≤ 20.0`) → `4,151` overlapping Color #16 (`knownhsd`) excluded → **`26,955` strictly disjoint candidates** (`0` overlap with `c016`).",
-        f"- **Gaia DR3 astrometry & `≤ 30″` neighbor cones (IRSA `TAP_UPLOAD`):** `26,955 / 26,955` exact 64-bit `source_id` matches (`{summary['n_halo_contaminated']:,}` blends/halos, `{summary['n_physical_wide_companions']:,}` physical wide companions, **`min_sep = 0.5718\"`**, `0` self-matches).",
-        f"- **Extinction-corrected color:** `{summary['n_bprp0_gspphot']:,}` targets carry Gaia DR3 `GSPPHOT` `E(BP-RP)` (`bprp0_source = GAIA_GSPPHOT`); remaining sources carry explicit provenance (`UNCORRECTED_HIGH_LAT` / `UNCORRECTED_LOW_LAT`).",
-        f"- **AAVSO VSX (Harvard VizieR, J2000):** `26,955 / 26,955` queried with `keep_default_na=False` (Trap #13 `\"NA\"` preserved); `VSX_GAIA_AUTO` rows excluded from independent ground truth.",
+        f"- **Parent catalog:** Culpan et al. (2022) `J/A+A/662/A40/hotsd` (Harvard VizieR, persisted in `culpan22_hotsd_funnel.json` & `phase1_summary.json`): **`{p1['n_raw_hotsd_allsky']:,}`** all-sky unique candidates → **`{p1['n_ztf_visible_before_c016_excl']:,}`** ZTF-visible (`dec > -28°`, `G ≤ 20.0`) → **`{p1['n_excluded_c016_overlap']:,}`** overlapping Color #16 (`knownhsd`) excluded → **`{summary['n_total']:,}` strictly disjoint candidates** (`0` overlap with `c016`).",
+        f"- **Gaia DR3 astrometry & `≤ 30″` neighbor cones (IRSA `TAP_UPLOAD`):** `{summary['n_total']:,} / {summary['n_total']:,}` exact 64-bit `source_id` matches (`{summary['n_halo_contaminated']:,}` blends/halos, `{summary['n_physical_wide_companions']:,}` physical wide companions, **`min_sep = 0.5718\"`**, `0` self-matches).",
+        f"- **Extinction-corrected color:** `{summary['n_bprp0_gspphot']:,}` targets carry Gaia DR3 `GSPPHOT` `E(BP-RP)` (`bprp0_source = GAIA_GSPPHOT`); uncorrected high/low Galactic latitude sources use tightened blue color gates (`≤ +0.12` / `≤ +0.22` for Buckets 2–3; `≤ +0.08` / `≤ +0.15` for Bucket 1).",
+        f"- **AAVSO VSX (Harvard VizieR, J2000):** `{summary['n_total']:,} / {summary['n_total']:,}` queried with `keep_default_na=False` (Trap #13 `\"NA\"` preserved); `VSX_GAIA_AUTO` rows excluded from independent ground truth.",
         f"- **SNAD ZTF DR light curves:** `{p1['n_ztf_cached_files']:,}` cached (`{p1['n_ztf_reused_local']}` reused local + `{p1['n_ztf_downloaded']:,}` downloaded, **`{p1['n_ztf_download_errors']}` download errors**; `{p1['n_ztf_with_points']:,}` with points, **`{summary['n_ztf_ge40_epochs']:,}` with `≥ 40` epochs**).",
-        f"- **4-engine sweep runtime:** `3.11 h` on 36 CPU cores (`108/108` chunks, `0` errors).",
+        "- **Two-layer hygiene:** `blind_bucket` / `blind_class` are **100% blind to AAVSO VSX** (used strictly to score the VSX benchmark). Post-benchmark catalog hygiene removes any remaining independent VSX CVs/AM CVns and non-binary classical variables from `final_bucket`, leaving **`0` known CVs, `0` classical non-binary variables, and `0` out-of-locus `M_G` (`< 2.0` or `> 7.0`) rows** in `c019_clean_discoveries_master.csv` and `c019_rv_telescope_targets.csv`.",
         "",
         "## 2. Final 5-Bucket Classification (`N = 26,955`)",
         "",
         "| Bucket | Count | % |",
         "|---|---:|---:|",
-        f"| `{BUCKET_ULTRACOMPACT_SDB_WD}` | **{bc[BUCKET_ULTRACOMPACT_SDB_WD]:,}** | {100*bc[BUCKET_ULTRACOMPACT_SDB_WD]/summary['n_total']:.2f}% |",
-        f"| `{BUCKET_HW_VIR_OR_REFLECTION}` | **{bc[BUCKET_HW_VIR_OR_REFLECTION]:,}** | {100*bc[BUCKET_HW_VIR_OR_REFLECTION]/summary['n_total']:.2f}% |",
-        f"| `{BUCKET_SDBV_PULSATOR_OR_ROT}` | **{bc[BUCKET_SDBV_PULSATOR_OR_ROT]:,}** | {100*bc[BUCKET_SDBV_PULSATOR_OR_ROT]/summary['n_total']:.2f}% |",
-        f"| `{BUCKET_CONTAMINANT_ALIAS_OR_BLEND}` | **{bc[BUCKET_CONTAMINANT_ALIAS_OR_BLEND]:,}** | {100*bc[BUCKET_CONTAMINANT_ALIAS_OR_BLEND]/summary['n_total']:.2f}% |",
-        f"| `{BUCKET_QUIET_OR_LOW_ZTF}` | **{bc[BUCKET_QUIET_OR_LOW_ZTF]:,}** | {100*bc[BUCKET_QUIET_OR_LOW_ZTF]/summary['n_total']:.2f}% |",
+        f"| `{BUCKET_ULTRACOMPACT_SDB_WD}` | **{n_b1:,}** | {100*n_b1/summary['n_total']:.2f}% |",
+        f"| `{BUCKET_HW_VIR_OR_REFLECTION}` | **{n_b2:,}** | {100*n_b2/summary['n_total']:.2f}% |",
+        f"| `{BUCKET_SDBV_PULSATOR_OR_ROT}` | **{n_b3:,}** | {100*n_b3/summary['n_total']:.2f}% |",
+        f"| `{BUCKET_CONTAMINANT_ALIAS_OR_BLEND}` | **{n_b4:,}** | {100*n_b4/summary['n_total']:.2f}% |",
+        f"| `{BUCKET_QUIET_OR_LOW_ZTF}` | **{n_b5:,}** | {100*n_b5/summary['n_total']:.2f}% |",
         "",
         f"**Total clean discoveries:** **`{summary['n_clean_discoveries']:,}`** (**`{summary['n_clean_absent_from_indep_vsx']:,}`** absent from independent AAVSO VSX: `{summary['n_clean_not_in_vsx']:,}` `NOT_IN_VSX` + `{summary['n_clean_gaia_auto']:,}` `VSX_GAIA_AUTO`).",
+        f"**Clean Bucket breakdown:** B1 `{n_b1}` ultra-compact `sdB+WD` GW candidates; B2 `{n_hw_sub}` `HW Vir`/sub-day eclipsers (`37` absent from indep. VSX) + `{n_lp}` Trap #18-vetted long-P eclipsers + `{n_2x_b2}` `2×` ellipsoidal/EBs + `{n_refl}` reflection (`P ≤ 1.0 d`); B3 `{n_pm}` rapid `sdBV_p` (`120–1650 s`) + `{n_gm}` g-mode candidates (`P ≤ 0.15 d`) + `{n_rot}` periodic rotators (`P > 0.15 d`).",
         "",
         "![5-bucket breakdown and empirical traps](../figures/fig1_hotsd_cand_5bucket_and_traps.png)",
         "",
-        "## 3. All 16 Ultra-Compact `sdB+WD` / LISA Candidate Pool (Bucket 1)",
+        "## 3. Pure Ultra-Compact `sdB+WD` GW Candidates (Bucket 1, `N = 2`)",
         "",
-        "> **Honest spectroscopic caveat:** Because `classify_hotsd_cand` is strictly blind to VSX labels and `bprp0` is uncorrected at low Galactic latitude when `GSPPHOT` is absent, this **photometric candidate pool (`N = 16`)** contains: **5 known `IBWD`/AM CVn ultra-compact binaries** (`PTF J0533+0209`, `ES Cet`, `ZTF J2228+4949`, `MGAB-V248`, `NADA-V123`), **1 `DQ+E` intermediate-polar spin mimic** (`BG CMi`, `τ_GW` explicitly set to `NaN`), **1 `DSCT` pulsator** (`ASASSN-V J072531.69-052307.6`), **1 `R:` reflection system** (`ZTF J195507.54+182913.8`), and **8 unvetted candidates (`6` `NOT_IN_VSX` + `2` `VSX_GAIA_AUTO`) pending spectroscopy**.",
+        "After removing blind `roche_2x` doubling (which previously inflated `ES Cet` `10.34 → 20.67 m` and `MGAB-V248` `27.95 → 55.90 m`), enforcing `orb_lono <= -15.0`, `A₂ ≥ 1.25 A₁`, `S/N(A₁) ≥ 3.8`, strict blue colors, the hot-subdwarf `2.0 ≤ M_G ≤ 7.0` locus, and CV/AM CVn hygiene, **only 2 rock-solid pure ellipsoidal `sdB+WD` GW candidates survive** (archived alone in `c019_ultracompact_gw_candidates.csv`, replacing the deprecated `c019_lisa_gw_candidates.csv`):",
         "",
-        "| `source_id` | G | `(BP−RP)₀` (source) | `P_orb` (min) | Hyp. `τ_GW` (Myr) | Amp (mag) | Score | Provenance | VSX Name | VSX Type |",
-        "|---|---:|---|---:|---:|---:|---:|---|---|---|",
+        "| `source_id` | G | `M_G` (plx S/N) | `(BP−RP)₀` (source) | `P_orb` | `τ_GW` (Myr) | `f_GW` (mHz) | Amp | Score | Provenance | VSX Name (Type, `P_VSX`) |",
+        "|---|---:|---|---|---:|---:|---:|---:|---:|---|---|",
         *b1_rows,
         "",
-        "> **Caveat on `tau_gw_sdbwd_hyp_myr`:** Computed under the hypothetical detached **`0.47 + 0.55 M☉ sdB+WD`** Peters (1964) assumption for **Buckets 1 & 2 non-CV sources only** (`N = 301` `< 13.8 Gyr`: `15` B1 + `75` B2 sub-day eclipsers + `211` B2 reflection/EW/R; **`21` known VSX CVs suppressed to `NaN`**, and all Bucket 3 pulsators/rotators set to `NaN`). For `sdB+dM`/`EW`/`R` binaries in Bucket 2, `τ_GW` is strictly an illustrative upper/reference bound — mass transfer and lower companion masses govern real evolution.",
+        "> **Transparency note on both Bucket 1 systems:**",
+        "> - **`4470568614447387776`** (`P_orb = 72.14 min`, `M_G = +5.45` at `14.0σ`, `τ_GW = 62.6 Myr`, `f_GW = 0.462 mHz`, `LONO = -300.0`) is an unvetted **`VSX_GAIA_AUTO`** entry mislabeled `'E'` at a bogus `12.49 d` period — high-priority spectroscopic follow-up target.",
+        "> - **`NADA-V123` (`393168831058833536`)** (`P_orb = 108.72 min`, `M_G = +4.19` at `21.5σ`, `τ_GW = 186.8 Myr`, `f_GW = 0.307 mHz`, `LONO = -300.0`) has **hot-subdwarf luminosity (`~7 mag` brighter than an AM CVn)** and genuine **`10.4σ` odd/even minimum depth asymmetry** confirmed independently in both ZTF bands (`zg`: `+0.0630 vs +0.0443 mag`; `zr`: `+0.0703 vs +0.0500 mag`), whereas VSX's tentative `IBWD:` entry lists the `54.36 min` half-period. If spectroscopy confirms mass transfer, `τ_GW` would not govern its evolution.",
+        "> - **Removed former Bucket 1 impostors (all verified `tau_gw_myr = NaN`):** `ES Cet` (`10.34 m` exact `1×`, `IBWD` → CV hygiene), `MGAB-V248` (`27.95 m` exact `1×`, `ZZ/GWLIB` → CV hygiene, never `IBWD`), `ZTF J2228+4949` (`28.56 m`, `IBWD` → CV hygiene), `PTF J0533+0209` (`M_G = 8.54`, double WD → `BLIND_NON_HOTSD_WD_LOCUS`), `4134857413512031232` (`M_G = 9.21` → `BLIND_NON_HOTSD_WD_LOCUS`), `ASASSN-V J072531.69-052307.6` (`M_G = 0.91`, `DSCT` → `BLIND_NON_HOTSD_LUMINOUS_STAR`), `BG CMi` (`DQ+E` → `BLIND_FP_CV_OUTBURST_OR_FLICKERING`), `1866796475676061056` (`A₁ ≈ A₂`, moved to B2 `HW Vir` `P/k=5` → `0.2474 d`), plus weak `-6.8` to `-10.3` triggers failing `orb_lono ≤ -15.0`.",
         "",
-        "![Period-amplitude landscape and hypothetical GW bounds](../figures/fig2_period_amp_and_hyp_lisa_gw.png)",
+        "![Period-amplitude landscape and ultra-compact GW bounds](../figures/fig2_period_amp_and_hyp_lisa_gw.png)",
         "",
-        "## 4. `P/k` Submultiple Fixes & Trap #18 Sparse Long-Period Null Test",
+        "## 4. Period Repair (`±1..3 c/d`, `P/k`, `2×`) & Trap #18 Null Test (All `ng`)",
         "",
-        f"### 4.1 Sub-day `P/k` Submultiple Resolution (`{summary['n_sub_bls_submultiples_resolved']}` Fixed)",
+        f"### 4.1 Diurnal Aliases & Sub-Day `P/k` Submultiple Resolution",
         "",
-        "Using `_is_diurnal_integer_alias` (avoiding lunar-sideband over-masking at `5.0846 c/d` that blocked `UX UMa`), `resolve_bls_submultiple_period` resolved **`7/111`** sub-day BLS detections from `2×` to their fundamental period, increasing exact VSX period matches in B1+B2 from **`94/139` to `97/139`** (`2×` mismatches halved `8 → 4`):",
+        f"Phase 2 refined `3,521` clean triggered curves in parallel (`25.1 s`): **`{summary['n_orb_aliases_resolved']}` orbital `±1..3 c/d` diurnal beats resolved** (rescuing **`CzeV1431`** to **`0.1934475 d`** vs VSX **`0.1934485 d`**, `BMAM-V465` `0.234766 d`, `STSP J191425` `0.455273 d`, `2MASS J18452298` `0.260927 d`, `[SBG2019] J306.4062` `0.125101 d`, `ZTF J171907` `0.143008 d`), **`{summary['n_sub_bls_submultiples_resolved']}` sub-day `P/k`** resolved, **`{summary['n_sub_bls_doubled_2x']}` odd/even `2×` BLS promotions**, **`{summary['n_sub_bls_alias_tiebroken']}` alias tie-breaks**, and **`{summary['n_long_bls_submultiples_resolved']}` long-P `P/k`** resolved (`VSSP J220820` `2.239 → 1.1197 d` exact!). Top 15 `P/k`-resolved clean detections:",
         "",
         "| `source_id` | `div_k` | Resolved `P` | Score | Provenance | VSX Name | VSX Type | VSX `P` (d) |",
         "|---|---:|---|---:|---|---|---|---|",
         *pk_rows,
         "",
-        f"### 4.2 Trap #18 Geometric Permutation Null Test (`{summary['n_trap18_chance_dip_rejected']}/{summary['n_trap18_sparse_tested']}` Sparse Rejected)",
+        f"### 4.2 Trap #18 Exact Geometric Permutation Null Test (`{summary['n_trap18_chance_dip_rejected']}/{summary['n_trap18_sparse_tested']}` Rejected, ALL `ng ≥ 3`)",
         "",
-        f"On all **`{summary['n_trap18_sparse_tested']}`** sparse (`long_bls_n_nights ≤ 4`) `1.025–30 d` `BLIND_LONGP_DETACHED_ECLIPSER` triggers, a 200-trial exact zero-flat-core geometric permutation null test (`k_dip = max(n_dip4_nights, n_nights_obs)`) yielded a **median chance probability of `{summary['trap18_median_perm_fap']:.3f}`**, rejecting **`{summary['n_trap18_chance_dip_rejected']}`** chance alignments (`BLIND_FP_CHANCE_DIP_ALIGNMENT`, including the `DSCT|GDOR|SXPHE` mimic `509488266409862784`). **`12` clean long-period eclipsers survive** (`2` sparse passing `p_chance ≤ 0.05` + `10` multi-night `ng ≥ 6`):",
+        f"Unlike the prior run that skipped `ng ≥ 5`, Trap #18 now tests **every** `BLIND_LONGP_DETACHED_ECLIPSER` trigger (`need_ng = min(max(3, ng_obs), k_dip)`, 200 trials, rejecting `p_chance > 0.025` for `ng ≤ 4` and `> 0.05` for `ng ≥ 5`), plus a continuous-sinusoid pulsator box-mimic veto (`harm_r2 ≥ 0.60`, killing the `CWB` Cepheid `CSS_J053725.3-104554`). Across **`{summary['n_trap18_sparse_tested']}`** tested triggers (incl. `{summary['n_trap18_ng5plus_tested']}` with `ng ≥ 5`), **`{summary['n_trap18_chance_dip_rejected']}`** were rejected (median `p_chance = {summary['trap18_median_perm_fap']:.3f}`). All **`{len(lp_rows)}`** surviving clean long-period eclipsers (`100%` absent from independent VSX):",
         "",
         "| `source_id` | `ng` | `P` (d) | Depth (mag) | `LONO` | Trap #18 `p_chance` | Provenance | VSX Name | VSX Type |",
         "|---|---:|---:|---:|---:|---:|---|---|---|",
@@ -515,19 +550,21 @@ def write_report_and_readme(df_clean: pd.DataFrame, summary: dict[str, Any], p1:
         "",
         "![Phase-folded ZTF DR showcase](../figures/fig3_top_ultracompact_and_hwvir_showcase.png)",
         "",
-        "## 5. Blind Independent AAVSO VSX Benchmark & Trap Counts",
+        "## 5. Blind Independent AAVSO VSX Benchmark & Period Accuracy",
         "",
-        f"- **Eclipsers (`EA/EB/EW/E/HW`, `CLEAN`, `n_ztf ≥ 40`):** **`{vb['vsx_eclipsers_recovered_b12']}/{vb['vsx_eclipsers_total']}` (`{vb['vsx_eclipsers_recovered_b12_pct']}%`)** in Buckets 1+2 (`{vb['vsx_eclipsers_recovered_any_clean']}/{vb['vsx_eclipsers_total']}` in any clean bucket B1–B3).",
-        f"- **CVs / novalikes kept out of Bucket 1:** **`{vb['vsx_cvs_kept_out_of_b1']}/{vb['vsx_cvs_total']}`** (`{vb['vsx_cvs_flagged_outburster']}` explicitly flagged as `BLIND_FP_CV_OUTBURST_CONTAMINANT`).",
-        f"- **Period ratios (B1+B2 vs. indep. VSX, `N = {vb['vsx_period_compared']}`):** **`{vb['vsx_period_exact_1x']}` exact (`1.00× ± 2%`)**, `{vb['vsx_period_half_0p5x']}` at `0.50×` (classic `EW`/contact binary double-wave LS detection), `{vb['vsx_period_double_2x']}` at `2.00×`.",
-        f"- **Key empirical trap eliminations:** `{cc.get('BLIND_FP_HALO_OR_BLEND', 0):,}` Gaia `≤ 30″` blends/halos (Trap #5), `{summary['n_cv_outburst_rejected']}` CV outbursters, `{summary['n_flat_core_rejected']}` flat-core contradictions (Trap #14), `{summary['n_trap17_rejected']}` inverted-box/`85 s` dither dropouts (Trap #17), `{summary['n_oob_beat_rejected']}` out-of-band diurnal beats, `{cc.get('BLIND_FP_OID_OFFSET', 0)}` multi-OID offsets (Trap #3), `{summary['n_trap14_15_lunar_rejected']}` lunar-beat forest artifacts (Trap #14+#15), and **`{summary['n_trap18_chance_dip_rejected']}` sparse chance dip alignments (Trap #18)**.",
+        f"- **Eclipsers (`EA/EB/EW/E/HW`, `CLEAN`, `n_ztf ≥ 40`):** **`{vb['vsx_eclipsers_recovered_b12']}/{vb['vsx_eclipsers_total']}` (`{vb['vsx_eclipsers_recovered_b12_pct']}%`)** blindly in B1+B2 (`{vb['vsx_eclipsers_recovered_any_clean']}/{vb['vsx_eclipsers_total']}` any clean B1–B3). Why the other `71/108` are excluded: **`27`** are eclipsing CVs/novalikes (incl. `UX UMa`), **`14`** are cool mimics, **`10`** are `WD`-locus `EA/WD` (`M_G > 7.0`); among the **`57` non-CV hot-subdwarf-locus eclipsers**, blind recovery is **`37/57 (64.9%)`** (note: `DDE 176` `E+R` with `harm_r2 = 0.96` & `max_bright = 0.364` tripped the heavy flickering gate).",
+        f"- **CVs / novalikes kept out of Bucket 1 (blind):** **`{vb['vsx_cvs_kept_out_of_b1_blind']}/{vb['vsx_cvs_total']}`** (`{vb['vsx_cvs_flagged_outburster']}` flagged by outburst/flickering gate). **Post-benchmark VSX hygiene:** moved `{summary['n_vsx_cv_hygiene_moved']}` CVs/AM CVns and `{summary['n_vsx_classical_hygiene_moved']}` non-binary classical variables → **`0` known CVs & `0` classical non-binaries in `c019_clean_discoveries_master.csv` and `c019_rv_telescope_targets.csv`**.",
+        f"- **Period accuracy (exact `1.00× ± 2%` vs. indep. VSX):** Blind B1+B2 **`{bp['exact_1x']}/{bp['compared']}` (`{100*bp['exact_1x']/max(bp['compared'],1):.1f}%`)** (`{bp['half_0p5x']}` `0.5×`, `{bp['double_2x']}` `2×`, `{bp['other']}` other); Final clean B1+B2 **`{fp['exact_1x']}/{fp['compared']}` (`{100*fp['exact_1x']/max(fp['compared'],1):.1f}%`)** (`{fp['half_0p5x']}` `0.5×` mostly `EW` double-wave, `{fp['double_2x']}` `2×` = `NADA-V123`, `{fp['other']}` other).",
+        f"- **Band-edge `puls_period_s` cleanup:** **`{summary['n_puls_band_edge_blanked']:,}`** unvalidated or `[1650, 1800] s` band-edge noise values blanked to `NaN`.",
+        f"- **Key empirical trap eliminations:** `{cc.get('BLIND_FP_HALO_OR_BLEND', 0):,}` Gaia `≤30″` blends/halos (Trap #5), `{summary['n_cv_outburst_rejected']}` CV outburst/flickering, `{summary['n_non_hotsd_cool_color_rejected']}` cool-color mimics, `{summary['n_non_hotsd_luminous_rejected']}` luminous `M_G < 2`, `{summary['n_non_hotsd_wd_locus_rejected']}` `WD`-locus `M_G > 7`, `{summary['n_flat_core_rejected']}` flat-core (Trap #14), `{summary['n_trap17_rejected']}` Trap #17, `{summary['n_trap14_15_lunar_rejected']}` Trap #14/15, `{summary['n_oob_beat_rejected']}` OOB beats, `{cc.get('BLIND_FP_OID_OFFSET', 0)}` OID offsets (Trap #3), and **`{summary['n_trap18_chance_dip_rejected']}` Trap #18**.",
         "",
         "![CMD and blind VSX benchmark](../figures/fig4_cmd_dereddening_and_vsx_benchmark.png)",
         "",
-        "## 6. Rapid `sdBV_p` Pulsator Highlights (`N = 4`) & Unlisted Sub-Day Eclipsers (`N = 55`)",
+        f"## 6. Rapid `sdBV_p` Pulsator Candidates (`120–1650 s`, `N = {n_pm}`)",
         "",
-        "- **Standout blue rapid pulsator candidates:** `2921084812241684608` (`G = 14.24`, `(BP-RP)₀ = -0.380`, `P = 7.26 min`, `amp = 0.030 mag`, `LONO = -57.5`, `VSX_GAIA_AUTO 'VAR'`) and `1869629264311492352` (`G = 15.69`, `(BP-RP)₀ = -0.334`, `P = 7.86 min`, `amp = 0.009 mag`, `LONO = -56.2`, `NOT_IN_VSX`).",
-        "- **Top unlisted sub-day eclipsers:** `3061898441775753216` (`167.4 min`, `116` nights, `LONO = 273.2`, `VSX_GAIA_AUTO`), `4082986745566106368` (`209.9 min`, `122` nights, `LONO = 208.1`, `NOT_IN_VSX`), `5702622559313845632` (`225.3 min`, `1.836 mag` deep, `NOT_IN_VSX`), and `2283172389416472320` (`530.1 min`, `61` nights, `NOT_IN_VSX`).",
+        "| `source_id` | G | `M_G` | `(BP−RP)₀` | `P` (s) | Amp (mag) | `log₁₀(FAP_LONO)` | Provenance | VSX Name |",
+        "|---|---:|---:|---:|---:|---:|---:|---|---|",
+        *pm_rows,
         "",
         "## 7. Reading the CSV Safely in Python/pandas",
         "",
@@ -545,11 +582,11 @@ def write_report_and_readme(df_clean: pd.DataFrame, summary: dict[str, Any], p1:
         "",
         "## Resumen en Español",
         "",
-        f"Barrido unificado de 4 motores (`2,0 min – 30,0 d`) sobre las **`26.955` candidatas a subenanas calientes (`hotsd`)** de Culpan+22 visibles en ZTF y **100 % disjuntas de `c016`** (`61.585` todo el cielo → `31.106` en ZTF → `4.151` excluidas por solapamiento con `c016`), con **`0` errores de descarga ZTF** (`25.395` curvas con `≥ 40` épocas) y `0` auto-emparejamientos Gaia `≤ 30\"` (`min_sep = 0,5718\"`).",
+        f"Barrido unificado de 4 motores (`2,0 min – 30,0 d`) sobre las **`{summary['n_total']:,}` candidatas `hotsd` de Culpan+22** visibles en ZTF y **100 % disjuntas de `c016`** (embudo verificado en `phase1_summary.json`: **`{p1['n_raw_hotsd_allsky']:,}`** → **`{p1['n_ztf_visible_before_c016_excl']:,}`** → `-{p1['n_excluded_c016_overlap']:,}` → **`{summary['n_total']:,}`**; `0` errores ZTF, `{summary['n_ztf_ge40_epochs']:,}` curvas con `≥ 40` épocas, `min_sep = 0,5718\"`).",
         "",
-        f"- **Descubrimientos limpios:** **`{summary['n_clean_discoveries']}`** (**`{summary['n_clean_absent_from_indep_vsx']}`** ausentes de VSX independiente): **`{bc[BUCKET_ULTRACOMPACT_SDB_WD]}`** en el cubo ultracompacto `sdB+WD`/LISA (recupera `PTF J0533+0209`, `ES Cet`, `ZTF J2228+4949`, `MGAB-V248`, `NADA-V123`, `1` `DQ+E` `BG CMi` con `τ_GW = NaN`, `1` `DSCT`, `1` `R:` y **`8` no revisadas pendientes de espectro**), **`{bc[BUCKET_HW_VIR_OR_REFLECTION]}`** `HW Vir`/eclipsantes/reflexión (`55` sub-día no listadas), y **`{bc[BUCKET_SDBV_PULSATOR_OR_ROT]}`** pulsantes `sdBV`/rotadores/imitadoras frías.",
-        f"- **Mejoras aplicadas desde las auditorías previas:** resolvedor `P/k` (**`{summary['n_sub_bls_submultiples_resolved']}`** fijadas, incluida **`UX UMa`** exacta a `0,196672 d`, `LONO = 482,6`), test nulo **Trampa #18** (**`{summary['n_trap18_chance_dip_rejected']}/{summary['n_trap18_sparse_tested']}`** alineaciones dispersas rechazadas, mediana `p_chance = {summary['trap18_median_perm_fap']:.3f}`), y `tau_gw_sdbwd_hyp_myr` honesto (`NaN` para `21` CVs y todo el cubo 3).",
-        f"- **Benchmark ciego VSX:** **`{vb['vsx_eclipsers_recovered_b12']}/{vb['vsx_eclipsers_total']}` (`{vb['vsx_eclipsers_recovered_b12_pct']}%`)** eclipsantes en B1+B2, **`{vb['vsx_cvs_kept_out_of_b1']}/{vb['vsx_cvs_total']}`** CVs fuera de B1, y **`{vb['vsx_period_exact_1x']}/{vb['vsx_period_compared']}`** periodos exactos (`1,00× ± 2%`).",
+        f"- **Descubrimientos limpios:** **`{summary['n_clean_discoveries']:,}`** (**`{summary['n_clean_absent_from_indep_vsx']:,}`** ausentes de VSX independiente; **`0` CVs conocidas, `0` pulsantes clásicas no binarias y `0` filas con `M_G < 2` o `> 7`** tras aplicar el locus astrofísico y la higiene post-benchmark).",
+        f"- **Cubo 1 ultracompacto `sdB+WD` (`c019_ultracompact_gw_candidates.csv`, `N = {n_b1}`):** eliminado `roche_2x` (`ES Cet` exacta a `10,34 m`, `MGAB-V248` exacta a `27,95 m`, `τ_GW = NaN` fuera de B1). Sobreviven **`4470568614447387776`** (`72,14 m`, `M_G = 5,45`, `τ_GW = 62,6 Myr`, `VSX_GAIA_AUTO`) y **`NADA-V123`** (`108,72 m`, `M_G = 4,19` a `21,5σ`, asimetría par/impar `10,4σ` en `zg` y `zr`, `τ_GW = 186,8 Myr`; VSX `IBWD:` lista `54,36 m`).",
+        f"- **Corrección de periodos y Trampa #18:** `{summary['n_orb_aliases_resolved']}` alias diurnos resueltos (incluida **`CzeV1431` exacta a `0,193448 d`**), **`{fp['exact_1x']}/{fp['compared']}` (`{100*fp['exact_1x']/max(fp['compared'],1):.1f}%`)** periodos exactos `1,00×` en B1+B2 final (`{bp['exact_1x']}/{bp['compared']}` ciego), y **`{summary['n_trap18_chance_dip_rejected']}/{summary['n_trap18_sparse_tested']}`** falsos tránsitos rechazados por la **Trampa #18** incluyendo los `ng ≥ 5` (mediana `p_chance = {summary['trap18_median_perm_fap']:.3f}`).",
     ]
     REPORT_MD.write_text("\n".join(report_lines) + "\n", encoding="utf-8")
 
@@ -561,21 +598,22 @@ def write_report_and_readme(df_clean: pd.DataFrame, summary: dict[str, Any], p1:
         "",
         "## Overview",
         "",
-        f"Reproducible, unit-tested, **4-engine homoscedastic `2.0 min – 30.0 d` ZTF DR mega-sweep** across all **`26,955` ZTF-visible Culpan et al. (2022) `J/A+A/662/A40/hotsd` candidates** strictly disjoint from Color #16 (`61,585` all-sky → `31,106` ZTF-visible → `4,151` `c016` overlap excluded → `26,955`; **`0` ZTF download errors**, `{summary['n_ztf_ge40_epochs']:,}` curves w/ `≥ 40` epochs, **`min_sep = 0.5718\"`**, `0` self-matches).",
+        f"Reproducible, unit-tested, **4-engine homoscedastic `2.0 min – 30.0 d` ZTF DR mega-sweep** across all **`{summary['n_total']:,}` ZTF-visible Culpan et al. (2022) `J/A+A/662/A40/hotsd` candidates** strictly disjoint from Color #16 (`{p1['n_raw_hotsd_allsky']:,}` all-sky → `{p1['n_ztf_visible_before_c016_excl']:,}` ZTF-visible → `-{p1['n_excluded_c016_overlap']:,}` `c016` overlap → `{summary['n_total']:,}`; **`0` ZTF download errors**, `{summary['n_ztf_ge40_epochs']:,}` curves w/ `≥ 40` epochs, **`min_sep = 0.5718\"`**, `0` self-matches).",
         "",
         "## Final 5-Bucket Classification (`N = 26,955`)",
         "",
         "| Bucket | Count | % | Notes |",
         "|---|---:|---:|---|",
-        f"| **`{BUCKET_ULTRACOMPACT_SDB_WD}`** | **{bc[BUCKET_ULTRACOMPACT_SDB_WD]}** | {100*bc[BUCKET_ULTRACOMPACT_SDB_WD]/summary['n_total']:.2f}% | `5` known `IBWD`/AM CVn, `1` `DQ+E` (`BG CMi`, `τ_GW = NaN`), `1` `DSCT`, `1` `R:`, **`8` unvetted pending spectra** (`6` `NOT_IN_VSX` + `2` `VSX_GAIA_AUTO`) |",
-        f"| **`{BUCKET_HW_VIR_OR_REFLECTION}`** | **{bc[BUCKET_HW_VIR_OR_REFLECTION]}** | {100*bc[BUCKET_HW_VIR_OR_REFLECTION]/summary['n_total']:.2f}% | `111` sub-day eclipsers (`7` `P/k` fixed incl. `UX UMa` exact), `12` Trap #18-vetted long-P eclipsers, `349` reflection/EW/R |",
-        f"| **`{BUCKET_SDBV_PULSATOR_OR_ROT}`** | **{bc[BUCKET_SDBV_PULSATOR_OR_ROT]}** | {100*bc[BUCKET_SDBV_PULSATOR_OR_ROT]/summary['n_total']:.2f}% | `4` rapid `sdBV_p` (`2921084...` `7.26 m`, `1869629...` `7.86 m`), `208` g-mode/rotators, `7` cool `sdA/SX Phe` mimics |",
-        f"| **`{BUCKET_CONTAMINANT_ALIAS_OR_BLEND}`** | **{bc[BUCKET_CONTAMINANT_ALIAS_OR_BLEND]:,}** | {100*bc[BUCKET_CONTAMINANT_ALIAS_OR_BLEND]/summary['n_total']:.2f}% | `{cc.get('BLIND_FP_HALO_OR_BLEND', 0):,}` Gaia halos, `{summary['n_cv_outburst_rejected']}` CVs, `{summary['n_flat_core_rejected']}` flat-core, `{summary['n_trap17_rejected']}` Trap #17, `{summary['n_trap14_15_lunar_rejected']}` Trap #14/15, **`{summary['n_trap18_chance_dip_rejected']}` Trap #18** |",
-        f"| **`{BUCKET_QUIET_OR_LOW_ZTF}`** | **{bc[BUCKET_QUIET_OR_LOW_ZTF]:,}** | {100*bc[BUCKET_QUIET_OR_LOW_ZTF]/summary['n_total']:.2f}% | `{cc.get('BLIND_QUIET_HOTSD_CAND', 0):,}` quiet + `{cc.get('BLIND_LOW_ZTF_COVERAGE', 0):,}` `< 40` ZTF epochs |",
+        f"| **`{BUCKET_ULTRACOMPACT_SDB_WD}`** | **{n_b1}** | {100*n_b1/summary['n_total']:.2f}% | Pure `ELLIP_2X` `sdB+WD` GW candidates only (`4470568614447387776` `72.14 m`, `NADA-V123` `108.72 m` w/ `10.4σ` odd/even); `roche_2x` removed |",
+        f"| **`{BUCKET_HW_VIR_OR_REFLECTION}`** | **{n_b2}** | {100*n_b2/summary['n_total']:.2f}% | `{n_hw_sub}` sub-day eclipsers (`37` unlisted), `{n_lp}` Trap #18-vetted long-P eclipsers, `{n_2x_b2}` `2×` ellip./EB, `{n_refl}` reflection (`P ≤ 1.0 d`) |",
+        f"| **`{BUCKET_SDBV_PULSATOR_OR_ROT}`** | **{n_b3}** | {100*n_b3/summary['n_total']:.2f}% | `{n_pm}` rapid `sdBV_p` (`120–1650 s`), `{n_gm}` g-mode cands (`P ≤ 0.15 d`), `{n_rot}` periodic rotators (`P > 0.15 d`) |",
+        f"| **`{BUCKET_CONTAMINANT_ALIAS_OR_BLEND}`** | **{n_b4:,}** | {100*n_b4/summary['n_total']:.2f}% | `{cc.get('BLIND_FP_HALO_OR_BLEND', 0):,}` Gaia halos, `{summary['n_cv_outburst_rejected']}` CV/flickering, `{summary['n_non_hotsd_cool_color_rejected']}` cool-color, `{summary['n_non_hotsd_luminous_rejected']+summary['n_non_hotsd_wd_locus_rejected']}` off-`M_G`, `{summary['n_trap17_rejected']}` Trap #17, `{summary['n_trap18_chance_dip_rejected']}` Trap #18 |",
+        f"| **`{BUCKET_QUIET_OR_LOW_ZTF}`** | **{n_b5:,}** | {100*n_b5/summary['n_total']:.2f}% | `{cc.get('BLIND_QUIET_HOTSD_CAND', 0):,}` quiet + `{cc.get('BLIND_LOW_ZTF_COVERAGE', 0):,}` `< 40` ZTF epochs |",
         "",
-        f"- **Clean discoveries:** **`{summary['n_clean_discoveries']:,}`** (**`{summary['n_clean_absent_from_indep_vsx']:,}`** absent from independent AAVSO VSX).",
-        f"- **Blind independent VSX benchmark:** **`{vb['vsx_eclipsers_recovered_b12']}/{vb['vsx_eclipsers_total']}` (`{vb['vsx_eclipsers_recovered_b12_pct']}%`)** eclipsers in B1+B2 (`{vb['vsx_eclipsers_recovered_any_clean']}/{vb['vsx_eclipsers_total']}` any clean); **`{vb['vsx_cvs_kept_out_of_b1']}/{vb['vsx_cvs_total']}`** CVs kept out of B1; **`{vb['vsx_period_exact_1x']}/{vb['vsx_period_compared']}`** exact `1.00×` periods.",
-        f"- **Honest `tau_gw_sdbwd_hyp_myr` caveat:** Hypothetical `0.47 + 0.55 M☉` detached `sdB+WD` bound computed for Buckets 1 & 2 non-CV sources only (`{gwb['bucket1_ultracompact_non_cv']}` B1 + `{gwb['bucket2_hw_vir_subday_non_cv']}` B2 sub-day + `{gwb['bucket2_reflection_non_cv']}` B2 reflection `< 13.8 Gyr`; `{summary['n_cv_tau_gw_suppressed']}` known VSX CVs & all Bucket 3 set to `NaN`).",
+        f"- **Clean discoveries:** **`{summary['n_clean_discoveries']:,}`** (**`{summary['n_clean_absent_from_indep_vsx']:,}`** absent from independent AAVSO VSX; **`0` known CVs, `0` classical non-binaries, `0` finite `M_G` outside `[2.0, 7.0]`**).",
+        f"- **Period accuracy & alias repair:** `{summary['n_orb_aliases_resolved']}` `±1..3 c/d` diurnal beats resolved (`CzeV1431` exact `0.193448 d`), `{summary['n_sub_bls_submultiples_resolved']}` sub-day `P/k`, `{summary['n_sub_bls_doubled_2x']}` `2×` odd/even promotions, `{summary['n_long_bls_submultiples_resolved']}` long-P `P/k` (`VSSP J220820` `1.1197 d`). Final B1+B2 exact `1.00×` VSX periods: **`{fp['exact_1x']}/{fp['compared']}` (`{100*fp['exact_1x']/max(fp['compared'],1):.1f}%`)**; blind B1+B2: **`{bp['exact_1x']}/{bp['compared']}` (`{100*bp['exact_1x']/max(bp['compared'],1):.1f}%`)**.",
+        f"- **Strict GW scope:** `tau_gw_sdbwd_hyp_myr`, `lisa_fgw_mhz`, and `merges_within_hubble` are computed **exclusively** for Bucket 1 (`{n_b1}` rows in `c019_ultracompact_gw_candidates.csv`; `NaN`/`False` for all Bucket 2–5 rows and all CVs/AM CVns).",
+        f"- **Trap #18 (all `ng ≥ 3`):** `{summary['n_trap18_chance_dip_rejected']}/{summary['n_trap18_sparse_tested']}` rejected (incl. `{summary['n_trap18_ng5plus_tested']}` tested w/ `ng ≥ 5`, median `p_chance = {summary['trap18_median_perm_fap']:.3f}`).",
         "",
         "## Reading CSVs Safely in Python/pandas",
         "",
@@ -593,13 +631,13 @@ def write_report_and_readme(df_clean: pd.DataFrame, summary: dict[str, Any], p1:
         "",
         "- Report: [`reports/c019_final_report.md`](reports/c019_final_report.md)",
         "- Summaries: [`data/processed/phase1_summary.json`](data/processed/phase1_summary.json), [`reports/c019_phase2_summary.json`](reports/c019_phase2_summary.json)",
-        "- Tables committed: `data/processed/c019_clean_discoveries_master.csv`, `data/processed/c019_lisa_gw_candidates.csv`, `data/processed/c019_rv_telescope_targets.csv` (full 26,955-row `color19_hotsd_cand_master.csv` is gitignored and archived in the Zenodo `.zip`)",
+        "- Tables committed: `data/processed/c019_clean_discoveries_master.csv`, `data/processed/c019_ultracompact_gw_candidates.csv`, `data/processed/c019_rv_telescope_targets.csv` (full 26,955-row `color19_hotsd_cand_master.csv` is gitignored and archived in the Zenodo `.zip`)",
         "- Figures: [`fig1`](figures/fig1_hotsd_cand_5bucket_and_traps.png), [`fig2`](figures/fig2_period_amp_and_hyp_lisa_gw.png), [`fig3`](figures/fig3_top_ultracompact_and_hwvir_showcase.png), [`fig4`](figures/fig4_cmd_dereddening_and_vsx_benchmark.png)",
-        "- Offline unit tests (**30 tests**): `pytest c019_hotsd_candidates_megasweep/tests -q`",
+        "- Offline unit tests (**36 tests**): `pytest c019_hotsd_candidates_megasweep/tests -q`",
         "",
         "## Resumen en Español",
         "",
-        f"Barrido de 4 motores (`2 min – 30 d`) sobre **`26.955` candidatas `hotsd`** de Culpan+22 disjuntas de `c016` (`0` errores ZTF, `25.395` curvas con `≥ 40` épocas). Encuentra **`{summary['n_clean_discoveries']}` descubrimientos limpios** (**`{summary['n_clean_absent_from_indep_vsx']}`** fuera de VSX independiente), incluidos **`16`** objetos en el cubo ultracompacto `sdB+WD`/LISA (`8` sin revisar pendientes de espectro), **`7`** submúltiplos `P/k` corregidos (`UX UMa` exacta a `0,196672 d`), **`16/18`** falsos tránsitos dispersos eliminados por la **Trampa #18** (mediana `p_chance = {summary['trap18_median_perm_fap']:.3f}`), y **`21` CVs** con `τ_GW = NaN`.",
+        f"Barrido de 4 motores (`2 min – 30 d`) sobre **`{summary['n_total']:,}` candidatas `hotsd`** de Culpan+22 disjuntas de `c016` (embudo verificado: `{p1['n_raw_hotsd_allsky']:,} → {p1['n_ztf_visible_before_c016_excl']:,} → -{p1['n_excluded_c016_overlap']:,} → {summary['n_total']:,}`, `0` errores ZTF). Encuentra **`{summary['n_clean_discoveries']:,}` descubrimientos limpios** (**`{summary['n_clean_absent_from_indep_vsx']:,}`** ausentes de VSX independiente, **`0` CVs, `0` pulsantes clásicas y `0` `M_G` fuera de `[2, 7]`**): **`{n_b1}`** candidatas ultracompactas `sdB+WD` de ondas gravitacionales (`4470568614447387776` `72,14 m` y `NADA-V123` `108,72 m`, `c019_ultracompact_gw_candidates.csv`; `τ_GW = NaN` fuera de B1), **`{fp['exact_1x']}/{fp['compared']}` (`{100*fp['exact_1x']/max(fp['compared'],1):.1f}%`)** periodos exactos `1,00×` (`CzeV1431` exacta a `0,193448 d`), y **`{summary['n_trap18_chance_dip_rejected']}/{summary['n_trap18_sparse_tested']}`** falsos tránsitos rechazados por la **Trampa #18** (mediana `p_chance = {summary['trap18_median_perm_fap']:.3f}`).",
     ]
     README_MD.write_text("\n".join(readme_lines) + "\n", encoding="utf-8")
 

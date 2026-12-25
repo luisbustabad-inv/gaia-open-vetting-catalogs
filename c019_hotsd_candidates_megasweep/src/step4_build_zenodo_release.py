@@ -37,16 +37,25 @@ def main() -> None:
     p2 = json.loads((C19_DIR / "reports" / "c019_phase2_summary.json").read_text(encoding="utf-8"))
     bc = p2["bucket_counts"]
     vb = p2["vsx_benchmark"]
-    gwb = p2["lisa_gw_breakdown"]
+    bp = vb["blind_b12_periods"]
+    fp = vb["final_b12_periods"]
+
+    b1_k = "ULTRACOMPACT_SDB_WD_GW_CANDIDATE"
+    b2_k = "HW_VIR_ECLIPSER_OR_REFLECTION_BINARY"
+    b3_k = "SDBV_PULSATOR_OR_PERIODIC_ROTATOR"
+    b4_k = "CONTAMINANT_CV_OUTBURSTER_ALIAS_OR_BLEND"
+    b5_k = "QUIET_OR_LOW_ZTF_HOTSD_CANDIDATE"
 
     rel_readme = [
         "# Unified 4-Engine 2 min–30 d Mega-Sweep of 26,955 Culpan+22 Hot Subdwarf Candidates (v1.0)",
         "",
-        f"Audits all **{p2['n_total']:,}** ZTF-visible (`dec > -28 deg`, `G <= 20.0`) hot subdwarf candidates from Culpan et al. (2022) `J/A+A/662/A40/hotsd` strictly disjoint from Color #16 (`61,585` all-sky -> `31,106` ZTF-visible -> `4,151` `c016` overlap excluded -> `{p2['n_total']:,}`). Uses IRSA Gaia DR3 `<=30\"` neighbor cones (`{p2['n_halo_contaminated']:,}` blends/halos, `0` self-matches, `min_sep = 0.5718\"`), J2000 Harvard VizieR AAVSO VSX (`VSX_GAIA_AUTO` excluded from ground truth), and unclipped dual-band SNAD ZTF DR (`{p1['n_ztf_with_points']:,}` curves, `{p2['n_ztf_ge40_epochs']:,}` w/ `>=40` epochs, **`0` download errors**) across 4 unified homoscedastic engines (`2.0 min - 30.0 d`) with `P/k` submultiple resolution (`{p2['n_sub_bls_submultiples_resolved']}` fixed incl. `UX UMa` exact), **Trap #17** inverted-box/dither veto (`{p2['n_trap17_rejected']}`), **Trap #14+#15** lunar-beat forest mask (`{p2['n_trap14_15_lunar_rejected']}`), and **Trap #18** sparse multi-night geometric permutation null test (`{p2['n_trap18_chance_dip_rejected']}/{p2['n_trap18_sparse_tested']}` rejected, median `p_chance = {p2['trap18_median_perm_fap']:.3f}`).",
+        f"Audits all **{p2['n_total']:,}** ZTF-visible (`dec > -28 deg`, `G <= 20.0`) hot subdwarf candidates from Culpan et al. (2022) `J/A+A/662/A40/hotsd` strictly disjoint from Color #16 (`{p1['n_raw_hotsd_allsky']:,}` all-sky -> `{p1['n_ztf_visible_before_c016_excl']:,}` ZTF-visible -> `-{p1['n_excluded_c016_overlap']:,}` `c016` overlap -> `{p2['n_total']:,}`). Uses IRSA Gaia DR3 `<=30\"` neighbor cones (`{p2['n_halo_contaminated']:,}` blends/halos, `0` self-matches, `min_sep = 0.5718\"`), J2000 Harvard VizieR AAVSO VSX (`VSX_GAIA_AUTO` excluded from ground truth), and unclipped dual-band SNAD ZTF DR (`{p1['n_ztf_with_points']:,}` curves, `{p2['n_ztf_ge40_epochs']:,}` w/ `>=40` epochs, **`0` download errors**) across 4 unified homoscedastic engines (`2.0 min - 30.0 d`) with `±1..3 c/d` diurnal-alias resolution (`{p2['n_orb_aliases_resolved']}` fixed incl. `CzeV1431` exact `0.193448 d`), `P/k` submultiple resolution (`{p2['n_sub_bls_submultiples_resolved']}` sub-day + `{p2['n_long_bls_submultiples_resolved']}` long-P), `2x` odd/even promotions (`{p2['n_sub_bls_doubled_2x']}`), **Trap #17** (`{p2['n_trap17_rejected']}`), **Trap #14+#15** (`{p2['n_trap14_15_lunar_rejected']}`), and **Trap #18** across all `ng >= 3` (`{p2['n_trap18_chance_dip_rejected']}/{p2['n_trap18_sparse_tested']}` rejected, median `p_chance = {p2['trap18_median_perm_fap']:.3f}`).",
         "",
         "## Honest Notes",
-        "- Bucket 1 (`ULTRACOMPACT_SDB_WD_LISA_CANDIDATE`, `N = 16`) is a **blind photometric candidate pool** containing `5` known `IBWD`/AM CVn binaries, `1` `DQ+E` spin mimic (`BG CMi`, `tau_GW = NaN`), `1` `DSCT`, `1` `R:`, and **`8` unvetted candidates pending spectroscopy** (`6` `NOT_IN_VSX` + `2` `VSX_GAIA_AUTO`).",
-        f"- `tau_gw_sdbwd_hyp_myr` assumes a hypothetical detached `0.47 + 0.55 Msun sdB+WD` binary for Buckets 1 & 2 non-CV sources only (`{p2['n_cv_tau_gw_suppressed']}` known VSX CVs and all Bucket 3 pulsators/rotators are set to `NaN`).",
+        f"- Clean discoveries (`N = {p2['n_clean_discoveries']:,}`, `{p2['n_clean_absent_from_indep_vsx']:,}` absent from independent VSX) pass the hot-subdwarf `2.0 <= M_G <= 7.0` locus, strict blue color gates, CV/flickering veto, and post-benchmark VSX hygiene (`0` known CVs/AM CVns and `0` known classical non-binary variables in `c019_clean_discoveries_master.csv` and `c019_rv_telescope_targets.csv`).",
+        f"- Bucket 1 (`{b1_k}`, `N = {bc[b1_k]}`) contains ONLY pure asymmetry-verified ellipsoidal `sdB+WD` GW candidates (`4470568614447387776` `72.14 m`, `M_G = 5.45`, `VSX_GAIA_AUTO`; `NADA-V123` `108.72 m`, `M_G = 4.19`, `10.4σ` dual-band odd/even asymmetry, VSX `IBWD:` lists `54.36 m`). Blind `roche_2x` doubling was removed (`ES Cet` `10.34 m`, `MGAB-V248` `27.95 m` exact `1x`).",
+        "- `tau_gw_sdbwd_hyp_myr`, `lisa_fgw_mhz`, and `merges_within_hubble` are computed **exclusively** for Bucket 1 (`c019_ultracompact_gw_candidates.csv`); all Bucket 2–5 rows and known CVs/AM CVns are set to `NaN`/`False`.",
+        f"- Period accuracy vs. independent VSX: blind B1+B2 `{bp['exact_1x']}/{bp['compared']}` (`{100*bp['exact_1x']/max(bp['compared'],1):.1f}%`), final clean B1+B2 `{fp['exact_1x']}/{fp['compared']}` (`{100*fp['exact_1x']/max(fp['compared'],1):.1f}%`).",
         "",
         "## Important Note When Reading CSV Files in Python/pandas",
         "Always read Gaia DR3 `source_id` as `str` and disable default pandas NA parsing so classification labels like `\"NA\"` are preserved intact:",
@@ -74,25 +83,22 @@ def main() -> None:
             "description": (
                 f"Reproducible, unit-tested open-data catalog auditing all {p2['n_total']:,} ZTF-visible (dec > -28 deg, G <= 20.0) "
                 f"hot subdwarf candidates from Culpan et al. (2022) J/A+A/662/A40/hotsd strictly disjoint from Color #16 "
-                f"(61,585 all-sky -> 31,106 ZTF-visible -> 4,151 overlap excluded -> {p2['n_total']:,}). "
+                f"({p1['n_raw_hotsd_allsky']:,} all-sky -> {p1['n_ztf_visible_before_c016_excl']:,} ZTF-visible -> "
+                f"-{p1['n_excluded_c016_overlap']:,} c016 overlap -> {p2['n_total']:,}). "
                 f"Includes IRSA Gaia DR3 <=30\" neighbor cones ({p2['n_halo_contaminated']:,} blends/halos, min_sep = 0.5718\", 0 self-matches), "
                 f"J2000 Harvard VizieR AAVSO VSX ('NA' preserved; VSX_GAIA_AUTO excluded from ground truth), and unclipped dual-band SNAD ZTF DR "
                 f"({p1['n_ztf_with_points']:,} curves, {p2['n_ztf_ge40_epochs']:,} >= 40 epochs, 0 download errors) across 4 unified homoscedastic "
-                f"engines (2.0 min - 30.0 d, 3.11 h on 36 CPU cores). Features P/k submultiple resolution ({p2['n_sub_bls_submultiples_resolved']} fixed "
-                f"incl. UX UMa exact to 6 digits), Trap #17 inverted-box/dither veto ({p2['n_trap17_rejected']}), Trap #14+#15 lunar-beat forest mask "
-                f"({p2['n_trap14_15_lunar_rejected']}), and Trap #18 sparse geometric permutation null test ({p2['n_trap18_chance_dip_rejected']}/"
-                f"{p2['n_trap18_sparse_tested']} rejected, median p_chance = {p2['trap18_median_perm_fap']:.3f}). "
-                f"Buckets: {bc['ULTRACOMPACT_SDB_WD_LISA_CANDIDATE']} ultra-compact sdB+WD/LISA photometric candidates (5 known IBWD/AM CVn, "
-                f"1 DQ+E BG CMi w/ tau_GW=NaN, 1 DSCT, 1 R:, 8 unvetted pending spectra), {bc['HW_VIR_ECLIPSER_OR_REFLECTION_BINARY']} "
-                f"HW Vir/eclipsers/reflection binaries (55 unlisted sub-day eclipsers, 12 Trap #18-vetted long-P eclipsers), "
-                f"{bc['SDBV_PULSATOR_ROTATOR_OR_COOL_MIMIC']} sdBV pulsators/rotators/cool mimics ({p2['n_clean_discoveries']} clean total, "
-                f"{p2['n_clean_absent_from_indep_vsx']} absent from indep. VSX), {bc['CONTAMINANT_CV_OUTBURSTER_ALIAS_OR_BLEND']:,} contaminants, "
-                f"and {bc['QUIET_OR_LOW_ZTF_HOTSD_CANDIDATE']:,} quiet/low-ZTF. Honest hypothetical detached 0.47+0.55 Msun sdB+WD tau_GW < 13.8 Gyr "
-                f"computed for non-CV Buckets 1 & 2 only ({gwb['bucket1_ultracompact_non_cv']} B1 + {gwb['bucket2_hw_vir_subday_non_cv']} B2 sub-day + "
-                f"{gwb['bucket2_reflection_non_cv']} B2 reflection; {p2['n_cv_tau_gw_suppressed']} CVs suppressed to NaN). "
-                f"Blind VSX benchmark: {vb['vsx_eclipsers_recovered_b12']}/{vb['vsx_eclipsers_total']} ({vb['vsx_eclipsers_recovered_b12_pct']}%) "
-                f"eclipsers in B1+B2, {vb['vsx_cvs_kept_out_of_b1']}/{vb['vsx_cvs_total']} CVs kept out of B1, and "
-                f"{vb['vsx_period_exact_1x']}/{vb['vsx_period_compared']} exact 1.00x periods."
+                f"engines (2.0 min - 30.0 d). Features +/-1..3 c/d diurnal alias resolution ({p2['n_orb_aliases_resolved']} fixed incl. CzeV1431 "
+                f"exact 0.193448 d), P/k submultiple resolution ({p2['n_sub_bls_submultiples_resolved']} sub-day + {p2['n_long_bls_submultiples_resolved']} long-P), "
+                f"2x odd/even promotion ({p2['n_sub_bls_doubled_2x']}), roche_2x blind doubling removed (ES Cet 10.34 m & MGAB-V248 27.95 m exact 1x), "
+                f"Trap #17 ({p2['n_trap17_rejected']}), Trap #14+#15 ({p2['n_trap14_15_lunar_rejected']}), and Trap #18 across all ng >= 3 "
+                f"({p2['n_trap18_chance_dip_rejected']}/{p2['n_trap18_sparse_tested']} rejected, median p_chance = {p2['trap18_median_perm_fap']:.3f}). "
+                f"Buckets: {bc[b1_k]} ultra-compact sdB+WD GW candidates (4470568614447387776 72.14 m, NADA-V123 108.72 m; tau_GW computed exclusively for B1 "
+                f"in c019_ultracompact_gw_candidates.csv), {bc[b2_k]} HW Vir/eclipsers/reflection (P <= 1.0 d), {bc[b3_k]} sdBV pulsators (120-1650 s)/rotators "
+                f"({p2['n_clean_discoveries']} clean total, {p2['n_clean_absent_from_indep_vsx']} absent from indep. VSX, 0 known CVs/classical non-binaries, "
+                f"0 finite M_G outside [2, 7]), {bc[b4_k]:,} contaminants, and {bc[b5_k]:,} quiet/low-ZTF. "
+                f"Period accuracy vs. indep. VSX: final clean B1+B2 {fp['exact_1x']}/{fp['compared']} ({100*fp['exact_1x']/max(fp['compared'],1):.1f}%) exact 1.00x; "
+                f"blind B1+B2 {bp['exact_1x']}/{bp['compared']} ({100*bp['exact_1x']/max(bp['compared'],1):.1f}%)."
             ),
             "creators": [
                 {
@@ -121,7 +127,7 @@ def main() -> None:
                     "resource_type": "software",
                 },
                 {
-                    "identifier": "10.5281/zenodo.25600141",
+                    "identifier": "10.5281/zenodo.25600140",
                     "relation": "isSupplementTo",
                     "resource_type": "dataset",
                 },
@@ -137,7 +143,7 @@ def main() -> None:
         C19_DIR / "data" / "processed" / "phase1_summary.json",
         C19_DIR / "data" / "processed" / "color19_hotsd_cand_master.csv",
         C19_DIR / "data" / "processed" / "c019_clean_discoveries_master.csv",
-        C19_DIR / "data" / "processed" / "c019_lisa_gw_candidates.csv",
+        C19_DIR / "data" / "processed" / "c019_ultracompact_gw_candidates.csv",
         C19_DIR / "data" / "processed" / "c019_rv_telescope_targets.csv",
         C19_DIR / "reports" / "c019_phase2_summary.json",
         C19_DIR / "reports" / "c019_final_report.md",

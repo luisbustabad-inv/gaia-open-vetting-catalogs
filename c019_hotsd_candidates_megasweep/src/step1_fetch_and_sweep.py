@@ -62,6 +62,7 @@ PROC_DIR = C19_ROOT / "data" / "processed"
 CFG_PATH = C19_ROOT / "workers_config.json"
 
 SAMPLE_CSV = RAW_DIR / "culpan22_hotsd_c019_sample.csv"
+FUNNEL_JSON = RAW_DIR / "culpan22_hotsd_funnel.json"
 GAIA_CSV = RAW_DIR / "gaia_halos_c019.csv"
 VSX_CSV = RAW_DIR / "vsx_matches_c019.csv"
 METRICS_CSV = PROC_DIR / "c019_phase1_full_metrics.csv"
@@ -125,7 +126,7 @@ def _load_c016_ids() -> set[str]:
     return {str(int(s.strip())) for s in df["source_id"].astype(str) if s.strip().isdigit()}
 
 
-def fetch_hotsd_sample() -> tuple[pd.DataFrame, int, int]:
+def fetch_hotsd_sample() -> tuple[pd.DataFrame, int, int, int]:
     """Fetch Culpan+22 ``hotsd`` from Harvard VizieR, filter ZTF footprint, exclude Color #16."""
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     c016_ids = _load_c016_ids()
@@ -133,9 +134,21 @@ def fetch_hotsd_sample() -> tuple[pd.DataFrame, int, int]:
         df = pd.read_csv(SAMPLE_CSV, dtype={"source_id": str}, keep_default_na=False, na_values=SAFE_NA_VALUES)
         overlap = len(set(df["source_id"].astype(str)) & c016_ids)
         assert overlap == 0, f"Cached sample overlaps Color #16 by {overlap} rows!"
-        n_excl = int(df.attrs.get("n_excl", 0))
-        print(f"[1/5] Culpan+22 hotsd loaded from cache: {len(df):,} unique ZTF-visible candidates (0 overlap w/ c016).", flush=True)
-        return df, len(df), n_excl
+        n_raw, n_ztf_all, n_excl = len(df), len(df), 0
+        if FUNNEL_JSON.exists():
+            try:
+                fobj = json.loads(FUNNEL_JSON.read_text(encoding="utf-8"))
+                n_raw = int(fobj.get("n_raw_hotsd_allsky", len(df)))
+                n_ztf_all = int(fobj.get("n_ztf_visible_before_c016_excl", len(df)))
+                n_excl = int(fobj.get("n_excluded_c016_overlap", 0))
+            except Exception:
+                pass
+        print(
+            f"[1/5] Culpan+22 hotsd loaded from cache: {len(df):,} unique ZTF-visible candidates "
+            f"(funnel: {n_raw:,} -> {n_ztf_all:,} -> -{n_excl:,} c016 -> {len(df):,}, 0 overlap).",
+            flush=True,
+        )
+        return df, n_raw, n_ztf_all, n_excl
 
     print("[1/5] Fetching Culpan+22 J/A+A/662/A40/hotsd from Harvard VizieR asu-tsv...", flush=True)
     cols = "GaiaEDR3,RA_ICRS,DE_ICRS,GLON,GLAT,Plx,GMAG,Gmag,BP-RP,pmRA,pmDE,RUWE,Rpm,f_Plx"
@@ -199,12 +212,26 @@ def fetch_hotsd_sample() -> tuple[pd.DataFrame, int, int]:
     tmp = SAMPLE_CSV.with_suffix(".tmp")
     df_out.to_csv(tmp, index=False)
     tmp.replace(SAMPLE_CSV)
+    FUNNEL_JSON.write_text(
+        json.dumps(
+            {
+                "n_raw_hotsd_allsky": int(n_raw),
+                "n_unique_hotsd_allsky": int(len(df_all)),
+                "n_ztf_visible_before_c016_excl": int(n_ztf_all),
+                "n_excluded_c016_overlap": int(n_excl_c016),
+                "n_total": int(len(df_out)),
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     print(
         f"  Parsed {n_raw:,} total hotsd rows -> {n_ztf_all:,} ZTF-visible (dec>-28, G<=20) -> "
         f"excluded {n_excl_c016:,} in c016 -> {len(df_out):,} strictly disjoint candidates.",
         flush=True,
     )
-    return df_out, n_raw, n_excl_c016
+    return df_out, n_raw, n_ztf_all, n_excl_c016
 
 
 def _summarize_cone_batch(
@@ -778,7 +805,7 @@ def main() -> None:
     t_start = time.time()
 
     dl_w, _ = _read_workers_cfg()
-    df_s, n_raw_hotsd, n_excl_c016 = fetch_hotsd_sample()
+    df_s, n_raw_hotsd, n_ztf_vis_before_excl, n_excl_c016 = fetch_hotsd_sample()
     df_g = fetch_irsa_gaia_and_halos(df_s, batch_size=250)
     df_v = fetch_vsx_matches(df_g)
     n_reused, n_dl_ok, n_dl_err = download_all_ztf(df_g, dl_workers=dl_w)
@@ -886,6 +913,8 @@ def main() -> None:
             pass
     summary = {
         "n_raw_hotsd_allsky": int(n_raw_hotsd),
+        "n_unique_hotsd_allsky": int(n_raw_hotsd),
+        "n_ztf_visible_before_c016_excl": int(n_ztf_vis_before_excl),
         "n_excluded_c016_overlap": int(n_excl_c016),
         "n_total": int(n_tot),
         "n_gaia_dr3_matched": int(merged["gaia_dr3_match"].astype(str).str.lower().isin(["true", "1", "1.0"]).sum()),

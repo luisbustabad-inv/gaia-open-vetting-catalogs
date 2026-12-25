@@ -296,7 +296,7 @@ def test_total_eclipse_red_floor_rescue():
 
 
 def test_cool_color_mimic_blocked_from_bucket1():
-    """Un-dereddened red star (bp_rp > 0.35) must NEVER be promoted into Bucket 1."""
+    """Un-dereddened red star (bp_rp > 0.22) must be routed to Bucket 4 non-hotsd cool-color mimic."""
     row = {
         "halo_class": "CLEAN", "n_ztf_tot": 300, "bp_rp": 0.48, "ebpminrp_gspphot": float("nan"), "glat_deg": 40.0,
         "orb_period_d": 0.082, "orb_raw_ls_period_d": 0.041, "orb_log10_fap": -25.0, "orb_lono_log10_fap": -20.0,
@@ -304,8 +304,8 @@ def test_cool_color_mimic_blocked_from_bucket1():
         "chi2_trim_comb": 3.0,
     }
     bkt, cls, _ = hm.classify_hotsd_cand(row)
-    assert bkt == hm.BUCKET_SDBV_PULSATOR_OR_ROT
-    assert cls == "BLIND_SDA_SXPHE_OR_COOL_MIMIC"
+    assert bkt == hm.BUCKET_CONTAMINANT_ALIAS_OR_BLEND
+    assert cls == "BLIND_NON_HOTSD_COOL_COLOR_MIMIC"
 
 
 def test_low_lat_uncorrected_red_star_blocked_from_bucket1():
@@ -316,8 +316,8 @@ def test_low_lat_uncorrected_red_star_blocked_from_bucket1():
         "chi2_trim_comb": 3.0,
     }
     bkt, cls, _ = hm.classify_hotsd_cand(row)
-    assert bkt == hm.BUCKET_SDBV_PULSATOR_OR_ROT
-    assert cls == "BLIND_SDA_SXPHE_OR_COOL_MIMIC"
+    assert bkt == hm.BUCKET_CONTAMINANT_ALIAS_OR_BLEND
+    assert cls == "BLIND_NON_HOTSD_COOL_COLOR_MIMIC"
 
 
 def test_gspphot_dereddened_low_lat_sdb_allowed_in_bucket1():
@@ -325,6 +325,7 @@ def test_gspphot_dereddened_low_lat_sdb_allowed_in_bucket1():
         "halo_class": "CLEAN", "n_ztf_tot": 300, "bp_rp": 0.48, "ebpminrp_gspphot": 0.72, "glat_deg": 3.0,
         "orb_period_d": 0.082, "orb_raw_ls_period_d": 0.041, "orb_log10_fap": -25.0, "orb_lono_log10_fap": -20.0,
         "orb_amp_mag": 0.05, "orb_dual_agree": True, "orb_outofband_beat_wins": False, "is_ellipsoidal_2x": True,
+        "harm_amp1": 0.015, "harm_amp2": 0.052, "harm_snr_a1": 7.5,
         "chi2_trim_comb": 3.0,
     }
     bkt, cls, _ = hm.classify_hotsd_cand(row)
@@ -335,7 +336,7 @@ def test_gspphot_dereddened_low_lat_sdb_allowed_in_bucket1():
 def test_halo_and_cv_outburst_and_oid_gates():
     base = {"n_ztf_tot": 200, "bp_rp": -0.25, "bprp0": -0.25, "bprp0_source": "GAIA_GSPPHOT"}
     assert hm.classify_hotsd_cand(dict(base, halo_class="GAIA_NEIGHBOR_BLEND_2P5ARC"))[0] == hm.BUCKET_CONTAMINANT_ALIAS_OR_BLEND
-    assert hm.classify_hotsd_cand(dict(base, halo_class="CLEAN", max_bright_mag_3rd=1.2, chi2_trim_comb=8.0, chi2_trim_min_dual=5.0))[1] == "BLIND_FP_CV_OUTBURST_CONTAMINANT"
+    assert hm.classify_hotsd_cand(dict(base, halo_class="CLEAN", max_bright_mag_3rd=1.2, chi2_trim_comb=8.0, chi2_trim_min_dual=5.0))[1] == "BLIND_FP_CV_OUTBURST_OR_FLICKERING"
     assert hm.classify_hotsd_cand(dict(base, halo_class="CLEAN", max_oid_offset_mag=0.30, orb_lono_log10_fap=-8.0))[1] == "BLIND_FP_OID_OFFSET"
 
 
@@ -415,3 +416,97 @@ def test_sanitize_json_strict_rfc8259():
     clean = hm.sanitize_json(raw)
     txt = json.dumps(clean, allow_nan=False)
     assert json.loads(txt) == {"a": None, "b": None, "c": 1.25, "d": 7, "e": True, "f": [None, 2]}
+
+
+def test_roche_2x_removed_symmetric_ultrashort_stays_1x():
+    """Symmetric 10.34-min AM CVn / ES Cet analog must NOT be blindly doubled to 20.67 min."""
+    rng = np.random.default_rng(77)
+    p_true = 10.34 / 1440.0
+    t = np.sort(rng.uniform(58500.0, 59900.0, 420))
+    mag = 16.8 + 0.041 * np.cos(2.0 * np.pi * (t - 58500.0) / p_true) + rng.normal(0.0, 0.015, len(t))
+    df = _make_ztf_df(t, mag, np.full(len(t), 0.015))
+    m = hm.analyze_hotsd_cand_curve(df, 20.0, -9.0, n_sub_2a=800, n_sub_2b=800, n_sub_2c=800, n_long_bls=1000)
+    assert m["is_ellipsoidal_2x"] is False
+    assert abs(m["orb_period_d"] - p_true) / p_true < 0.01
+
+
+def test_mg_locus_gates_reject_luminous_dsct_and_double_wd():
+    """Luminous DSCT (M_G=0.91) and faint double-WD (M_G=8.54) must be routed to Bucket 4."""
+    base = {
+        "halo_class": "CLEAN", "n_ztf_tot": 300, "bp_rp": -0.25, "bprp0": -0.25, "bprp0_source": "GAIA_GSPPHOT",
+        "orb_period_d": 0.059, "orb_raw_ls_period_d": 0.0295, "orb_log10_fap": -25.0, "orb_lono_log10_fap": -22.0,
+        "orb_amp_mag": 0.03, "orb_dual_agree": True, "orb_outofband_beat_wins": False, "is_ellipsoidal_2x": True,
+        "harm_amp1": 0.012, "harm_amp2": 0.030, "harm_snr_a1": 6.5, "chi2_trim_comb": 4.0,
+    }
+    b_lum, c_lum, _ = hm.classify_hotsd_cand(dict(base, phot_g_mean_mag=15.0, parallax=0.15, parallax_error=0.015, mg_abs=0.91))
+    assert b_lum == hm.BUCKET_CONTAMINANT_ALIAS_OR_BLEND and c_lum == "BLIND_NON_HOTSD_LUMINOUS_STAR"
+    b_wd, c_wd, _ = hm.classify_hotsd_cand(dict(base, phot_g_mean_mag=18.5, parallax=1.02, parallax_error=0.31, mg_abs=8.54))
+    assert b_wd == hm.BUCKET_CONTAMINANT_ALIAS_OR_BLEND and c_wd == "BLIND_NON_HOTSD_WD_LOCUS"
+
+
+def test_cv_flickering_gate_keeps_detached_hw_vir():
+    """Erratic accretion flickering fails CV gate; deep non-flickering HW Vir survives."""
+    cv_row = {
+        "halo_class": "CLEAN", "n_ztf_tot": 300, "bp_rp": -0.20, "bprp0": -0.20, "bprp0_source": "GAIA_GSPPHOT",
+        "max_bright_mag_3rd": 0.32, "chi2_trim_comb": 18.0, "harm_r2": 0.12,
+        "orb_period_d": 0.18, "orb_raw_ls_period_d": 0.18, "orb_log10_fap": -20.0, "orb_lono_log10_fap": -18.0,
+        "orb_amp_mag": 0.05, "orb_dual_agree": True,
+    }
+    assert hm.classify_hotsd_cand(cv_row)[1] == "BLIND_FP_CV_OUTBURST_OR_FLICKERING"
+    hw_row = {
+        "halo_class": "CLEAN", "n_ztf_tot": 300, "bp_rp": -0.20, "bprp0": -0.20, "bprp0_source": "GAIA_GSPPHOT",
+        "max_bright_mag_3rd": 0.08, "chi2_trim_comb": 2.5,
+        "sub_bls_period_d": 0.145, "sub_bls_dur_min": 14.0, "sub_bls_depth_mag": 0.72, "sub_bls_snr_lono": 25.0,
+        "sub_bls_n_flat_core": 0, "sub_bls_n_in": 12, "sub_bls_n_in_g": 6, "sub_bls_n_in_r": 6, "sub_bls_n_nights": 8,
+        "sub_bls_near_dip4_frac": 0.90,
+    }
+    assert hm.classify_hotsd_cand(hw_row)[1] == "BLIND_HW_VIR_SUBDAY_ECLIPSER"
+
+
+def test_resolve_orbital_diurnal_alias_rescues_czev1431_freq():
+    """resolve_orbital_diurnal_alias must recover 5.1693 c/d (near 31/6) from a +1 c/d beat."""
+    rng = np.random.default_rng(19)
+    f_true = 1.0 / 0.1934485  # 5.16933 c/d
+    nights = np.sort(rng.uniform(0.0, 900.0, 420))
+    t = np.floor(nights) + rng.normal(0.25, 0.06, len(nights))
+    t = np.sort(t)
+    y = 0.065 * np.cos(2.0 * np.pi * f_true * t) + rng.normal(0.0, 0.015, len(t))
+    dy = np.full_like(y, 0.015)
+    p_res, _, _ = hm.resolve_orbital_diurnal_alias(t, y, dy, 1.0 / (f_true + hm.SIDEREAL_FREQ_INV_DAY), max_k_beat=3)
+    assert abs(p_res - 0.1934485) / 0.1934485 < 0.002
+    assert hm.is_core_diurnal_or_lunar_alias(f_true) is False
+
+
+def test_reflection_p_cap_and_bucket3_split_and_edge_noise():
+    """P = 2.4 d reflection routes to BLIND_PERIODIC_ROTATOR; 1750 s edge noise is rejected."""
+    base = {
+        "halo_class": "CLEAN", "n_ztf_tot": 300, "bp_rp": -0.25, "bprp0": -0.25, "bprp0_source": "GAIA_GSPPHOT",
+        "chi2_trim_comb": 4.0,
+    }
+    rot_row = dict(
+        base, orb_period_d=2.40, orb_raw_ls_period_d=2.40, orb_log10_fap=-45.0, orb_lono_log10_fap=-40.0,
+        orb_amp_mag=0.05, orb_dual_agree=True, is_ellipsoidal_2x=False,
+    )
+    assert hm.classify_hotsd_cand(rot_row) == (hm.BUCKET_SDBV_PULSATOR_OR_ROT, "BLIND_PERIODIC_ROTATOR", "ROT_P=2.40000d_LONOFAP=-40.0")
+    g_row = dict(rot_row, orb_period_d=0.1145, orb_raw_ls_period_d=0.1145, orb_amp_mag=0.008)
+    assert hm.classify_hotsd_cand(g_row)[1] == "BLIND_SDBV_GMODE_CAND"
+    edge_row = dict(
+        base, puls_period_s=1750.0, puls_log10_fap=-15.0, puls_lono_log10_fap=-12.0, puls_dual_snr_min=4.5,
+    )
+    assert hm.classify_hotsd_cand(edge_row)[0] != hm.BUCKET_SDBV_PULSATOR_OR_ROT
+
+
+def test_trap18_strict_sparse_cutoff_and_cepheid_box_mimic():
+    """ng=4 with perm_fap=0.050 (>0.025) is demoted; sinusoidal Cepheid box mimic is vetoed."""
+    base_lp = {
+        "halo_class": "CLEAN", "n_ztf_tot": 300, "bp_rp": -0.25, "bprp0": -0.25, "bprp0_source": "GAIA_GSPPHOT",
+        "long_bls_period_d": 3.7365, "long_bls_dur_min": 18.0, "long_bls_depth_mag": 0.45,
+        "long_bls_snr_lono": 26.2, "long_bls_n_flat_core": 0, "long_bls_n_in_g": 2, "long_bls_n_in_r": 2,
+        "long_bls_n_nights": 4, "long_bls_near_dip4_frac": 0.80, "long_bls_n_dip5_near": 2,
+        "long_bls_perm_fap": 0.050,
+    }
+    assert hm.classify_hotsd_cand(base_lp)[1] == "BLIND_FP_CHANCE_DIP_ALIGNMENT"
+    assert hm.classify_hotsd_cand(dict(base_lp, long_bls_n_nights=5, long_bls_perm_fap=0.050))[1] == "BLIND_LONGP_DETACHED_ECLIPSER"
+    assert hm.classify_hotsd_cand(dict(base_lp, long_bls_n_nights=5, long_bls_perm_fap=0.080))[1] == "BLIND_FP_CHANCE_DIP_ALIGNMENT"
+    ceph = dict(base_lp, long_bls_perm_fap=0.0, harm_r2=0.78, orb_amp_mag=0.35, long_bls_depth_mag=0.45)
+    assert hm.classify_hotsd_cand(ceph)[1] == "BLIND_FP_PULSATOR_BOX_MIMIC"
