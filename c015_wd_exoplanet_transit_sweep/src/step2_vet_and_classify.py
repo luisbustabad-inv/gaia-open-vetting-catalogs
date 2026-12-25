@@ -555,6 +555,21 @@ def main() -> None:
     # Drop local filesystem path column before writing public CSVs.
     drop_local = [c for c in ("ztf_csv_path",) if c in df.columns]
     df_out = df.drop(columns=drop_local)
+
+    # Attach c008/c009 final_reason for transparent rotator reconciliation.
+    c89_reason_map: dict[str, str] = {}
+    for c_rel in (
+        "c008_100pc_wd_eclipse_sweep/data/processed/color8_100pc_wd_master.csv",
+        "c009_100_200pc_wd_eclipse_sweep/data/processed/color9_100_200pc_wd_master.csv",
+    ):
+        cp = REPO_ROOT / c_rel
+        if cp.exists():
+            dc = pd.read_csv(cp, dtype={"source_id": str}, usecols=["source_id", "final_reason"], keep_default_na=False, na_values=SAFE_NA_VALUES)
+            for s, rsn in zip(dc["source_id"].astype(str), dc["final_reason"].astype(str)):
+                c89_reason_map[s] = rsn
+    df_out["c89_final_reason"] = df_out["source_id"].astype(str).map(lambda s: c89_reason_map.get(s, ""))
+
+    # Drop local filesystem path column before writing public CSVs.
     df_out.to_csv(MASTER_CSV, index=False)
 
     clean_buckets = [
@@ -585,6 +600,13 @@ def main() -> None:
     df_full.to_csv(FULL_48K_CSV, index=False)
 
     # Summary statistics (strictly computed from final tables!)
+    # Check 0.92-0.96 c/d lunar wing audit.
+    best_tr_f = 1.0 / pd.to_numeric(clean_df["best_tr_period_d"], errors="coerce")
+    rot_f = 1.0 / pd.to_numeric(clean_df["ls_period_d"], errors="coerce")
+    n_092_096_tr = int(((clean_df["final_bucket"] != BUCKET_LONGP_ROTATOR_OR_REFLECTION) & (best_tr_f >= 0.92) & (best_tr_f <= 0.96)).sum())
+    n_092_096_rot = int(((clean_df["final_bucket"] == BUCKET_LONGP_ROTATOR_OR_REFLECTION) & (rot_f >= 0.92) & (rot_f <= 0.96)).sum())
+    tested_pfaps = [float(v) for v in pd.to_numeric(df_out["best_tr_perm_fap"], errors="coerce").tolist() if math.isfinite(float(v))]
+
     bucket_order = [
         BUCKET_STRONG_TRANSIT_OR_ECLIPSER,
         BUCKET_CAND_TRANSIT_OR_DIPPER,
@@ -646,10 +668,13 @@ def main() -> None:
                 "n_real_dip": int(r["best_tr_n_real_dip"]),
                 "n_nights": int(r["best_tr_n_real_dip_nights"]),
                 "snr_lono": round(float(r["best_tr_lono"]), 1),
+                "perm_fap": round(float(r["best_tr_perm_fap"]), 3) if pd.notna(pd.to_numeric(r.get("best_tr_perm_fap"), errors="coerce")) else None,
+                "perm_hits_200": int(r["best_tr_perm_hits_200"]) if pd.notna(pd.to_numeric(r.get("best_tr_perm_hits_200"), errors="coerce")) else None,
                 "near_dip4_frac": round(float(r["best_tr_near_dip4_frac"]), 2),
                 "n_dip5_near": int(r["best_tr_n_dip5_near"]),
                 "chi2_trim_comb": round(float(r["chi2_trim_comb"]), 2),
                 "prev_c89_bucket": _clean_str(r.get("prev_c89_bucket")),
+                "c89_final_reason": _clean_str(r.get("c89_final_reason")),
                 "c12_bucket": _clean_str(r.get("c12_bucket")),
                 "vsx_provenance": _clean_str(r.get("vsx_provenance")),
                 "vsx_name": _clean_str(r.get("vsx_name")),
@@ -671,6 +696,7 @@ def main() -> None:
                 "ls_lono_log10_fap": round(float(r["ls_lono_log10_fap"]), 1),
                 "chi2_trim_comb": round(float(r["chi2_trim_comb"]), 2),
                 "prev_c89_bucket": _clean_str(r.get("prev_c89_bucket")),
+                "c89_final_reason": _clean_str(r.get("c89_final_reason")),
                 "c12_bucket": _clean_str(r.get("c12_bucket")),
                 "vsx_provenance": _clean_str(r.get("vsx_provenance")),
                 "vsx_name": _clean_str(r.get("vsx_name")),
@@ -678,11 +704,16 @@ def main() -> None:
             })
         return out_l
 
-    gold_df = clean_df[clean_df["final_bucket"] == BUCKET_STRONG_TRANSIT_OR_ECLIPSER]
-    silver_df = clean_df[clean_df["final_bucket"] == BUCKET_CAND_TRANSIT_OR_DIPPER]
+    strong_df = clean_df[clean_df["final_bucket"] == BUCKET_STRONG_TRANSIT_OR_ECLIPSER]
+    cand_df = clean_df[clean_df["final_bucket"] == BUCKET_CAND_TRANSIT_OR_DIPPER]
     rot_df = clean_df[clean_df["final_bucket"] == BUCKET_LONGP_ROTATOR_OR_REFLECTION]
+    c89_rot_recon = (
+        rot_df.groupby(["prev_c89_bucket", "c89_final_reason"]).size().reset_index(name="count").to_dict(orient="records")
+        if not rot_df.empty else []
+    )
 
     summary = {
+        "version": "1.1",
         "n_total_searched": int(len(df_full)),
         "n_phase1_triggered": int(len(df_out)),
         "final_bucket_counts": bucket_counts,
@@ -700,22 +731,31 @@ def main() -> None:
         "n_flat_core_vetoed_total": int(df_out["had_flat_core_contradiction"].astype(str).str.lower().isin(["true", "1", "1.0"]).sum()),
         "n_subday_subharmonic_vetoed": int((df_out["blind_class"] == "BLIND_FP_SUBDAY_SUBHARMONIC").sum()),
         "n_ls_diurnal_beat_impostors_killed": int(df_out["decision_reason"].astype(str).str.contains("LS_DIURNAL_BEAT_TRUE_P", na=False).sum()),
+        "n_trap18_tested": int(len(tested_pfaps)),
+        "n_trap18_rejected": int((df_out["blind_class"] == "BLIND_FP_CHANCE_DIP_ALIGNMENT").sum()),
+        "trap18_median_perm_fap": round(float(np.median(tested_pfaps)), 3) if tested_pfaps else None,
+        "n_weak_rotators_demoted_lono_gt_m15": int((df_out["blind_class"] == "BLIND_FP_WEAK_LS_LONO").sum()),
+        "n_092_096_surviving_transits": n_092_096_tr,
+        "n_092_096_surviving_rotators": n_092_096_rot,
+        "c89_rotator_reconciliation": c89_rot_recon,
         "wd1856_audit": _audit_wd1856(df_idx),
         "positive_controls": ctrl_rows,
-        "top_gold_transits": _serialize_transit(gold_df.head(20)),
-        "top_silver_transits": _serialize_transit(silver_df.head(15)),
-        "top_rotators": _serialize_rot(rot_df.head(20)),
+        "top_strong_transits": _serialize_transit(strong_df.head(20)),
+        "top_candidate_transits": _serialize_transit(cand_df.head(20)),
+        "top_rotators": _serialize_rot(rot_df.head(25)),
     }
     SUMMARY_JSON.write_text(json.dumps(sanitize_json(summary), indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
-    print("\n=== COLOR #15 FINAL 5-BUCKET COUNTS (N = 48,487 WDs) ===", flush=True)
+    print("\n=== COLOR #15 v1.1 FINAL 5-BUCKET COUNTS (N = 48,487 WDs) ===", flush=True)
     for b, cnt in bucket_counts.items():
         print(f"  {b:<44s}: {cnt:6d} ({100.0 * cnt / len(df_full):6.3f}%)", flush=True)
     print("\n=== FORENSIC FP BREAKDOWN (among 6,658 raw triggers) ===", flush=True)
     for k, v in fp_breakdown.items():
         print(f"  {k:<36s}: {v:5d}", flush=True)
-    print(f"\nLunar fortnightly beat spike (1.0726 d): {n_lunar_spike}/{int(ls_dual_mask.sum())} raw dual-band LS hits!")
-    print(f"Clean discoveries: {len(clean_df)} ({len(gold_df)} gold + {len(silver_df)} silver + {len(rot_df)} rotators)")
+    print(f"\nTrap #18: rejected {summary['n_trap18_rejected']}/{summary['n_trap18_tested']} (median p_chance={summary['trap18_median_perm_fap']})")
+    print(f"Weak rotators demoted (LONO > -15): {summary['n_weak_rotators_demoted_lono_gt_m15']}")
+    print(f"0.92-0.96 c/d surviving: transits={n_092_096_tr}, rotators={n_092_096_rot}")
+    print(f"Clean discoveries: {len(clean_df)} ({len(strong_df)} strong + {len(cand_df)} candidate + {len(rot_df)} rotators)")
     print(f"Rescued from c008/c009 QUIET: {n_rescued_c89} | Rescued from c012 QUIET: {n_rescued_c12} | Absent from indep. VSX: {n_absent_indep_vsx}")
     print(f"Saved:\n  {MASTER_CSV}\n  {CLEAN_CSV}\n  {SUMMARY_JSON}", flush=True)
 

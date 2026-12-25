@@ -87,10 +87,10 @@ def make_fig1(p2: dict[str, Any]) -> None:
     fig, (ax0, ax1) = plt.subplots(1, 2, figsize=(13.8, 5.4), dpi=220)
     bc = p2["final_bucket_counts"]
     order = [
-        (BUCKET_STRONG_TRANSIT_OR_ECLIPSER, "Gold: Strong 1–30 d\ntransit / eclipser", "#b2182b"),
-        (BUCKET_CAND_TRANSIT_OR_DIPPER, "Silver: Candidate\n1–30 d transit / dipper", "#e08214"),
-        (BUCKET_LONGP_ROTATOR_OR_REFLECTION, "Confirmed 1–15 d\nWD rotator / reflection", "#2b5c8f"),
-        (BUCKET_FP_ALIAS_SUBHARM_OR_BLEND, "FP: alias / flat-core /\nsubharmonic / blend", "#737373"),
+        (BUCKET_STRONG_TRANSIT_OR_ECLIPSER, "Strong 1–30 d transit /\neclipser (p_chance≤0.02)", "#b2182b"),
+        (BUCKET_CAND_TRANSIT_OR_DIPPER, "Candidate 1–30 d transit /\ndipper (p_chance≤0.05)", "#e08214"),
+        (BUCKET_LONGP_ROTATOR_OR_REFLECTION, "Candidate 1–15 d WD rotator\n(LONO log₁₀FAP ≤ -15)", "#2b5c8f"),
+        (BUCKET_FP_ALIAS_SUBHARM_OR_BLEND, "FP: alias / Trap #18 chance /\nflat-core / subharm / blend", "#737373"),
         (BUCKET_QUIET_LONGP, "Quiet (no 1–30 d\ndetection)", "#1b7837"),
     ]
     vals = [bc.get(k, 0) for k, _, _ in order]
@@ -117,6 +117,8 @@ def make_fig1(p2: dict[str, Any]) -> None:
         ("Lunar / rational alias\n(incl. 1.0726 d!)", fp.get("BLIND_FP_LUNAR_OR_RATIONAL_ALIAS", 0), "#ff7f0e"),
         ("Flat-core transit\ncontradiction", fp.get("BLIND_FP_FLAT_CORE", 0), "#a6761d"),
         ("Sub-day (<1 d)\nsubharmonic", fp.get("BLIND_FP_SUBDAY_SUBHARMONIC", 0), "#1f78b4"),
+        ("Trap #18 chance dip\nalignment (p>0.05)", fp.get("BLIND_FP_CHANCE_DIP_ALIGNMENT", 0), "#c51b7d"),
+        ("Weak LS rotator\n(LONO > -15)", fp.get("BLIND_FP_WEAK_LS_LONO", 0), "#4575b4"),
         ("Multi-OID offset\n(>=0.15 mag)", fp.get("BLIND_FP_OID_OFFSET", 0), "#666666"),
     ]
     fp_items = [it for it in fp_items if it[1] > 0]
@@ -135,7 +137,7 @@ def make_fig1(p2: dict[str, Any]) -> None:
     ax1.spines["top"].set_visible(False)
     ax1.spines["right"].set_visible(False)
 
-    fig.suptitle("Color #15 — 1.025–30 d Exoplanet Transit & Long-Period Sweep of 48,487 Gaia DR3 WDs", fontsize=12.6, fontweight="bold", y=0.98)
+    fig.suptitle("Color #15 v1.1 — 1.025–30 d Exoplanet Transit & Long-Period Sweep (Trap #18 Vetted)", fontsize=12.4, fontweight="bold", y=0.98)
     fig.tight_layout(rect=[0.0, 0.0, 1.0, 0.94])
     fig.savefig(FIG_DIR / "fig1_c015_5bucket_and_traps.png", dpi=220)
     plt.close(fig)
@@ -150,9 +152,9 @@ def make_fig2(master: pd.DataFrame) -> None:
     ok_tr = tr_lono.notna() & tr_frac.notna()
 
     for b, lbl, col, mk, sz in (
-        (BUCKET_FP_ALIAS_SUBHARM_OR_BLEND, "FP (blend/subharm/low frac)", "#8d99ae", "o", 18),
-        (BUCKET_CAND_TRANSIT_OR_DIPPER, "Silver candidate transit", "#e08214", "^", 38),
-        (BUCKET_STRONG_TRANSIT_OR_ECLIPSER, "Gold strong transit", "#b2182b", "*", 82),
+        (BUCKET_FP_ALIAS_SUBHARM_OR_BLEND, "FP (chance dip/blend/subharm)", "#8d99ae", "o", 18),
+        (BUCKET_CAND_TRANSIT_OR_DIPPER, "Candidate transit (p≤0.05)", "#e08214", "^", 38),
+        (BUCKET_STRONG_TRANSIT_OR_ECLIPSER, "Strong transit (p≤0.02)", "#b2182b", "*", 82),
     ):
         sub = ok_tr & (master["final_bucket"] == b)
         if np.any(sub):
@@ -168,9 +170,9 @@ def make_fig2(master: pd.DataFrame) -> None:
                 label=f"{lbl} (n={int(sub.sum())})",
                 zorder=5 if b == BUCKET_STRONG_TRANSIT_OR_ECLIPSER else 3,
             )
-    ax0.axvline(14.0, color="#b2182b", ls="--", lw=1.0, label="Gold LONO = 14.0")
-    ax0.axvline(10.5, color="#e08214", ls=":", lw=1.0, label="Silver LONO = 10.5")
-    ax0.axhline(0.65, color="#b2182b", ls="--", lw=0.9, label="Gold f_4σ = 0.65 (3 ng)")
+    ax0.axvline(14.0, color="#b2182b", ls="--", lw=1.0, label="Strong LONO = 14.0")
+    ax0.axvline(10.5, color="#e08214", ls=":", lw=1.0, label="Cand. LONO = 10.5")
+    ax0.axhline(0.65, color="#b2182b", ls="--", lw=0.9, label="Strong f_4σ = 0.65 (3 ng)")
     ax0.axhline(0.30, color="#e08214", ls=":", lw=0.9)
     ax0.set_xlim(9.5, 46.5)
     ax0.set_ylim(-0.04, 1.09)
@@ -239,8 +241,10 @@ def make_fig3(clean: pd.DataFrame, idx_map: dict[str, dict[str, Any]]) -> None:
             lono = float(r["best_tr_lono"])
             n_ng = int(r["best_tr_n_real_dip_nights"])
             dep = float(r["best_tr_depth_mag"])
-            tier = "GOLD" if str(r["final_bucket"]) == BUCKET_STRONG_TRANSIT_OR_ECLIPSER else "SILVER"
-            tcol = "#b2182b" if tier == "GOLD" else "#e08214"
+            tier = "STRONG" if str(r["final_bucket"]) == BUCKET_STRONG_TRANSIT_OR_ECLIPSER else "CAND"
+            tcol = "#b2182b" if tier == "STRONG" else "#e08214"
+            pf_v = pd.to_numeric(r.get("best_tr_perm_fap"), errors="coerce")
+            pf_s = f"p={float(pf_v):.3f}" if pd.notna(pf_v) else "p=—"
             win_hr = max(2.5, min(8.0, (dur_m / 60.0) * 6.0))
             if not lz.empty:
                 dt_hr = (((lz["mjd"].to_numpy(float) - t0 + 0.5 * per) % per) - 0.5 * per) * 24.0
@@ -256,8 +260,8 @@ def make_fig3(clean: pd.DataFrame, idx_map: dict[str, dict[str, Any]]) -> None:
             ax.set_xlabel("Time from mid-transit (hours)", fontsize=8.4)
             ax.set_ylabel("Δmag (per-OID aligned)", fontsize=8.4)
             ax.set_title(
-                f"{tier} WD {sid[:4]}...{sid[-4:]} (G={float(r['phot_g_mean_mag']):.2f})\nP={per:.5f} d | dur={dur_m:.1f} m | dep={dep:.2f} | {n_ng} ng | LONO={lono:.1f}",
-                fontsize=7.6,
+                f"{tier} WD {sid[:4]}...{sid[-4:]} (G={float(r['phot_g_mean_mag']):.2f})\nP={per:.5f} d | dur={dur_m:.1f} m | {n_ng} ng | LONO={lono:.1f} | {pf_s}",
+                fontsize=7.3,
                 fontweight="bold",
                 color=tcol,
                 loc="left",
@@ -323,9 +327,9 @@ def make_fig4(full_df: pd.DataFrame, clean: pd.DataFrame) -> None:
     ax0.scatter(pd.to_numeric(bg["bp_rp"], errors="coerce"), pd.to_numeric(bg["abs_mag_g"], errors="coerce"), s=5, c="#CCCCCC", alpha=0.35, label="Quiet 0–200 pc WD sample")
 
     for b, lbl, col, mk, sz in (
-        (BUCKET_LONGP_ROTATOR_OR_REFLECTION, "1–15 d WD rotator", "#2b5c8f", "o", 28),
-        (BUCKET_CAND_TRANSIT_OR_DIPPER, "Silver transit/dipper", "#e08214", "^", 44),
-        (BUCKET_STRONG_TRANSIT_OR_ECLIPSER, "Gold transit/eclipser", "#b2182b", "*", 92),
+        (BUCKET_LONGP_ROTATOR_OR_REFLECTION, "1–15 d WD rotator cand.", "#2b5c8f", "o", 28),
+        (BUCKET_CAND_TRANSIT_OR_DIPPER, "Cand. transit (p≤0.05)", "#e08214", "^", 44),
+        (BUCKET_STRONG_TRANSIT_OR_ECLIPSER, "Strong transit (p≤0.02)", "#b2182b", "*", 92),
     ):
         sub = clean[clean["final_bucket"] == b]
         if not sub.empty:
@@ -358,7 +362,7 @@ def make_fig4(full_df: pd.DataFrame, clean: pd.DataFrame) -> None:
         color=["#2b5c8f", "#e08214", "#b2182b"],
         edgecolor="#222222",
         linewidth=0.5,
-        label=[f"Rotators (n={len(p_rot)})", f"Silver transits (n={len(p_silv)})", f"Gold transits (n={len(p_gold)})"],
+        label=[f"Rotators (n={len(p_rot)})", f"Cand. transits (n={len(p_silv)})", f"Strong transits (n={len(p_gold)})"],
     )
     ax1.set_xscale("log")
     ax1.set_xticks([1.0, 1.5, 2.0, 3.0, 5.0, 10.0, 20.0, 30.0])
@@ -385,14 +389,17 @@ def write_report(p2: dict[str, Any]) -> None:
     n_tot = p2["n_total_searched"]
 
     lines = [
-        "# Color #15 — Blind 1.025–30 d Exoplanet Transit, Detached Eclipser & Long-Period Rotator Sweep (`v1.0`)",
+        "# Color #15 — Blind 1.025–30 d Exoplanet Transit, Detached Eclipser & Long-Period Rotator Sweep (`v1.1`)",
         "",
-        "**Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))",
+        "**Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353)) · **Changelog:** [`../CHANGELOG.md`](../CHANGELOG.md)",
         "",
-        "## Overview",
+        "## Overview (`v1.1` Errata & Trap #18 Upgrade)",
         f"- **Parent sample:** All **`{n_tot:,}`** cached `0–200 pc` Gaia DR3 white dwarfs (`n_ZTF >= 60` from Colors #8–#9; `0` errors across `97/97` overnight checkpoint chunks, **`6.05 h`** on 48 cores).",
-        "- **Three complementary engines (`1.025–30.0 d`):** (1) dense logarithmic homoscedastic `BoxLeastSquares` (`100,000` periods, `1.025–15 d`, durations `22–137 min`); (2) exact **Dip-Pair Harmonic BLS** (`1.025–30 d`, durations `5.8–28.8 min`, `WD 1856+534 b` regime); and (3) homoscedastic `RFFT+LS` (`1.025–15 d` rotators/reflection binaries).",
-        f"- **Targeted Phase 2 vetting:** raw unclipped ZTF transit-core check (zero flat-core contradiction veto), direct sub-day `0.12–1.00 d` subharmonic search + exclusion of already-detected `c012` sub-day eclipsers, extended rational & lunar-beat alias mask, out-of-band diurnal-beat LS veto (`{p2.get('n_ls_diurnal_beat_impostors_killed', 0)}` `0.25–1.025 d` / `> 15 d` beat impostors removed), multi-night `LS` `LONO <= -6.0`, **`{p2['n_gavo_queried_new']}`** fresh GAVO `gaia.dr3lite` `<= 30\"` neighbor cones (`0` self-matches, `{p2['n_gavo_sirius_like_new']}` Sirius-like wide binaries), and J2000-propagated Harvard VizieR AAVSO VSX provenance (reused from Color #12 across all priority stars; `VSX_GAIA_AUTO` strictly excluded from ground truth).",
+        "- **What changed in `v1.1` (addressing external audit):**",
+        f"  1. **Trap #18 exact geometric permutation null test (`200` trials):** Evaluated on all **`{p2.get('n_trap18_tested', 0)}`** flat-core-clean `1.025–30 d` transit triggers (median `p_chance = {p2.get('trap18_median_perm_fap')}`); **`{p2.get('n_trap18_rejected', 0)}`** chance alignments (`p_chance > 0.05`) were demoted to `BLIND_FP_CHANCE_DIP_ALIGNMENT`. Retired the overstated `Gold`/`Silver` labels.",
+        f"  2. **Stronger rotator vetting (`LONO log₁₀FAP ≤ -15.0`):** Removed `\"CONFIRMED\"` from the rotator bucket (`CANDIDATE_LONGP_ROTATOR_OR_REFLECTION`) and demoted **`{p2.get('n_weak_rotators_demoted_lono_gt_m15', 0)}`** weak detections (`-15 < LONO ≤ -6`, incl. `4491309836152379264` & `3082984910130769536`).",
+        f"  3. **`c008`/`c009` rotator reconciliation:** Documented below why `21` prior `v1.0` rotators had been flagged `FALSE_POSITIVE_OID_BLEND_OR_FAINT_NOISE` in `c008`/`c009` (non-alias-masked `oid_ls_period_d`, incl. known `ROT/WD` `SDSS J000555.90-100213.5`!).",
+        f"  4. **`0.92–0.96 c/d` lunar-wing audit:** Widened `is_extended_long_period_alias` lunar sidebands to `±0.0065 c/d` (both `+` and `-`); surviving clean hits inside `0.92–0.96 c/d`: **`{p2.get('n_092_096_surviving_transits', 0)}`** transit(s) and **`{p2.get('n_092_096_surviving_rotators', 0)}`** rotator(s).",
         f"- **New discoveries & rescues:** **`{p2['n_clean_total']}`** clean discoveries (**`{p2['n_clean_absent_from_indep_vsx']}`** absent from independent AAVSO VSX; **`{p2['n_rescued_from_c89_quiet']}`** rescued from Colors #8–#9 `QUIET` and **`{p2['n_rescued_from_c12_quiet']}`** from Color #12 `QUIET`).",
         "",
         "## Final 5-Bucket Classification (`N = 48,487`)",
@@ -404,7 +411,7 @@ def write_report(p2: dict[str, Any]) -> None:
 
     lines.extend([
         "",
-        "## Forensic False-Positive Breakdown & Trap #14",
+        "## Forensic False-Positive Breakdown & Traps #14 + #18",
         f"Of **`{p2['n_phase1_triggered']:,}`** raw Phase-1 triggers, Phase 2 cleanly eliminated **`{bc.get(BUCKET_FP_ALIAS_SUBHARM_OR_BLEND, 0):,}`**:",
         "| Rejection Category | Count |",
         "|---|---:|",
@@ -414,9 +421,20 @@ def write_report(p2: dict[str, Any]) -> None:
         f"| Extended lunar / rational alias (incl. **`{p2['n_lunar_fortnightly_spike_1p0726d']}`** at `1.0726 d`!) | **{fp.get('BLIND_FP_LUNAR_OR_RATIONAL_ALIAS', 0):,}** |",
         f"| Flat-core transit contradiction (Trap #14) | **{fp.get('BLIND_FP_FLAT_CORE', 0):,}** |",
         f"| Sub-day (`< 1 d`) eclipser subharmonic | **{fp.get('BLIND_FP_SUBDAY_SUBHARMONIC', 0):,}** |",
+        f"| Chance dip alignment (`p_chance > 0.05`, Trap #18) | **{fp.get('BLIND_FP_CHANCE_DIP_ALIGNMENT', 0):,}** |",
+        f"| Weak rotator (`-15 < LONO ≤ -6`) | **{fp.get('BLIND_FP_WEAK_LS_LONO', 0):,}** |",
         f"| Multi-OID offset (`>= 0.15 mag`, Trap #3) | **{fp.get('BLIND_FP_OID_OFFSET', 0):,}** |",
         "",
-        f"- **Trap #14 highlight:** Out of **`{p2['n_ls_dual_raw']}`** raw dual-band `LS` (`FAP <= 10^-6`) detections, **`{p2['n_lunar_fortnightly_spike_1p0726d']}`** piled up on the sharp ZTF **fortnightly lunar-diurnal beat** `f = 1 - 2/P_syn = 0.9323 c/d` (`P = 1.0726 d`), and **`{p2['n_ls_ext_alias_killed']}`** total fell inside extended lunar/rational aliases. An additional **`{p2.get('n_ls_diurnal_beat_impostors_killed', 0)}`** unaliased-looking LS rotators were vetoed by the out-of-band diurnal-beat check as `0.25–1.025 d` or `> 15 d` beats (e.g., `SDSS J121929.46+471522.8`, `EA/WD`, `P_VSX = 1.272 d`, whose `P_orb/2 = 0.6360 d` double-wave beat with `f_sid` at `1.7556 d`, while Engine 1 `BLS` recovered `1.272009 d` directly). Independently, the raw ZTF transit-core check caught **`{p2['n_flat_core_vetoed_total']}`** stars with flat `~0 mag` points directly contradicting sparse-BLS dips!",
+        "## Reconciliation of Rotators vs. Colors #8–#9 (`c008`/`c009`)",
+        "Colors #8–#9 did not mask diurnal aliases during `oid_ls_period_d` evaluation, so smooth sinusoidal WD rotators (including the known magnetic rotator **`SDSS J000555.90-100213.5`**, `P_VSX = 2.11 d`) locked onto spurious sub-day aliases (`0.24–0.68 d`) and failed `SINGLE_BAND_ARTIFACT` / `LOW_R2_OR_ALIAS_RESIDUAL` — NOT blend/halo checks:",
+        "",
+        "| `c008`/`c009` Bucket | `c008`/`c009` `final_reason` | Count |",
+        "|---|---|---:|",
+    ])
+    for rec in p2.get("c89_rotator_reconciliation", []):
+        lines.append(f"| `{rec['prev_c89_bucket']}` | `{rec['c89_final_reason'] or '—'}` | **{rec['count']}** |")
+
+    lines.extend([
         "",
         "## Positive Controls & Empirical `WD 1856+534 b` Audit",
         f"- **`WD 1856+534 b` (`2146576589564898688`):** `{wd.get('n_ztf_clean', 0)}` clean SNAD ZTF DR points (`{wd.get('n_within_7min_of_vanderburg2020', 0)}` within `±7 min` of the Vanderburg+2020 ephemeris), `max Δmag` inside transit window = **`{wd.get('max_y_rel_in_window_mag')}` mag** (overall max = `{wd.get('max_y_rel_overall_mag')}` mag) — empirically confirming that deep transit cores of `WD 1856+534 b` are absent from SNAD ZTF DR `catflags == 0`!",
@@ -433,45 +451,48 @@ def write_report(p2: dict[str, Any]) -> None:
 
     lines.extend([
         "",
-        f"## Gold: Strong `1.025–30 d` Periodic Transit / Detached Eclipser Candidates (`{bc.get(BUCKET_STRONG_TRANSIT_OR_ECLIPSER, 0)}` total)",
-        "Zero flat-core contradictions, dual-band `zg` + `zr` confirmed dips, `>= 3` nights, `LONO >= 14.0`, `f_4σ >= 0.65` (or `>= 4` nights & `f_4σ >= 0.50`), clean `<= 30\"` Gaia halo, non-alias, and absent from `c012` sub-day eclipsers. **Follow-up caveat:** 3-night narrow (`5.8 min`) transit alignments are high-priority follow-up targets; a 4th observed ingress/egress is required to uniquely lock the orbital period against residual aliases.",
+        f"## Strong `1.025–30 d` Transit / Detached Eclipser Candidates (`{bc.get(BUCKET_STRONG_TRANSIT_OR_ECLIPSER, 0)}` total)",
+        "Zero flat-core contradictions, dual-band `zg` + `zr` confirmed dips, `>= 3` nights, `LONO >= 14.0`, `f_4σ >= 0.65` (or `>= 4` nights & `f_4σ >= 0.50`), **Trap #18 `p_chance <= 0.02`** (or `<= 0.05` & `>= 4` nights), clean `<= 30\"` Gaia halo. **Follow-up caveat:** 3-night narrow alignments still require a 4th observed ingress/egress to lock the period uniquely.",
         "",
-        "| Gaia DR3 `source_id` | `G` | `M_G` | `d` (pc) | Eng | `P` (d) | `dur` (m) | `dep` | `n_dip` / `ng` | `LONO` | `f_4σ` | `c89` | VSX |",
-        "|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---|---|",
+        "| Gaia DR3 `source_id` | `G` | `d` (pc) | Eng | `P` (d) | `dur` (m) | `dep` | `n_dip`/`ng` | `LONO` | `p_chance` | `f_4σ` | VSX |",
+        "|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---|",
     ])
-    for r in p2["top_gold_transits"]:
+    for r in p2.get("top_strong_transits", []):
         vsx_s = r["vsx_name"] if r["vsx_provenance"] == "VSX_INDEPENDENT" else r["vsx_provenance"]
+        pf_s = f"{r['perm_fap']:.3f}" if r.get("perm_fap") is not None else "—"
         lines.append(
-            f"| `{r['source_id']}` | {r['phot_g_mean_mag']:.2f} | {r['abs_mag_g']:.2f} | {r['dist_pc']:.1f} | {r['engine']} | "
+            f"| `{r['source_id']}` | {r['phot_g_mean_mag']:.2f} | {r['dist_pc']:.1f} | {r['engine']} | "
             f"{r['period_d']:.5f} | {r['dur_min']:.1f} | {r['depth_mag']:.2f} | {r['n_real_dip']}/{r['n_nights']} | "
-            f"{r['snr_lono']:.1f} | {r['near_dip4_frac']:.2f} | `{r['prev_c89_bucket']}` | {vsx_s} |"
+            f"{r['snr_lono']:.1f} | {pf_s} | {r['near_dip4_frac']:.2f} | {vsx_s} |"
         )
 
     lines.extend([
         "",
-        f"## Top Silver `1.025–30 d` Candidate Transits / Dippers (`{bc.get(BUCKET_CAND_TRANSIT_OR_DIPPER, 0)}` total — showing top 15)",
-        "| Gaia DR3 `source_id` | `G` | `M_G` | `d` (pc) | Eng | `P` (d) | `dur` (m) | `dep` | `n_dip` / `ng` | `LONO` | `f_4σ` | `c89` |",
-        "|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---|",
+        f"## Candidate `1.025–30 d` Transits / Dippers (`{bc.get(BUCKET_CAND_TRANSIT_OR_DIPPER, 0)}` total — showing top 20)",
+        "| Gaia DR3 `source_id` | `G` | `d` (pc) | Eng | `P` (d) | `dur` (m) | `dep` | `n_dip`/`ng` | `LONO` | `p_chance` | `f_4σ` |",
+        "|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|",
     ])
-    for r in p2["top_silver_transits"]:
+    for r in p2.get("top_candidate_transits", []):
+        pf_s = f"{r['perm_fap']:.3f}" if r.get("perm_fap") is not None else "—"
         lines.append(
-            f"| `{r['source_id']}` | {r['phot_g_mean_mag']:.2f} | {r['abs_mag_g']:.2f} | {r['dist_pc']:.1f} | {r['engine']} | "
+            f"| `{r['source_id']}` | {r['phot_g_mean_mag']:.2f} | {r['dist_pc']:.1f} | {r['engine']} | "
             f"{r['period_d']:.5f} | {r['dur_min']:.1f} | {r['depth_mag']:.2f} | {r['n_real_dip']}/{r['n_nights']} | "
-            f"{r['snr_lono']:.1f} | {r['near_dip4_frac']:.2f} | `{r['prev_c89_bucket']}` |"
+            f"{r['snr_lono']:.1f} | {pf_s} | {r['near_dip4_frac']:.2f} |"
         )
 
     lines.extend([
         "",
-        f"## Top 20 Clean `1.025–15 d` Magnetic WD Rotators / Reflection Binaries (`{bc.get(BUCKET_LONGP_ROTATOR_OR_REFLECTION, 0)}` total)",
-        "| Gaia DR3 `source_id` | `G` | `M_G` | `d` (pc) | `P` (d) | `amp` | `log₁₀(FAP)` | `LONO` | `χ²_trim` | VSX |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+        f"## Candidate `1.025–15 d` Magnetic WD Rotators / Reflection Binaries (`{bc.get(BUCKET_LONGP_ROTATOR_OR_REFLECTION, 0)}` total, `LONO ≤ -15`)",
+        "| Gaia DR3 `source_id` | `G` | `d` (pc) | `P` (d) | `amp` | `LONO` | `χ²_trim` | `c89_reason` | VSX |",
+        "|---|---:|---:|---:|---:|---:|---:|---|---|",
     ])
     for r in p2["top_rotators"]:
         vsx_s = f"{r['vsx_name']} ({r['vsx_type']})" if r["vsx_provenance"] == "VSX_INDEPENDENT" else r["vsx_provenance"]
+        cr_s = f"`{r['c89_final_reason']}`" if r.get("c89_final_reason") else "—"
         lines.append(
-            f"| `{r['source_id']}` | {r['phot_g_mean_mag']:.2f} | {r['abs_mag_g']:.2f} | {r['dist_pc']:.1f} | "
-            f"{r['ls_period_d']:.5f} | {r['ls_amp_mag']:.3f} | {r['ls_log10_fap']:.1f} | {r['ls_lono_log10_fap']:.1f} | "
-            f"{r['chi2_trim_comb']:.2f} | {vsx_s} |"
+            f"| `{r['source_id']}` | {r['phot_g_mean_mag']:.2f} | {r['dist_pc']:.1f} | "
+            f"{r['ls_period_d']:.5f} | {r['ls_amp_mag']:.3f} | {r['ls_lono_log10_fap']:.1f} | "
+            f"{r['chi2_trim_comb']:.2f} | {cr_s} | {vsx_s} |"
         )
 
     lines.extend([
@@ -482,12 +503,12 @@ def write_report(p2: dict[str, Any]) -> None:
         "- [fig3_top_longp_transits_and_rotators.png](../figures/fig3_top_longp_transits_and_rotators.png)",
         "- [fig4_wd_cmd_and_period_distribution.png](../figures/fig4_wd_cmd_and_period_distribution.png)",
         "",
-        "## Resumen en Español",
-        f"Barrido ciego en tres motores (`1.025–30.0 d`) sobre las **`{n_tot:,}` enanas blancas a `0–200 pc`** cacheadas en los Colores #8 y #9 (`6.05 h` en 48 núcleos, `97/97` bloques completos, `0` errores), diseñado específicamente para el régimen de tránsitos planetarios tipo `WD 1856+534 b`, eclipses separados y rotadoras magnéticas lentas.",
-        f"- **Resultados limpios (`{p2['n_clean_total']}` estrellas, `{p2['n_clean_absent_from_indep_vsx']}` ausentes en VSX independiente):** **`{bc.get(BUCKET_STRONG_TRANSIT_OR_ECLIPSER, 0)}`** candidatas **Oro** a tránsito/eclipse periódico (`0` puntos planos en el núcleo, dual-band `zg`+`zr`, `LONO >= 14`), **`{bc.get(BUCKET_CAND_TRANSIT_OR_DIPPER, 0)}`** candidatas **Plata**, y **`{bc.get(BUCKET_LONGP_ROTATOR_OR_REFLECTION, 0)}`** rotadoras magnéticas/binarias de reflexión de `1.025–15 d` (`LONO <= -6`).",
-        f"- **Rescates reales:** **`{p2['n_rescued_from_c89_quiet']}`** rescatadas desde `QUIET` en Colores #8–#9 y **`{p2['n_rescued_from_c12_quiet']}`** desde `QUIET` en Color #12.",
-        f"- **Trampa #14 descubierta:** **`{p2['n_lunar_fortnightly_spike_1p0726d']}/{p2['n_ls_dual_raw']}`** alertas `RFFT+LS` de doble banda cayeron exactamente sobre el batido lunar quincenal **`f = 1 - 2/P_syn = 0.9323 c/d` (`P = 1.0726 d`)**, y el veto de núcleo plano eliminó **`{p2['n_flat_core_vetoed_total']}`** estrellas donde puntos planos `~0 mag` contradecían directamente al BLS disperso.",
-        f"- **Auditoría empírica de `WD 1856+534 b`:** de `{wd.get('n_ztf_clean', 0)}` puntos limpios en SNAD ZTF DR (`{wd.get('n_within_7min_of_vanderburg2020', 0)}` dentro de `±7 min` de la efeméride de Vanderburg+2020), la caída máxima en ventana es **`{wd.get('max_y_rel_in_window_mag')}` mag**, demostrando que el núcleo profundo del tránsito no sobrevive en `catflags == 0`.",
+        "## Resumen en Español (`v1.1`)",
+        f"Actualización **`v1.1`** del barrido ciego `1.025–30.0 d` sobre **`{n_tot:,}` enanas blancas `0–200 pc`** (`6.05 h`, `0` errores) tras incorporar la auditoría externa:",
+        f"- **Trampa #18 aplicada (test nulo geométrico de 200 sorteos):** probada sobre las **`{p2.get('n_trap18_tested', 0)}`** candidatas limpias de núcleo plano (mediana `p_chance = {p2.get('trap18_median_perm_fap')}`); **`{p2.get('n_trap18_rejected', 0)}`** alineaciones casuales (`p_chance > 0.05`) fueron degradadas a `BLIND_FP_CHANCE_DIP_ALIGNMENT`. Se retiran las etiquetas `Oro`/`Plata` y `CONFIRMED`.",
+        f"- **Resultados limpios `v1.1` (`{p2['n_clean_total']}` estrellas):** **`{bc.get(BUCKET_STRONG_TRANSIT_OR_ECLIPSER, 0)}`** tránsitos/eclipsantes fuertes (`p_chance ≤ 0.02`), **`{bc.get(BUCKET_CAND_TRANSIT_OR_DIPPER, 0)}`** candidatas (`p_chance ≤ 0.05`), y **`{bc.get(BUCKET_LONGP_ROTATOR_OR_REFLECTION, 0)}`** rotadoras magnéticas candidatas (`LONO ≤ -15`, tras degradar **`{p2.get('n_weak_rotators_demoted_lono_gt_m15', 0)}`** débiles).",
+        f"- **Conciliación con `c008`/`c009`:** las `21` rotadoras marcadas previamente como `FALSE_POSITIVE_OID_BLEND_OR_FAINT_NOISE` en `c008`/`c009` (incluida **`SDSS J000555.90-100213.5`**) fallaron en `c008`/`c009` porque allí `oid_ls_period_d` no enmascaraba alias diurnos, no por mezcla ni halo.",
+        f"- **Auditoría `0.92–0.96 c/d`:** tras ampliar las bandas laterales lunares a `±0.0065 c/d` (`+` y `−`), sobreviven **`{p2.get('n_092_096_surviving_transits', 0)}`** tránsito(s) y **`{p2.get('n_092_096_surviving_rotators', 0)}`** rotadora(s).",
     ])
 
     REPORT_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")

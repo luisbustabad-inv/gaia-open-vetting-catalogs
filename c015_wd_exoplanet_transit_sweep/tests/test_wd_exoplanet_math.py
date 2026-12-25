@@ -427,3 +427,33 @@ def test_outofband_subday_diurnal_beat_impostor_rejected() -> None:
     fb, bc, rsn = classify_c015_candidate({**meta, **vet, "halo_class": "CLEAN"})
     assert (fb, bc) == (BUCKET_FP_ALIAS_SUBHARM_OR_BLEND, "BLIND_FP_SUBDAY_SUBHARMONIC")
     assert rsn.startswith("SUBDAY_LS_DIURNAL_BEAT_TRUE_P=")
+
+
+def test_c015_v11_trap18_and_weak_rotator_and_lunar_wings() -> None:
+    """v1.1 regression: Trap #18 rejects chance dips, LONO>-15 demotes weak rotators, lunar wings masked."""
+    from wd_exoplanet_math import compute_longp_permutation_fap
+
+    assert BUCKET_LONGP_ROTATOR_OR_REFLECTION == "CANDIDATE_LONGP_ROTATOR_OR_REFLECTION"
+    assert bool(is_extended_long_period_alias(1.0 / 0.935)) is True
+    assert bool(is_extended_long_period_alias(1.0 / (1.0 + 1.0 / 29.530588))) is True
+
+    chance = _base_c015_row(
+        best_tr_period_d=5.38014, best_tr_lono=16.1, best_tr_depth_mag=0.37,
+        best_tr_n_real_dip_nights=3, best_tr_n_real_dip_g=2, best_tr_n_real_dip_r=1,
+        best_tr_near_dip4_frac=1.0, best_tr_n_dip5_near=3, best_tr_perm_fap=0.27,
+    )
+    assert classify_c015_candidate(chance)[:2] == (BUCKET_FP_ALIAS_SUBHARM_OR_BLEND, "BLIND_FP_CHANCE_DIP_ALIGNMENT")
+
+    weak_rot = _base_c015_row(
+        ls_period_d=2.0365, ls_dual_agree=True, ls_log10_fap=-12.0,
+        ls_lono_log10_fap=-6.1, ls_amp_mag=0.032, chi2_trim_comb=2.21,
+    )
+    assert classify_c015_candidate(weak_rot)[:2] == (BUCKET_FP_ALIAS_SUBHARM_OR_BLEND, "BLIND_FP_WEAK_LS_LONO")
+
+    rng = np.random.default_rng(15)
+    t = np.sort(rng.uniform(58200.0, 58800.0, 220))
+    y = rng.normal(0.0, 0.02, len(t))
+    f1, h1 = compute_longp_permutation_fap(t, y, np.full(len(t), 0.02), 0.02, 0.008, 3, n_trials=25, seed=42)
+    f2, h2 = compute_longp_permutation_fap(t, y, np.full(len(t), 0.02), 0.02, 0.008, 3, n_trials=25, seed=42)
+    assert f1 == f2 and h1 == h2 and 0.0 <= f1 <= 1.0
+

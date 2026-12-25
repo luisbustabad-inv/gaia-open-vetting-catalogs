@@ -16,8 +16,8 @@ import requests
 
 C15_DIR = Path(__file__).resolve().parents[1]
 REL_DIR = C15_DIR / "zenodo_release"
-ZIP_PATH = REL_DIR / "gaia_dr3_200pc_wd_exoplanet_longp_v1.0.zip"
-META_PATH = REL_DIR / "zenodo_metadata_v1.0.json"
+ZIP_PATH = REL_DIR / "gaia_dr3_200pc_wd_exoplanet_longp_v1.1.zip"
+META_PATH = REL_DIR / "zenodo_metadata_v1.1.json"
 API_BASE = "https://zenodo.org/api/deposit/depositions"
 
 
@@ -31,11 +31,12 @@ def _md5_file(path: Path) -> str:
 
 
 def main() -> None:
-    """Create or update a Zenodo draft deposition and upload the verified release ZIP."""
-    parser = argparse.ArgumentParser(description="Upload Color #15 package to Zenodo as a draft.")
+    """Create/update a Zenodo draft (or new version of a published record) and upload the release ZIP."""
+    parser = argparse.ArgumentParser(description="Upload Color #15 v1.1 package to Zenodo as a draft.")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--new-draft", action="store_true", help="Create a brand-new Zenodo draft.")
     group.add_argument("--draft-id", type=int, help="Update an existing Zenodo draft ID.")
+    group.add_argument("--new-version", type=int, help="Create a new v1.1 draft version of a published record ID.")
     args = parser.parse_args()
 
     token = os.environ.get("ZENODO_TOKEN", "").strip()
@@ -56,6 +57,14 @@ def main() -> None:
         r = requests.post(API_BASE, json={}, headers=headers, timeout=60)
         r.raise_for_status()
         dep = r.json()
+    elif args.new_version:
+        print(f"Creando nueva versión (v1.1) a partir de la publicación {args.new_version}...")
+        rv = requests.post(f"{API_BASE}/{args.new_version}/actions/newversion", headers=headers, timeout=60)
+        rv.raise_for_status()
+        draft_url = rv.json()["links"]["latest_draft"]
+        r = requests.get(draft_url, headers=headers, timeout=60)
+        r.raise_for_status()
+        dep = r.json()
     else:
         print(f"Obteniendo borrador existente {args.draft_id}...")
         r = requests.get(f"{API_BASE}/{args.draft_id}", headers=headers, timeout=60)
@@ -71,9 +80,8 @@ def main() -> None:
     print(f"Metadatos guardados OK (DOI reservado: {doi}).")
 
     for fobj in dep.get("files", []):
-        if fobj.get("filename") == ZIP_PATH.name:
-            print(f"  Limpiando archivo previo {fobj['filename']} ({fobj['id']})...")
-            requests.delete(f"{API_BASE}/{dep_id}/files/{fobj['id']}", headers=headers, timeout=60).raise_for_status()
+        print(f"  Limpiando archivo previo {fobj['filename']} ({fobj['id']})...")
+        requests.delete(f"{API_BASE}/{dep_id}/files/{fobj['id']}", headers=headers, timeout=60).raise_for_status()
 
     bucket_url = rm.json()["links"]["bucket"]
     print(f"Subiendo {ZIP_PATH.name} al bucket de Zenodo...")

@@ -97,7 +97,7 @@ def make_fig1(p2: dict[str, Any]) -> None:
     order = [
         (BUCKET_ULTRACOMPACT_SDB_WD, "Ultra-compact sdB+WD\n(GW / SN Ia progenitor)", "#b2182b"),
         (BUCKET_HW_VIR_OR_REFLECTION, "HW Vir eclipser &\nreflection sdB+dM/BD", "#e08214"),
-        (BUCKET_SDBV_PULSATOR_OR_ROT, "sdBV pulsator or\nslow rotator / g-mode", "#2b5c8f"),
+        (BUCKET_SDBV_PULSATOR_OR_ROT, "sdBV pulsator or\nperiodic rotator / comp.", "#2b5c8f"),
         (BUCKET_CONTAMINANT_ALIAS_OR_BLEND, "Contaminant / CV /\nalias / halo blend", "#737373"),
         (BUCKET_QUIET_OR_LOW_ZTF, "Quiet / low-ZTF\nhot subdwarf", "#1b7837"),
     ]
@@ -126,6 +126,9 @@ def make_fig1(p2: dict[str, Any]) -> None:
         ("CV / outbursting\ncontaminant", fp.get("BLIND_FP_CV_OUTBURST_CONTAMINANT", 0), "#d62728"),
         ("Flat-core transit\ncontradiction", fp.get("BLIND_FP_FLAT_CORE", 0), "#a6761d"),
         ("Multi-OID offset\n(>=0.15 mag)", fp.get("BLIND_FP_OID_OFFSET", 0), "#666666"),
+        ("BLS-only PN nebula\ncontamination", fp.get("BLIND_FP_PN_NEBULAR_CONTAMINATION", 0), "#1f78b4"),
+        ("Sparse BLS (>=1 d,\n<5 nights / Trap #18)", fp.get("BLIND_FP_SPARSE_BLS_OR_CHANCE_DIP", 0), "#e6ab02"),
+        ("Cool sdA / SX Phe\ncolor mimic", fp.get("BLIND_SDA_SXPHE_MIMIC", 0), "#17becf"),
     ]
     fp_items = [it for it in fp_items if it[1] > 0]
     y2 = np.arange(len(fp_items))
@@ -143,7 +146,7 @@ def make_fig1(p2: dict[str, Any]) -> None:
     ax1.spines["top"].set_visible(False)
     ax1.spines["right"].set_visible(False)
 
-    fig.suptitle("Color #16 — Multi-Engine ZTF DR Audit of 5,226 Confirmed Hot Subdwarfs (Culpan+22)", fontsize=12.6, fontweight="bold", y=0.98)
+    fig.suptitle("Color #16 v1.1 — Multi-Engine ZTF DR Audit of 5,226 Confirmed Hot Subdwarfs (Culpan+22)", fontsize=12.4, fontweight="bold", y=0.98)
     fig.tight_layout(rect=[0.0, 0.0, 1.0, 0.94])
     fig.savefig(FIG_DIR / "fig1_hotsd_5bucket_and_traps.png", dpi=220)
     plt.close(fig)
@@ -157,15 +160,15 @@ def make_fig2(df: pd.DataFrame) -> None:
     a2 = pd.to_numeric(df["harm_amp2"], errors="coerce")
     ok = (a1 > 1e-4) & (a2 > 1e-4)
     for b, lbl, col, mk, sz in (
-        (BUCKET_SDBV_PULSATOR_OR_ROT, "g-mode / slow rotator", "#2b5c8f", "o", 24),
-        (BUCKET_HW_VIR_OR_REFLECTION, "HW Vir / reflection (sdB+dM/BD)", "#e08214", "^", 40),
+        (BUCKET_SDBV_PULSATOR_OR_ROT, "g-mode / rotator / comp.", "#2b5c8f", "o", 24),
+        (BUCKET_HW_VIR_OR_REFLECTION, "HW Vir / refl. / ambig. / 2x", "#e08214", "^", 40),
         (BUCKET_ULTRACOMPACT_SDB_WD, "Ultra-compact sdB+WD (ellip.)", "#b2182b", "*", 95),
     ):
         sub = ok & (df["final_bucket"] == b)
         if np.any(sub):
             ax0.scatter(a1[sub], a2[sub], s=sz, c=col, marker=mk, edgecolor="#111111", linewidth=0.35, alpha=0.88, label=f"{lbl} (n={int(sub.sum())})", zorder=5 if b == BUCKET_ULTRACOMPACT_SDB_WD else 3)
     xg = np.geomspace(1e-3, 0.5, 50)
-    ax0.plot(xg, 0.7 * xg, "--", color="#b2182b", lw=1.0, label="A₂ = 0.7 A₁ (ellipsoidal cutoff)")
+    ax0.plot(xg, 1.25 * xg, "--", color="#b2182b", lw=1.0, label="A₂ = 1.25 A₁ (pure ellip. cutoff)")
     ax0.set_xscale("log")
     ax0.set_yscale("log")
     ax0.set_xlim(1e-3, 0.45)
@@ -248,7 +251,7 @@ def make_fig3(tap_in: pd.DataFrame) -> None:
         p_lbl = f"{per_d * 86400.0:.1f} s" if bc == "BLIND_SDBV_PMODE_PULSATOR" else f"{per_d * 24.0:.3f} h"
         sp = str(r.get("sp_class", "") or "sdB")
         nm = str(r.get("name", "") or f"Gaia {sid[:5]}...")
-        tag = "sdB+WD" if fb == BUCKET_ULTRACOMPACT_SDB_WD else ("HW Vir/Refl" if fb == BUCKET_HW_VIR_OR_REFLECTION else "sdBV/Rot")
+        tag = "sdB+WD" if fb == BUCKET_ULTRACOMPACT_SDB_WD else ("HW Vir/2x/Refl" if fb == BUCKET_HW_VIR_OR_REFLECTION else "sdBV/Rot")
         ax.set_title(f"{tag}: {nm[:26]} ({sp})\nG={float(r['phot_g_mean_mag']):.2f} | P={p_lbl}", fontsize=7.8, fontweight="bold", color=col_t, loc="left")
         ax.set_xlim(0.0, 2.0)
         ax.set_xlabel("Phase (2 cycles)", fontsize=8.3)
@@ -291,8 +294,8 @@ def make_fig4(df: pd.DataFrame, p2: dict[str, Any]) -> None:
 
     bb = p2["blind_benchmark"]
     items = [
-        ("Indep. VSX\nHW Vir / EA / EB\n(binary)", bb["indep_hw_vir_ea_eb_recovered"], bb["indep_hw_vir_ea_eb_n"], "#e08214"),
-        ("Indep. VSX\nHW Vir / EA / EB\n(any var)", bb["indep_hw_vir_ea_eb_any_var"], bb["indep_hw_vir_ea_eb_n"], "#fdae61"),
+        ("Indep. VSX\nHW Vir/EA/EB\n(category)", bb["indep_hw_vir_ea_eb_recovered"], bb["indep_hw_vir_ea_eb_n"], "#e08214"),
+        ("Indep. VSX\nB1+B2 binaries\n(exact 1× P)", bb["indep_vsx_binary_period_exact_1x"], bb["indep_vsx_binary_period_n"], "#d95f02"),
         ("Indep. VSX\nsdBV pulsators\n(any var)", bb["indep_sdbv_any_var"], bb["indep_sdbv_n"], "#2b5c8f"),
         ("Culpan+22\nsdB+WD spec.\n(any var)", bb["culpan_sdb_wd_any_var"], bb["culpan_sdb_wd_n"], "#b2182b"),
         ("Indep. VSX\nCV / UG contam.\n(rejected)", bb["indep_cv_rejected"], bb["indep_cv_n"], "#762a83"),
@@ -325,17 +328,17 @@ def write_report(p1: dict[str, Any], p2: dict[str, Any]) -> None:
     n_tot = p2["n_total"]
 
     lines = [
-        "# Color #16 — Multi-Engine ZTF DR & Gravitational-Wave Progenitor Audit of Confirmed Hot Subdwarfs (`v1.0`)",
+        "# Color #16 — Multi-Engine ZTF DR & Gravitational-Wave Progenitor Audit of Confirmed Hot Subdwarfs (`v1.1`)",
         "",
-        "**Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))",
+        "**Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353)) · **Changelog:** [`../CHANGELOG.md`](../CHANGELOG.md)",
         "",
-        "## Overview",
+        "## Overview (`v1.1` Errata & Period-Accuracy Upgrade)",
         f"- **Complete ZTF-visible sample (`Culpan+2022 J/A+A/662/A40/knownhsd`, `dec > -28°`):** **`{n_tot:,}`** spectroscopically confirmed hot subdwarfs (`sdB/sdOB/sdO`).",
         f"- **Coverage:** `{p1['n_gaia_dr3_matched']:,}/{n_tot:,}` exact Gaia DR3 astrometry (`<=30\"` GAVO neighbors: `{p1['n_halo_contaminated']}` blends/halos, `{p1['n_sirius_like_companions']}` Sirius-like wide binaries, `0` self-matches); **`{p1['n_ztf_with_points']:,}`** ZTF DR curves (`{p1['n_ztf_ge30_epochs']:,}` with `>= 30` epochs; `{p1['n_ztf_reused_local']}` reused locally + `{p1['n_ztf_downloaded']}` newly fetched, **`{p1['n_ztf_download_errors']}`** download errors); `{n_tot:,}/{n_tot:,}` J2000 Harvard VizieR AAVSO VSX (`{p2['vsx_provenance_counts'].get('VSX_GAIA_AUTO', 0)}` unvetted `VSX_GAIA_AUTO` auto-copies excluded from ground truth).",
-        f"- **Three complementary engines (`120 s` to `30 d`):** high-frequency `sdBV` `RFFT+LS` (`48.05–720 c/d`, low-frequency sideband veto), orbital `RFFT+LS` (`0.0667–48 c/d`, physical `P_ls <= 0.068 d` `DOUBLE_2X` ellipsoidal vs. reflection decomposition + out-of-band diurnal-beat veto + **Trap #15** `k ± m/P_syn` lunar-diurnal beat forest mask killing **`{p2.get('n_trap15_lunar_beat_forest', 0)}`** dual-band bright-moon artifacts), and homoscedastic `60k BLS` + `Dip-Pair Harmonic BLS` (`0.035–30 d`, zero-flat-core contradiction veto).",
-        f"- **Spectroscopist follow-up yield:** **`{p2['n_tap_in_targets']}`** clean discoveries **absent from independent AAVSO VSX** (`{p2['n_tap_in_ultracompact_sdb_wd']}` ultra-compact `sdB+WD`, `{p2['n_tap_in_hw_vir_or_reflection']}` `HW Vir`/reflection, `{p2['n_tap_in_sdbv_or_rot']}` `sdBV`/rotators). **`{p2['n_hubble_mergers_all']}`** `sdB+WD` candidates merge within a Hubble time (`< 13.8 Gyr`, `{p2['n_hubble_mergers_unlisted']}` absent from independent VSX) under canonical `0.47 + 0.55 M☉` masses.",
+        f"- **What changed in `v1.1` (external audit fixes):** resolved **`{p2.get('n_alias_resolved_pm12', 0)}`** `±1/±2 c/d` diurnal aliases, doubled **`{p2.get('n_doubled_wide_2x', 0)}`** asymmetric `ELL/EB` periods above `0.068 d`, collapsed **`{p2.get('n_bls_submultiple_fixed', 0)}`** BLS integer multiples (`P/k`, `k = 2..12`), capped pure reflection at **`P <= 1.0 d`**, separated **`{p2.get('n_culpan_sdb_wd_reconciled', 0)}`** Culpan+22 `sdB+WD` companions (assigned `M2 = 0.55 M☉`, never `sdB+dM`), vetoed BLS-only planetary nebula central stars & sparse `P >= 1 d` (`< 5` nights / Trap #18) detections, restricted `merges_within_hubble=True` / `tau_GW` / `f_GW` exclusively to `ULTRACOMPACT_SDB_WD` (**`{p2.get('n_hw_vir_merges_within_hubble', 0)}`** `HW Vir`/reflection rows flagged), enforced `A₂ >= 1.25 A₁` for pure ellipsoidal `sdB+WD`, routed cool `sdA/SX Phe` mimics (`FBS 1148+444`) to contaminants, and blanked **`{p2.get('n_puls_edge_blanked', 0)}`** unvalidated `puls_period_s` values outside `[120, 1650] s`.",
+        f"- **Spectroscopist follow-up yield:** **`{p2['n_tap_in_targets']}`** clean discoveries **absent from independent AAVSO VSX** (`{p2['n_tap_in_ultracompact_sdb_wd']}` ultra-compact `sdB+WD`, `{p2['n_tap_in_hw_vir_or_reflection']}` `HW Vir`/2×/reflection, `{p2['n_tap_in_sdbv_or_rot']}` `sdBV`/rotators). **`{p2['n_hubble_mergers_all']}`** pure ellipsoidal `sdB+WD` candidates merge within a Hubble time (`< 13.8 Gyr`, `{p2['n_hubble_mergers_unlisted']}` absent from independent VSX) under canonical `0.47 + 0.55 M☉` masses.",
         "",
-        "## Final 5-Bucket Classification (`N = 5,226`)",
+        "## Final 5-Bucket Classification (`v1.1`, `N = 5,226`)",
         "| Bucket | Count | % |",
         "|---|---:|---:|",
     ]
@@ -345,10 +348,16 @@ def write_report(p1: dict[str, Any], p2: dict[str, Any]) -> None:
     lines.extend([
         "",
         "## Blind Spectroscopic & Independent VSX Benchmark",
-        f"- **Independent VSX `HW Vir` / `EA` / `EB` / `ELL` eclipsers & binaries:** **`{bb['indep_hw_vir_ea_eb_recovered']}/{bb['indep_hw_vir_ea_eb_n']}`** recovered directly in binary buckets (**`{bb['indep_hw_vir_ea_eb_any_var']}/{bb['indep_hw_vir_ea_eb_n']}`** any variable).",
-        f"- **Independent VSX `sdBV` (`V361 Hya` / `V1093 Her`) pulsators:** **`{bb['indep_sdbv_any_var']}/{bb['indep_sdbv_n']}`** recovered as variables.",
-        f"- **Culpan+22 `SpClass` containing `WD` (`sdB+WD`):** **`{bb['culpan_sdb_wd_binary_recovered']}/{bb['culpan_sdb_wd_n']}`** in binary buckets (**`{bb['culpan_sdb_wd_any_var']}/{bb['culpan_sdb_wd_n']}`** any variable).",
+        f"- **Independent VSX `HW Vir` / `EA` / `EB` / `ELL` category recovery:** **`{bb['indep_hw_vir_ea_eb_recovered']}/{bb['indep_hw_vir_ea_eb_n']}`** in binary buckets (**`{bb['indep_hw_vir_ea_eb_any_var']}/{bb['indep_hw_vir_ea_eb_n']}`** any variable).",
+        f"- **Independent VSX exact `1×` binary period match (`|ΔP|/P <= 2%`, all B1+B2 binaries):** **`{bb['indep_vsx_binary_period_exact_1x']}/{bb['indep_vsx_binary_period_n']}` ({bb['indep_vsx_binary_period_exact_pct']}%)** exact `1×` (plus **`{bb['indep_vsx_binary_period_half_or_2x_degenerate']}`** symmetric `P/2` or `2P` cases!).",
+        f"- **Independent VSX `sdBV` (`V361 Hya` / `V1093 Her`) pulsators:** **`{bb['indep_sdbv_any_var']}/{bb['indep_sdbv_n']}`** recovered as variables. *(Note: **`HS 0702+6043 / DW Lyn`** is recovered at **`457.28 s`**, a real secondary mode; its dominant published mode is **`363 s`**.)*",
+        f"- **Culpan+22 `SpClass` containing `WD` (`sdB+WD`):** **`{bb['culpan_sdb_wd_binary_recovered']}/{bb['culpan_sdb_wd_n']}`** in binary buckets (**`{bb['culpan_sdb_wd_any_var']}/{bb['culpan_sdb_wd_n']}`** any variable; `{p2.get('n_culpan_sdb_wd_reconciled', 0)}` reconciled in Bucket 2 with `M2 = 0.55 M☉`).",
         f"- **Independent VSX CV / outbursting contaminants rejected:** **`{bb['indep_cv_rejected']}/{bb['indep_cv_n']}`**.",
+        "",
+        "## Notable Caveats Verified in `v1.1`",
+        "- **`SDSS J103104.58-021315.9` (`3781719150804887552`):** Cataloged as `sdB` in Culpan+22 (`Teff = 33,063 K`, `log g = 5.84`), NOT a confirmed published `sdB+WD` binary. Because `A₁ = 0.0615 ≈ A₂ = 0.0609` (`LONO = -14.7`, `G = 18.76`), `v1.1` moves it out of pure ellipsoidal `ULTRACOMPACT_SDB_WD` into `HW_VIR_ECLIPSER_OR_REFLECTION_BINARY` as `BLIND_COMPACT_BINARY_AMBIGUOUS_A1A2`.",
+        "- **`FBS 1148+444` (`772988976776168320`):** Cool `(BP-RP)_0 = +0.192` `sdA/SX Phe` mimic — moved to `CONTAMINANT_CV_OUTBURSTER_ALIAS_OR_BLEND` (`BLIND_SDA_SXPHE_MIMIC`) so it no longer appears in Top Unlisted `sdBV`.",
+        "- **`HS 0702+6043 / DW Lyn`:** Recovered at **`457.28 s`** (dominant literature pulsation mode is **`363 s`**).",
         "",
         "## Top Unlisted Ultra-Compact `sdB + WD` GW-Progenitor Candidates (Absent from Indep. VSX)",
         "Predicted `K1` and Peters (1964) `τ_GW` assume canonical `M_sdB = 0.47 M☉`, `M_WD = 0.55 M☉`, `i = 60°` — ready for 2m–4m radial-velocity confirmation.",
@@ -381,7 +390,15 @@ def write_report(p1: dict[str, Any], p2: dict[str, Any]) -> None:
         dp = f"{r['split_dphi_cycles']:.3f}" if r["split_dphi_cycles"] is not None else "—"
         ad = f"{r['bls_depth_mag']:.2f} (ecl)" if r["bls_depth_mag"] is not None else (f"{r['orb_amp_mag']:.3f}" if r["orb_amp_mag"] is not None else "—")
         k1 = f"{r['k1_pred_kms']:.0f}" if r["k1_pred_kms"] is not None else "—"
-        cls_s = "HW_VIR_ECL" if r["blind_class"] == "BLIND_HW_VIR_ECLIPSER" else "REFL_dM/BD"
+        cls_map = {
+            "BLIND_HW_VIR_ECLIPSER": "HW_VIR_ECL",
+            "BLIND_ELLIPSOIDAL_OR_ECLIPSER_2X": "ELL_OR_EB_2X",
+            "BLIND_COMPACT_BINARY_AMBIGUOUS_A1A2": "AMBIG_A1A2",
+            "BLIND_REFLECTION_SDB_DM_BD": "REFL_dM/BD",
+        }
+        cls_s = cls_map.get(r["blind_class"], r["blind_class"])
+        if r.get("spec_companion_class") == "CULPAN_SDB_WD":
+            cls_s = f"{cls_s}/WD*"
         lines.append(
             f"| `{r['source_id']}` | {r['name'] or '—'} | `{r['sp_class'] or '—'}` | "
             f"{r['phot_g_mean_mag']:.2f} | `{cls_s}` | {ph} | {bjd} | {dp} | {ad} | {k1} |"
@@ -389,7 +406,7 @@ def write_report(p1: dict[str, Any], p2: dict[str, Any]) -> None:
 
     lines.extend([
         "",
-        "## Top Unlisted `sdBV` Pulsators & Slow Rotators (Absent from Indep. VSX)",
+        "## Top Unlisted `sdBV` Pulsators & Periodic Rotators (Absent from Indep. VSX)",
         "| Gaia DR3 `source_id` | Name | `Sp` | `G` | Class | Period | `amp` | `LONO log₁₀FAP` |",
         "|---|---|---|---:|---|---:|---:|---:|",
     ])
@@ -403,7 +420,7 @@ def write_report(p1: dict[str, Any], p2: dict[str, Any]) -> None:
             per_s = f"{r['best_period_d'] * 24.0:.3f} h" if r["best_period_d"] is not None else "—"
             amp_s = f"{r['orb_amp_mag']:.3f}" if r["orb_amp_mag"] is not None else "—"
             lono_s = f"{r['orb_lono_log10_fap']:.1f}" if r["orb_lono_log10_fap"] is not None else "—"
-            cs = "g/ROT"
+            cs = "gMODE?" if r["blind_class"] == "BLIND_SDBV_GMODE_CAND" else "ROT/COMP"
         lines.append(
             f"| `{r['source_id']}` | {r['name'] or '—'} | `{r['sp_class'] or '—'}` | "
             f"{r['phot_g_mean_mag']:.2f} | `{cs}` | {per_s} | {amp_s} | {lono_s} |"
@@ -417,10 +434,10 @@ def write_report(p1: dict[str, Any], p2: dict[str, Any]) -> None:
         "- [fig3_top_sdb_wd_and_hw_vir_showcase.png](../figures/fig3_top_sdb_wd_and_hw_vir_showcase.png)",
         "- [fig4_kiel_cmd_and_blind_benchmark.png](../figures/fig4_kiel_cmd_and_blind_benchmark.png)",
         "",
-        "## Resumen en Español",
-        f"Auditoría completa de las **`{n_tot:,}` subenanas calientes confirmadas por espectro (`sdB/sdOB/sdO`)** de `Culpan+2022` (`knownhsd`, `dec > -28°`) en **ZTF DR** (`{p1['n_ztf_with_points']:,}` curvas, `{p1['n_ztf_download_errors']}` errores), **Gaia DR3** (`≤30\"`, `{p1['n_halo_contaminated']}` mezclas/halos, `0` auto-emparejamientos) y **AAVSO VSX** (propagado a `J2000`, excluyendo autocopias `VSX_GAIA_AUTO`).",
-        f"- **Resultados principales:** **`{bc.get(BUCKET_ULTRACOMPACT_SDB_WD, 0)}`** candidatas ultracompactas **`sdB + WD`** (progenitoras de ondas gravitacionales / SN Ia, con **`{p2['n_hubble_mergers_all']}`** que fusionan en `< 13.8 Gyr`), **`{bc.get(BUCKET_HW_VIR_OR_REFLECTION, 0)}`** eclipsantes **`HW Vir`** y binarias de reflexión fuertes, **`{bc.get(BUCKET_SDBV_PULSATOR_OR_ROT, 0)}`** pulsantes `sdBV` / rotadoras lentas, y **`{bc.get(BUCKET_CONTAMINANT_ALIAS_OR_BLEND, 0)}`** contaminantes/alias/mezclas eliminadas (incluidos **`{p2.get('n_trap15_lunar_beat_forest', 0)}`** falsos positivos de la **Trampa #15**: bosque de batidos lunar-diurnos `k ± m/P_syn` en `0.508 d` y `0.964 d`).",
-        f"- **Dianas listas para espectroscopía (`2m–4m`):** **`{p2['n_tap_in_targets']}`** sistemas limpios ausentes en VSX independiente, entregados en `c016_spectroscopist_tap_in_targets.csv` con efeméride **`BJD_TDB`**, deriva de fase en 6 años **`dφ`**, amplitud radial esperada **`K1`**, tiempo de fusión **`τ_GW`** y frecuencia **`f_GW`** para LISA.",
+        "## Resumen en Español (`v1.1`)",
+        f"Actualización **`v1.1`** de la auditoría completa de las **`{n_tot:,}` subenanas calientes (`sdB/sdOB/sdO`)** de `Culpan+2022` (`knownhsd`, `dec > -28°`) en **ZTF DR**, **Gaia DR3** y **AAVSO VSX** tras corregir todos los puntos de la auditoría externa:",
+        f"- **Exactitud de periodos y física:** resueltos **`{p2.get('n_alias_resolved_pm12', 0)}`** alias diurnos `±1/±2 c/d`, doblados **`{p2.get('n_doubled_wide_2x', 0)}`** periodos asimétricos `ELL/EB > 0.068 d` y colapsados **`{p2.get('n_bls_submultiple_fixed', 0)}`** múltiplos enteros de BLS (`P/k`); coincidencia exacta **`1×`** en VSX independiente: **`{bb['indep_vsx_binary_period_exact_1x']}/{bb['indep_vsx_binary_period_n']}` ({bb['indep_vsx_binary_period_exact_pct']}%)**. La columna `merges_within_hubble` y `tau_GW` ahora solo se calculan para `ULTRACOMPACT_SDB_WD` (**`{p2.get('n_hw_vir_merges_within_hubble', 0)}`** filas `sdB+dM`/`HW Vir` marcadas).",
+        f"- **Resultados principales:** **`{bc.get(BUCKET_ULTRACOMPACT_SDB_WD, 0)}`** candidatas ultracompactas **`sdB + WD`** puramente elipsoidales (`A₂ ≥ 1.25 A₁`), **`{bc.get(BUCKET_HW_VIR_OR_REFLECTION, 0)}`** eclipsantes `HW Vir`, binarias `2×`/ambiguas (`SDSS J1031`) y de reflexión (`P ≤ 1.0 d`; `{p2.get('n_culpan_sdb_wd_reconciled', 0)}` `sdB+WD` de Culpan+22 conciliadas con `M2 = 0.55 M☉`), **`{bc.get(BUCKET_SDBV_PULSATOR_OR_ROT, 0)}`** pulsantes `sdBV` / rotadoras periódicas (`{p2.get('n_puls_edge_blanked', 0)}` ruidos de borde `[1700, 1800] s` limpiados), y **`{bc.get(BUCKET_CONTAMINANT_ALIAS_OR_BLEND, 0)}`** contaminantes/alias/PN/mimics (`FBS 1148+444`) eliminados.",
     ])
 
     REPORT_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")

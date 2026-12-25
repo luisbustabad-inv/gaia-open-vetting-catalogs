@@ -3,6 +3,7 @@
 Usage:
     .venv\\Scripts\\python.exe c016_hotsd_compact_binaries\\src\\upload_to_zenodo.py --new-draft
     .venv\\Scripts\\python.exe c016_hotsd_compact_binaries\\src\\upload_to_zenodo.py --draft-id <ID>
+    .venv\\Scripts\\python.exe c016_hotsd_compact_binaries\\src\\upload_to_zenodo.py --new-version <PUBLISHED_ID>
 
 Author: Bustabad Alonso, Luis (ORCID: 0009-0007-7015-0353)
 """
@@ -20,8 +21,8 @@ from pathlib import Path
 import requests
 
 REL_DIR = Path(__file__).resolve().parents[1] / "zenodo_release"
-ZIP_PATH = REL_DIR / "gaia_dr3_hotsd_compact_binaries_v1.0.zip"
-META_PATH = REL_DIR / "zenodo_metadata_v1.0.json"
+ZIP_PATH = REL_DIR / "gaia_dr3_hotsd_compact_binaries_v1.1.zip"
+META_PATH = REL_DIR / "zenodo_metadata_v1.1.json"
 API = "https://zenodo.org/api/deposit/depositions"
 
 
@@ -54,10 +55,11 @@ def _req(method: str, url: str, headers: dict[str, str], **kwargs) -> requests.R
 
 def main() -> None:
     """Create or update a private Zenodo draft deposition with MD5 verification."""
-    parser = argparse.ArgumentParser(description="Upload Color #16 release ZIP to Zenodo draft.")
+    parser = argparse.ArgumentParser(description="Upload Color #16 v1.1 release ZIP to Zenodo draft.")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--new-draft", action="store_true", help="Create a brand-new draft.")
     group.add_argument("--draft-id", type=str, help="Update an existing unpublished draft ID.")
+    group.add_argument("--new-version", type=str, help="Create a new v1.1 draft version of a published record ID.")
     args = parser.parse_args()
 
     token = os.environ.get("ZENODO_TOKEN", "").strip()
@@ -80,6 +82,14 @@ def main() -> None:
     if args.new_draft:
         print("Creando borrador nuevo en Zenodo...", flush=True)
         r = _req("POST", API, headers=headers, json={})
+        r.raise_for_status()
+        dep = r.json()
+    elif args.new_version:
+        print(f"Creando nueva versión (v1.1) a partir de la publicación {args.new_version}...", flush=True)
+        rv = _req("POST", f"{API}/{args.new_version}/actions/newversion", headers=headers)
+        rv.raise_for_status()
+        draft_url = rv.json()["links"]["latest_draft"]
+        r = _req("GET", draft_url, headers=headers)
         r.raise_for_status()
         dep = r.json()
     else:

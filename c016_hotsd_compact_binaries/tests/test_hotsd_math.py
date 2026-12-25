@@ -315,7 +315,7 @@ def test_gmode_slow_rotator_routes_cleanly() -> None:
         "is_ellipsoidal_2x": False,
     }
     fb, bc, _ = classify_hotsd_candidate(row)
-    assert (fb, bc) == (BUCKET_SDBV_PULSATOR_OR_ROT, "BLIND_SDBV_GMODE_OR_ROTATOR")
+    assert fb == BUCKET_SDBV_PULSATOR_OR_ROT and bc == "BLIND_ROTATOR_OR_COMPOSITE_COMPANION"
 
 
 def test_grazing_equal_eclipse_plus_ellipsoidal_promotes_to_sdb_wd() -> None:
@@ -464,7 +464,7 @@ def test_cool_dereddened_bprp_vetoes_sda_sxphe_from_sdb_wd_and_bls_nin6_gate() -
         "harm_amp2": 0.019,
     }
     cool = {**base_uc, "bp_rp": 0.214, "ebv": 0.017}  # (BP-RP)_0 = +0.192 (FBS 1148+444-like)
-    assert classify_hotsd_candidate(cool)[:2] == (BUCKET_SDBV_PULSATOR_OR_ROT, "BLIND_SDA_SXPHE_OR_PULSATOR")
+    assert classify_hotsd_candidate(cool)[:2] == (BUCKET_CONTAMINANT_ALIAS_OR_BLEND, "BLIND_SDA_SXPHE_MIMIC")
 
     reddened_hot = {**base_uc, "bp_rp": 0.145, "ebv": 0.584}  # (BP-RP)_0 = -0.614 (LAMOST J0557+2746-like)
     assert classify_hotsd_candidate(reddened_hot)[:2] == (BUCKET_ULTRACOMPACT_SDB_WD, "BLIND_ULTRACOMPACT_SDB_WD")
@@ -485,3 +485,152 @@ def test_cool_dereddened_bprp_vetoes_sda_sxphe_from_sdb_wd_and_bls_nin6_gate() -
         "bls_n_nights": 3,
     }
     assert classify_hotsd_candidate(sparse_bls)[1] != "BLIND_HW_VIR_ECLIPSER"
+
+
+def test_v11_diurnal_alias_resolution_and_double_period_wide() -> None:
+    """v1.1: ±1 c/d diurnal alias swap and asymmetric 2P doubling above 0.068 d."""
+    from hotsd_math import resolve_orbital_diurnal_alias, test_double_period_ellipsoidal_or_eb
+
+    rng = np.random.default_rng(1601)
+    nights = np.sort(rng.choice(np.arange(58200, 60100), size=420, replace=False))
+    t = nights.astype(np.float64) + ((-nights * 0.00273790935) % 0.25 - 0.12) + rng.uniform(-0.02, 0.02, size=len(nights))
+    p_true = 0.3145  # f_true = 3.17965 c/d, cleanly off 13/4 = 3.25 and 16/5 = 3.20
+    f_true = 1.0 / p_true
+    y = 0.045 * np.cos(2.0 * np.pi * f_true * t) + rng.normal(0.0, 0.008, size=len(t))
+    dy = np.full_like(y, 0.008)
+    p_alias = 1.0 / (f_true - 1.0)  # -1 c/d alias ~ 0.459 d
+    p_best, _, _, changed = resolve_orbital_diurnal_alias(t, y, dy, p_alias)
+    assert changed is True
+    assert abs(p_best - p_true) / p_true < 0.005
+
+    # Asymmetric eclipsing/ellipsoidal binary with P_orb = 1.2627 d (LS sees P/2 = 0.63135 d).
+    t2 = 58300.0 + np.sort(rng.uniform(0.0, 1400.0, size=600))
+    p_eb = 1.26273
+    phi = 2.0 * np.pi * (t2 - 58300.0) / p_eb
+    y2 = 0.055 * np.cos(phi) + 0.12 * np.cos(2.0 * phi) + rng.normal(0.0, 0.008, size=len(t2))
+    dy2 = np.full_like(y2, 0.008)
+    is_2x, p_out, _ = test_double_period_ellipsoidal_or_eb(t2, y2, dy2, 0.5 * p_eb, 0.12)
+    assert is_2x is True
+    assert abs(p_out - p_eb) / p_eb < 1e-4
+
+
+def test_v11_bls_submultiple_and_pn_sparse_veto() -> None:
+    """v1.1: BLS P/k submultiple recovery, BLS-only PN veto, and sparse P>=1 d ng=4 veto."""
+    from hotsd_math import is_pn_central_star, resolve_bls_submultiple_period
+
+    assert is_pn_central_star("NGC6720", "O(H)") is True
+    assert is_pn_central_star("M2-52", "[WR]") is True
+    assert is_pn_central_star("SDSS J061548+344650", "sdB") is False
+
+    rng = np.random.default_rng(1602)
+    t = 58300.0 + np.sort(rng.uniform(0.0, 1000.0, size=900))
+    p_true = 0.199
+    ph = ((t - 58300.05 + 0.5 * p_true) % p_true) - 0.5 * p_true
+    y = rng.normal(0.0, 0.010, size=len(t))
+    y[np.abs(ph) <= 0.008] += 0.65
+    is_g = np.arange(len(t)) % 2 == 0
+    is_r = ~is_g
+    pk, _, _, _, _, n_fl, _, s_lono, k_best = resolve_bls_submultiple_period(
+        t, y, is_g, is_r, 0.010, 3.0 * p_true, 58300.05, 0.016, max_k=6
+    )
+    assert k_best == 3
+    assert abs(pk - p_true) < 1e-4
+    assert n_fl == 0 and s_lono >= 15.0
+
+    pn_bls_only = {
+        "name": "NGC6720",
+        "sp_class": "O(H)",
+        "halo_class": "CLEAN",
+        "n_ztf_tot": 500,
+        "max_bright_mag_3rd": 0.05,
+        "max_oid_offset_mag": 0.01,
+        "chi2_trim_comb": 2.0,
+        "bls_period_d": 3.726,
+        "bls_depth_mag": 0.55,
+        "bls_snr_lono": 79.0,
+        "bls_n_flat_core": 0,
+        "bls_n_in": 7,
+        "bls_n_in_g": 3,
+        "bls_n_in_r": 4,
+        "bls_n_nights": 7,
+    }
+    assert classify_hotsd_candidate(pn_bls_only)[:2] == (BUCKET_CONTAMINANT_ALIAS_OR_BLEND, "BLIND_FP_PN_NEBULAR_CONTAMINATION")
+
+    sparse_long = {
+        **pn_bls_only,
+        "name": "SDSSJ160231.61+384440",
+        "sp_class": "sdO",
+        "bls_period_d": 8.63,
+        "bls_n_nights": 4,
+        "bls_n_in": 7,
+    }
+    assert classify_hotsd_candidate(sparse_long)[:2] == (BUCKET_CONTAMINANT_ALIAS_OR_BLEND, "BLIND_FP_SPARSE_BLS_OR_CHANCE_DIP")
+
+
+def test_v11_reflection_1d_cap_and_sdss1031_a1a2_and_pmode_edge() -> None:
+    """v1.1: P>1 d reflection cap, A2>=1.25*A1 pure ellipsoidal gate, 1650 s p-mode edge, and helpers."""
+    from hotsd_math import is_composite_sp_class, is_culpan_sdb_wd
+
+    assert BUCKET_SDBV_PULSATOR_OR_ROT == "SDBV_PULSATOR_OR_PERIODIC_ROTATOR"
+    assert is_culpan_sdb_wd("sdB+WD") is True
+    assert is_culpan_sdb_wd("He-sdOB+WD") is True
+    assert is_culpan_sdb_wd("sdB+dM") is False
+    assert is_composite_sp_class("sdB+MS") is True
+    assert is_composite_sp_class("sdBV+K*") is True
+    assert is_composite_sp_class("sdB") is False
+
+    # Reflection at P = 2.1 d with extreme LONO must NOT enter reflection bucket!
+    refl_long = {
+        "halo_class": "CLEAN",
+        "n_ztf_tot": 600,
+        "max_bright_mag_3rd": 0.05,
+        "max_oid_offset_mag": 0.01,
+        "chi2_trim_comb": 4.0,
+        "orb_period_d": 2.1,
+        "orb_raw_ls_period_d": 2.1,
+        "orb_amp_mag": 0.05,
+        "orb_log10_fap": -200.0,
+        "orb_lono_log10_fap": -190.0,
+        "orb_dual_agree": True,
+        "orb_outofband_beat_wins": False,
+        "is_ellipsoidal_2x": False,
+    }
+    assert classify_hotsd_candidate(refl_long)[:2] == (BUCKET_SDBV_PULSATOR_OR_ROT, "BLIND_ROTATOR_OR_COMPOSITE_COMPANION")
+
+    # Equal A1 ~ A2 compact binary (SDSS J1031-like) stays out of pure ellipsoidal ULTRACOMPACT_SDB_WD!
+    ambig_a1a2 = {
+        "halo_class": "CLEAN",
+        "n_ztf_tot": 400,
+        "max_bright_mag_3rd": 0.05,
+        "max_oid_offset_mag": 0.01,
+        "chi2_trim_comb": 2.5,
+        "bp_rp": -0.2,
+        "ebv": 0.02,
+        "orb_raw_ls_period_d": 0.0343,
+        "orb_period_d": 0.0686,
+        "orb_amp_mag": 0.06,
+        "orb_log10_fap": -20.0,
+        "orb_lono_log10_fap": -14.7,
+        "orb_dual_agree": True,
+        "orb_outofband_beat_wins": False,
+        "is_ellipsoidal_2x": True,
+        "harm_amp1": 0.0615,
+        "harm_amp2": 0.0609,
+    }
+    assert classify_hotsd_candidate(ambig_a1a2)[:2] == (BUCKET_HW_VIR_OR_REFLECTION, "BLIND_COMPACT_BINARY_AMBIGUOUS_A1A2")
+
+    # Search-edge 1750 s signal must NOT enter BLIND_SDBV_PMODE_PULSATOR!
+    edge_pmode = {
+        "halo_class": "CLEAN",
+        "n_ztf_tot": 500,
+        "max_bright_mag_3rd": 0.05,
+        "max_oid_offset_mag": 0.01,
+        "chi2_trim_comb": 1.2,
+        "low_freq_power": 0.02,
+        "puls_period_s": 1750.0,
+        "puls_power": 0.08,
+        "puls_log10_fap": -10.0,
+        "puls_lono_log10_fap": -9.0,
+        "puls_dual_snr_min": 4.0,
+    }
+    assert classify_hotsd_candidate(edge_pmode)[1] != "BLIND_SDBV_PMODE_PULSATOR"

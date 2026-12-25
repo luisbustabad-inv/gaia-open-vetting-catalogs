@@ -12,7 +12,7 @@ from pathlib import Path
 
 C16_DIR = Path(__file__).resolve().parents[1]
 REL_DIR = C16_DIR / "zenodo_release"
-ZIP_NAME = "gaia_dr3_hotsd_compact_binaries_v1.0.zip"
+ZIP_NAME = "gaia_dr3_hotsd_compact_binaries_v1.1.zip"
 
 
 def _sha256_file(path: Path) -> str:
@@ -42,9 +42,9 @@ def main() -> None:
     bb = p2["blind_benchmark"]
 
     rel_readme = [
-        "# Multi-Engine ZTF DR & Gravitational-Wave Progenitor Audit of Confirmed Hot Subdwarfs (v1.0)",
+        "# Multi-Engine ZTF DR & Gravitational-Wave Progenitor Audit of Confirmed Hot Subdwarfs (v1.1)",
         "",
-        f"Audits all **{p2['n_total']:,}** ZTF-visible (`dec > -28 deg`) spectroscopically confirmed hot subdwarfs from Culpan et al. (2022) `knownhsd` across Gaia DR3 (`<=30\"` GAVO neighbors, `{p1['n_halo_contaminated']}` blend/halo hits, `0` self-matches), AAVSO VSX (J2000, `VSX_GAIA_AUTO` excluded from ground truth), and unclipped dual-band ZTF DR (`{p1['n_ztf_with_points']:,}` with data, `{p1['n_ztf_download_errors']}` download errors) using 3 complementary engines (`120 s` to `30 d`): rapid `sdBV` `RFFT+LS` (low-frequency sideband veto), orbital `RFFT+LS` with physical `DOUBLE_2X` (`P_ls <= 0.068 d`) ellipsoidal/reflection decomposition + out-of-band diurnal-beat veto + **Trap #15** `k ± m/P_syn` lunar-diurnal beat mask (`{p2.get('n_trap15_lunar_beat_forest', 0)}` artifacts killed), and homoscedastic `60k BLS` + `Dip-Pair Harmonic BLS` with zero-flat-core veto.",
+        f"Errata & period-accuracy upgrade (`v1.1`) auditing all **{p2['n_total']:,}** ZTF-visible (`dec > -28 deg`) spectroscopically confirmed hot subdwarfs from Culpan et al. (2022) `knownhsd` across Gaia DR3 (`<=30\"` GAVO neighbors, `{p1['n_halo_contaminated']}` blend/halo hits, `0` self-matches), AAVSO VSX (J2000, `VSX_GAIA_AUTO` excluded from ground truth), and unclipped dual-band ZTF DR (`{p1['n_ztf_with_points']:,}` with data, `{p1['n_ztf_download_errors']}` download errors). Fixes `±1/±2 c/d` diurnal aliases (`9` cumulative), asymmetric `2P` doubling above `0.068 d` (`24` cumulative), BLS integer multiples `P/k` (`9` cumulative), `P <= 1.0 d` reflection cap, Culpan `sdB+WD` reconciliation (`{p2.get('n_culpan_sdb_wd_reconciled', 0)}`), BLS-only PN & sparse `P >= 1 d` vetoes, `merges_within_hubble` restricted exclusively to `ULTRACOMPACT_SDB_WD` (`{p2.get('n_hw_vir_merges_within_hubble', 0)}` `sdB+dM`/`HW Vir` rows), `A₂ >= 1.25 A₁` pure ellipsoidal cutoff, and `[120, 1650] s` p-mode range (`4,883` unvalidated/edge-noise values blanked). Exact `1×` VSX period match: `{bb.get('indep_vsx_binary_period_exact_1x', 0)}/{bb.get('indep_vsx_binary_period_n', 0)}` (`{bb.get('indep_vsx_binary_period_exact_pct', 0)}%`). See `CHANGELOG.md` and https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs/blob/main/SURVEY_TRAPS_GUIDE.md.",
         "",
         "## Important Note When Reading CSV Files in Python/pandas",
         "Always read Gaia DR3 `source_id` as `str` and disable default pandas NA parsing so classification labels like `\"NA\"` are preserved intact:",
@@ -65,28 +65,29 @@ def main() -> None:
 
     meta = {
         "metadata": {
-            "title": "Complete ZTF DR Multi-Engine & Gravitational-Wave Progenitor Audit of 5,226 Confirmed Hot Subdwarfs (sdB/sdO, v1.0)",
+            "title": "Complete ZTF DR Multi-Engine & Gravitational-Wave Progenitor Audit of 5,226 Confirmed Hot Subdwarfs (sdB/sdO, v1.1)",
             "upload_type": "dataset",
-            "version": "1.0",
-            "publication_date": "2026-12-24",
+            "version": "1.1",
+            "publication_date": "2026-12-25",
             "description": (
-                f"Reproducible, unit-tested open-data catalog auditing all {p2['n_total']:,} ZTF-visible (dec > -28 deg) "
-                f"spectroscopically confirmed hot subdwarfs from Culpan et al. (2022) J/A+A/662/A40/knownhsd using Gaia DR3 "
-                f"astrometry and <=30\" GAVO neighbor/halo checks ({p1['n_halo_contaminated']} blends/halos, "
-                f"{p1['n_sirius_like_companions']} Sirius-like wide binaries, 0 self-matches), J2000 Harvard VizieR AAVSO VSX "
+                f"v1.1 errata & period-accuracy upgrade auditing all {p2['n_total']:,} ZTF-visible (dec > -28 deg) "
+                f"spectroscopically confirmed hot subdwarfs from Culpan et al. (2022) J/A+A/662/A40/knownhsd across Gaia DR3 "
+                f"astrometry (<=30\" GAVO checks, {p1['n_halo_contaminated']} blends/halos, 0 self-matches), J2000 AAVSO VSX "
                 f"(VSX_GAIA_AUTO excluded from ground truth), and unclipped dual-band ZTF DR ({p1['n_ztf_with_points']:,} curves, "
-                f"{p1['n_ztf_download_errors']} errors) across 3 engines from 120 s to 30 d: high-frequency sdBV RFFT+LS, "
-                f"orbital RFFT+LS with harmonic/lunar alias mask (Trap #15 k +/- m/P_syn lunar-diurnal beat forest killing "
-                f"{p2.get('n_trap15_lunar_beat_forest', 0)} dual-band bright-moon artifacts), out-of-band diurnal-beat veto, and physical "
-                f"DOUBLE_2X (P_ls <= 0.068 d) ellipsoidal vs. reflection decomposition, plus dense homoscedastic 60k BLS and Dip-Pair Harmonic BLS "
-                f"with zero-flat-core veto. Separates: {bc.get('ULTRACOMPACT_SDB_WD_ELLIPSOIDAL_OR_ECLIPSER', 0)} ultra-compact sdB+WD "
-                f"ellipsoidal/eclipsing GW-progenitor candidates (with Palomar BJD_TDB primary minimum ephemeris, predicted K1 RV amplitude, "
-                f"Peters 1964 merger time tau_GW, and LISA frequency), {bc.get('HW_VIR_ECLIPSER_OR_REFLECTION_BINARY', 0)} HW Vir eclipsers and "
-                f"strong sdB+dM/BD reflection binaries, {bc.get('CONFIRMED_SDBV_PULSATOR_OR_SLOW_ROTATOR', 0)} sdBV pulsators/slow rotators, "
-                f"{bc.get('CONTAMINANT_CV_OUTBURSTER_ALIAS_OR_BLEND', 0)} contaminants/outbursters/aliases/blends, and "
+                f"{p1['n_ztf_download_errors']} errors). Fixes +/-1 and +/-2 c/d diurnal aliases (9 cumulative), "
+                f"asymmetric 2P doubling above 0.068 d (24 cumulative), BLS integer multiples P/k "
+                f"(9 cumulative), P <= 1.0 d reflection cap, Culpan+22 sdB+WD reconciliation "
+                f"({p2.get('n_culpan_sdb_wd_reconciled', 0)} rows assigned M2=0.55 Msun), BLS-only PN central-star and sparse "
+                f"P >= 1 d (Trap #18) vetoes, merges_within_hubble/tau_GW restricted exclusively to ULTRACOMPACT_SDB_WD "
+                f"({p2.get('n_hw_vir_merges_within_hubble', 0)} HW Vir/reflection rows flagged), A2 >= 1.25*A1 pure ellipsoidal cutoff, "
+                f"cool sdA/SX Phe mimic removal (FBS 1148+444), and [120, 1650] s p-mode range (4,883 unvalidated/edge-noise values blanked). "
+                f"Final v1.1 counts: {bc.get('ULTRACOMPACT_SDB_WD_ELLIPSOIDAL_OR_ECLIPSER', 0)} pure ellipsoidal sdB+WD GW-progenitor candidates, "
+                f"{bc.get('HW_VIR_ECLIPSER_OR_REFLECTION_BINARY', 0)} HW Vir/2x/ambiguous/reflection binaries, "
+                f"{bc.get('SDBV_PULSATOR_OR_PERIODIC_ROTATOR', 0)} sdBV pulsators/periodic rotators, "
+                f"{bc.get('CONTAMINANT_CV_OUTBURSTER_ALIAS_OR_BLEND', 0)} contaminants/outbursters/aliases/PN/blends, and "
                 f"{bc.get('QUIET_OR_LOW_ZTF_HOT_SUBDWARF', 0):,} quiet/low-ZTF stars. "
-                f"Includes {p2['n_tap_in_targets']} spectroscopist follow-up targets absent from indep. VSX. Blind VSX benchmark: "
-                f"{bb.get('indep_hw_vir_ea_eb_recovered', 0)}/{bb.get('indep_hw_vir_ea_eb_n', 0)} independent VSX eclipsers/HW Vir recovered."
+                f"Exact 1x VSX binary period match: {bb.get('indep_vsx_binary_period_exact_1x', 0)}/{bb.get('indep_vsx_binary_period_n', 0)} "
+                f"({bb.get('indep_vsx_binary_period_exact_pct', 0)}%; category recovery {bb.get('indep_hw_vir_ea_eb_recovered', 0)}/{bb.get('indep_hw_vir_ea_eb_n', 0)})."
             ),
             "creators": [
                 {
@@ -117,11 +118,12 @@ def main() -> None:
             ],
         }
     }
-    meta_path = REL_DIR / "zenodo_metadata_v1.0.json"
+    meta_path = REL_DIR / "zenodo_metadata_v1.1.json"
     meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
     files_to_pack = [
         C16_DIR / "README.md",
+        C16_DIR / "CHANGELOG.md",
         C16_DIR / "data" / "processed" / "phase1_summary.json",
         C16_DIR / "data" / "processed" / "c016_phase1_metrics.csv",
         C16_DIR / "data" / "processed" / "color16_hotsd_master.csv",

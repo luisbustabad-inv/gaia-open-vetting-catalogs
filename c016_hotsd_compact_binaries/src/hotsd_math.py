@@ -17,6 +17,7 @@ Author: Bustabad Alonso, Luis (ORCID: 0009-0007-7015-0353)
 from __future__ import annotations
 
 import math
+import re
 from typing import Any
 
 import numpy as np
@@ -42,7 +43,7 @@ _SEC_PER_MYR = 1.0e6 * 365.25 * _SEC_PER_DAY
 # Final 5-bucket classification constants for Color #16.
 BUCKET_ULTRACOMPACT_SDB_WD = "ULTRACOMPACT_SDB_WD_ELLIPSOIDAL_OR_ECLIPSER"
 BUCKET_HW_VIR_OR_REFLECTION = "HW_VIR_ECLIPSER_OR_REFLECTION_BINARY"
-BUCKET_SDBV_PULSATOR_OR_ROT = "CONFIRMED_SDBV_PULSATOR_OR_SLOW_ROTATOR"
+BUCKET_SDBV_PULSATOR_OR_ROT = "SDBV_PULSATOR_OR_PERIODIC_ROTATOR"
 BUCKET_CONTAMINANT_ALIAS_OR_BLEND = "CONTAMINANT_CV_OUTBURSTER_ALIAS_OR_BLEND"
 BUCKET_QUIET_OR_LOW_ZTF = "QUIET_OR_LOW_ZTF_HOT_SUBDWARF"
 
@@ -76,6 +77,47 @@ def classify_vsx_provenance(vsx_name: Any) -> str:
     if low.startswith("gaia dr3 ") or low.startswith("gaia dr2 ") or low.startswith("gaia edr3 "):
         return "VSX_GAIA_AUTO"
     return "VSX_INDEPENDENT"
+
+
+_PN_SP_RE = re.compile(r"O\(H\)|O\(He\)|\[WR\]|\[WC\]|\[WO\]|\[WN\]|PG1159|DAO|CSPN|\bPN\b", re.IGNORECASE)
+_PN_NAME_RE = re.compile(
+    r"^(?:NGC\s*\d|IC\s*\d|M\s*[123]-\d|A(?:41|46|65)\b|PM\s*1-\d|J320\b|PN\s+|Abell\s*\d|Hen\s*2-|K\s*1-|Lo\s+\d|Sh\s*2-|Hf\s*2-)",
+    re.IGNORECASE,
+)
+_COMPOSITE_SP_RE = re.compile(r"\+(?:MS|K|G|F|A|M|dM)\b|\bcomp\b|\b(?:K|G|F)\+", re.IGNORECASE)
+_CULPAN_WD_RE = re.compile(r"\+WD\b|SDB\+WD|SDO\+WD|SDOB\+WD", re.IGNORECASE)
+
+
+def is_pn_central_star(name: Any, sp_class: Any) -> bool:
+    """Return True when ``name`` or ``sp_class`` indicates a planetary nebula central star (CSPN)."""
+    sp = "" if (sp_class is None or (isinstance(sp_class, float) and not math.isfinite(sp_class))) else str(sp_class).strip()
+    nm = "" if (name is None or (isinstance(name, float) and not math.isfinite(name))) else str(name).strip()
+    if sp and sp.lower() != "nan" and _PN_SP_RE.search(sp):
+        return True
+    if nm and nm.lower() != "nan" and _PN_NAME_RE.search(nm):
+        return True
+    return False
+
+
+def is_composite_sp_class(sp_class: Any) -> bool:
+    """Return True when ``sp_class`` indicates a cool or main-sequence composite companion."""
+    if sp_class is None or (isinstance(sp_class, float) and not math.isfinite(sp_class)):
+        return False
+    sp = str(sp_class).strip()
+    if not sp or sp.lower() == "nan":
+        return False
+    return bool(_COMPOSITE_SP_RE.search(sp))
+
+
+def is_culpan_sdb_wd(sp_class: Any) -> bool:
+    """Return True when Culpan+22 ``sp_class`` explicitly designates a hot subdwarf + WD binary."""
+    if sp_class is None or (isinstance(sp_class, float) and not math.isfinite(sp_class)):
+        return False
+    sp = str(sp_class).strip()
+    if not sp or sp.lower() == "nan":
+        return False
+    up = sp.upper()
+    return bool(_CULPAN_WD_RE.search(up) or ("+" in up and "WD" in up))
 
 
 def classify_bright_halo_contamination(wd_gmag: float, nb_sep_arcsec: float, nb_gmag: float) -> str:
@@ -200,6 +242,51 @@ def is_orbital_alias(freqs_cd: Any) -> Any:
     # Trap #15: Lunar synodic & fortnightly beat forest k * (1.0 or f_sid) +- m / P_syn.
     # Includes Trap #14 (1 - 2/P_syn = 0.9323 c/d => 1.0726 d) plus bright-moon ZTF spikes
     # at 2 - 1/P_syn (~0.508 d) and f_sid + 1/P_syn (~0.964 d).
+    lunar_f = 1.0 / SYNODIC_MONTH_D
+    for m in (1, 2, 3, 4):
+        bad |= np.abs(f - m * lunar_f) <= 0.0025
+        tol_m = 0.0065 if m <= 2 else 0.0055
+        for base in (1.0, SIDEREAL_FREQ_INV_DAY):
+            bad |= (np.abs(f - (base - m * lunar_f)) <= tol_m) | (
+                np.abs(f - (base + m * lunar_f)) <= tol_m
+            )
+    for m in (1, 2):
+        for base in (0.5, 0.5 * SIDEREAL_FREQ_INV_DAY):
+            bad |= (np.abs(f - (base - m * lunar_f)) <= 0.0035) | (
+                np.abs(f - (base + m * lunar_f)) <= 0.0035
+            )
+        for k in range(2, 11):
+            for base in (float(k), k * SIDEREAL_FREQ_INV_DAY):
+                bad |= (np.abs(f - (base - m * lunar_f)) <= 0.0065) | (
+                    np.abs(f - (base + m * lunar_f)) <= 0.0065
+                )
+    return bool(bad) if was_scalar else bad
+
+
+def is_core_diurnal_or_lunar_alias(freqs_cd: Any) -> Any:
+    """Identical to ``is_orbital_alias`` except omitting non-unit ``q in (4, 5)`` rationals (e.g. ``13/4``)."""
+    was_scalar = np.ndim(freqs_cd) == 0
+    f = np.asarray(freqs_cd, dtype=np.float64)
+    bad = ~np.isfinite(f)
+
+    bad |= (np.abs(f - 0.5) <= 0.015) | (np.abs(f - 0.5 * SIDEREAL_FREQ_INV_DAY) <= 0.015)
+    for k in range(1, 49):
+        t_k = 0.025 if k <= 4 else 0.010
+        bad |= (np.abs(f - k) <= t_k) | (np.abs(f - k * SIDEREAL_FREQ_INV_DAY) <= t_k)
+
+    for q in range(2, 31):
+        val = 1.0 / q
+        t_q = 0.005 if q <= 5 else (0.003 if q <= 10 else 0.002)
+        bad |= (np.abs(f - val) <= t_q) | (np.abs(f - val * SIDEREAL_FREQ_INV_DAY) <= t_q)
+
+    for q in (2, 3):
+        for p_num in range(1, 5 * q):
+            if math.gcd(p_num, q) != 1:
+                continue
+            val = p_num / q
+            if 0.06 <= val <= 48.0:
+                bad |= (np.abs(f - val) <= 0.0035) | (np.abs(f - val * SIDEREAL_FREQ_INV_DAY) <= 0.0035)
+
     lunar_f = 1.0 / SYNODIC_MONTH_D
     for m in (1, 2, 3, 4):
         bad |= np.abs(f - m * lunar_f) <= 0.0025
@@ -1031,6 +1118,198 @@ def analyze_hotsd_ztf_curve(
     return out
 
 
+def resolve_orbital_diurnal_alias(
+    t: np.ndarray,
+    y: np.ndarray,
+    dy_hom: np.ndarray,
+    p_ls_d: float,
+    f_min: float = 1.0 / 15.0,
+    f_max: float = 48.0,
+) -> tuple[float, float, float, bool]:
+    """Compare ``f0 = 1/p_ls_d`` against ``±1, ±2 c/d`` solar/sidereal beats using LS + 2-harmonic R²."""
+    if len(t) < 20 or float(np.std(y)) <= 0.0 or not (math.isfinite(p_ls_d) and p_ls_d > 0.0):
+        return p_ls_d, float("nan"), float("nan"), False
+    f0 = 1.0 / float(p_ls_d)
+    ls = LombScargle(t, y, dy_hom, nterms=1)
+    p0 = float(np.max(ls.power(np.linspace(max(f_min, f0 - 0.003), min(f_max, f0 + 0.003), 61))))
+    _, _, _, _, r2_0, _ = fit_two_harmonic_orbit(t, y, dy_hom, float(p_ls_d))
+    if not math.isfinite(r2_0):
+        r2_0 = 0.0
+    best_f, best_p, best_r2 = f0, p0, r2_0
+    for k in (1, 2):
+        for base in (SIDEREAL_FREQ_INV_DAY, 1.0):
+            for fc in (f0 + k * base, abs(f0 - k * base)):
+                if f_min <= fc <= f_max and abs(fc - f0) > 0.02 and not bool(is_orbital_alias(fc)):
+                    fg = np.linspace(max(f_min, fc - 0.003), min(f_max, fc + 0.003), 61)
+                    pw = ls.power(fg)
+                    im = int(np.argmax(pw))
+                    f_ref = float(fg[im])
+                    p_ref = float(pw[im])
+                    if p_ref <= best_p * 1.03:
+                        continue
+                    _, _, _, _, r2_c, _ = fit_two_harmonic_orbit(t, y, dy_hom, 1.0 / f_ref)
+                    if math.isfinite(r2_c) and r2_c >= best_r2 + 0.01:
+                        best_f, best_p, best_r2 = f_ref, p_ref, r2_c
+    changed = bool(abs(best_f - f0) > 0.02)
+    return float(1.0 / best_f), float(best_p), float(best_r2), changed
+
+
+def test_double_period_ellipsoidal_or_eb(
+    t: np.ndarray,
+    y: np.ndarray,
+    dy_hom: np.ndarray,
+    p_ls_d: float,
+    amp_ls: float,
+) -> tuple[bool, float, tuple[float, float, float, float, float, float]]:
+    """Test ``1×`` vs ``2×`` two-harmonic fits across ``p_ls_d <= 3.0 d`` for ellipsoidal/EB doubling."""
+    h1 = fit_two_harmonic_orbit(t, y, dy_hom, p_ls_d)
+    if not (math.isfinite(p_ls_d) and 0.0 < p_ls_d <= 3.0):
+        return False, p_ls_d, h1
+    a1_1, a2_1, s1_1, s2_1, r2_1, _ = h1
+    h2 = fit_two_harmonic_orbit(t, y, dy_hom, 2.0 * p_ls_d)
+    a1_2, a2_2, s1_2, s2_2, r2_2, _ = h2
+    if p_ls_d <= 0.068:
+        asym_2x = (
+            math.isfinite(a1_2) and math.isfinite(s1_2) and math.isfinite(a2_2)
+            and a1_2 >= 0.0025 and s1_2 >= 2.8 and a2_2 >= 0.70 * a1_2
+        )
+        roche_2x = (p_ls_d <= 0.045) and math.isfinite(amp_ls) and (amp_ls >= 0.018)
+        if asym_2x or roche_2x:
+            return True, float(2.0 * p_ls_d), h2
+    else:
+        asym_2x_wide = (
+            math.isfinite(a1_2) and math.isfinite(s1_2) and math.isfinite(a2_2)
+            and math.isfinite(r2_1) and math.isfinite(r2_2)
+            and a1_2 >= 0.003 and s1_2 >= 4.0 and a2_2 >= 0.70 * a1_2
+            and r2_2 >= r2_1 + 0.005
+        )
+        if asym_2x_wide:
+            return True, float(2.0 * p_ls_d), h2
+    return False, float(p_ls_d), h1
+
+
+def resolve_bls_submultiple_period(
+    t: np.ndarray,
+    y: np.ndarray,
+    is_g: np.ndarray,
+    is_r: np.ndarray,
+    sigma_hom: float,
+    per_b: float,
+    t0_b: float,
+    dur_d: float,
+    max_k: int = 12,
+) -> tuple[float, int, int, int, int, int, float, float, int]:
+    """Check ``per_b / k`` (``k = 2..max_k``) to collapse BLS integer-multiple periods onto ``1×``."""
+    base = _eval_bls_candidate(t, y, is_g, is_r, sigma_hom, per_b, t0_b, dur_d)
+    n_in_1, n_ig_1, n_ir_1, n_ng_1, n_flat_1, dep_1, s_lono_1 = base
+    best = (float(per_b), n_in_1, n_ig_1, n_ir_1, n_ng_1, n_flat_1, float(dep_1), float(s_lono_1), 1)
+    if not (math.isfinite(per_b) and per_b > 0.0 and math.isfinite(dur_d) and dur_d > 0.0):
+        return best
+    thresh = max(11.0, 1.05 * s_lono_1)
+    for k in range(2, int(max_k) + 1):
+        pk = float(per_b) / float(k)
+        if pk < 0.035 or bool(is_orbital_alias(1.0 / pk)):
+            continue
+        res = _eval_bls_candidate(t, y, is_g, is_r, sigma_hom, pk, t0_b, dur_d)
+        n_in, n_ig, n_ir, n_ng, n_flat, dep, s_lono = res
+        if (
+            n_flat == 0
+            and n_in >= 6
+            and n_ig >= 1
+            and n_ir >= 1
+            and n_ng >= 3
+            and dep >= 0.12
+            and s_lono >= thresh
+        ):
+            best = (pk, n_in, n_ig, n_ir, n_ng, n_flat, float(dep), float(s_lono), k)
+    return best
+
+
+def compute_bls_permutation_fap(
+    t: np.ndarray,
+    y: np.ndarray,
+    is_g: np.ndarray,
+    is_r: np.ndarray,
+    sigma_hom: float,
+    dur_d: float,
+    n_ng_obs: int,
+    snr_lono_obs: float,
+    *,
+    p_min: float = 1.025,
+    p_max: float = 30.0,
+    n_trials: int = 200,
+    seed: int = 42,
+) -> float:
+    """Trap #18 geometric null test for sparse BLS-only ``P >= 1.0 d`` eclipse alignments."""
+    if (
+        len(t) < 20
+        or n_ng_obs < 3
+        or not (math.isfinite(dur_d) and dur_d > 0.0 and math.isfinite(snr_lono_obs) and snr_lono_obs > 0.0)
+    ):
+        return 1.0
+    nights = np.floor(t).astype(np.int64)
+    u_nights = np.unique(nights)
+    if len(u_nights) < max(n_ng_obs + 2, 6):
+        return 1.0
+    rng = np.random.default_rng(int(seed))
+    # Map each unique night to one representative epoch (its median MJD).
+    n_pos = {int(ng): float(np.median(t[nights == ng])) for ng in u_nights}
+    night_times = np.array([n_pos[int(ng)] for ng in u_nights], dtype=np.float64)
+    half_dur = 0.5 * float(dur_d)
+    core_dur = 0.30 * float(dur_d)
+    target_snr = 0.85 * float(snr_lono_obs)
+    hits = 0
+    dep_fake = max(0.18, float(snr_lono_obs) * float(sigma_hom) / math.sqrt(max(n_ng_obs - 1, 1)))
+    for _ in range(int(n_trials)):
+        chosen_idx = rng.choice(len(u_nights), size=int(n_ng_obs), replace=False)
+        chosen_ng = set(int(u_nights[i]) for i in chosen_idx)
+        t_dips = np.sort(night_times[chosen_idx])
+        found = False
+        # Test exact harmonic periods linking pairs of chosen nights.
+        cand_ps: list[float] = []
+        for i in range(len(t_dips)):
+            for j in range(i + 1, len(t_dips)):
+                dt = float(t_dips[j] - t_dips[i])
+                if dt < p_min:
+                    continue
+                n_lo = max(1, int(math.ceil(dt / p_max)))
+                n_hi = min(int(math.floor(dt / p_min)), n_lo + 400)
+                if n_hi >= n_lo:
+                    for n_h in range(n_lo, n_hi + 1):
+                        cand_ps.append(dt / float(n_h))
+        if not cand_ps:
+            continue
+        if len(cand_ps) > 200:
+            step = len(cand_ps) / 200.0
+            cand_arr = np.asarray([cand_ps[min(len(cand_ps) - 1, int(k * step))] for k in range(200)], dtype=np.float64)
+        else:
+            cand_arr = np.asarray(cand_ps, dtype=np.float64)
+        cand_arr = cand_arr[~is_orbital_alias(1.0 / cand_arr)]
+        if len(cand_arr) == 0:
+            continue
+        t0_ref = float(t_dips[0])
+        is_dip_night = np.isin(nights, u_nights[chosen_idx])
+        for p_try in cand_arr:
+            ph = ((t - t0_ref + 0.5 * p_try) % p_try) - 0.5 * p_try
+            in_core_flat = (np.abs(ph) <= core_dur) & (~is_dip_night)
+            if np.any(in_core_flat):
+                continue
+            in_tr = (np.abs(ph) <= half_dur) & is_dip_night
+            ng_hit = np.unique(nights[in_tr])
+            if len(ng_hit) >= 3:
+                n_in = int(np.sum(in_tr))
+                _, c_ng = np.unique(nights[in_tr], return_counts=True)
+                n_lono = max(0, n_in - int(np.max(c_ng)))
+                if n_lono > 0:
+                    s_est = dep_fake / (sigma_hom * math.sqrt(1.0 / n_lono + 1.0 / max(len(t) - n_in, 1)))
+                    if s_est >= target_snr and np.any(in_tr & is_g) and np.any(in_tr & is_r):
+                        found = True
+                        break
+        if found:
+            hits += 1
+    return float(hits / float(n_trials))
+
+
 def classify_hotsd_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
     """Classify one hot subdwarf blindly into 1 of 5 buckets (zero SpClass/VSX labels).
 
@@ -1059,9 +1338,15 @@ def classify_hotsd_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
     orb_raw_p = _to_float(row.get("orb_raw_ls_period_d"))
     if not math.isfinite(orb_raw_p) and math.isfinite(orb_p):
         orb_raw_p = orb_p / 2.0 if is_2x else orb_p
+    ironclad_orb_rational_ok = (
+        math.isfinite(orb_lono) and orb_lono <= -50.0
+        and math.isfinite(orb_amp) and orb_amp >= 0.025
+        and orb_dual and (not orb_oob)
+    )
+    alias_check_fn = is_core_diurnal_or_lunar_alias if ironclad_orb_rational_ok else is_orbital_alias
     orb_lunar_beat_alias = (
-        (math.isfinite(orb_raw_p) and orb_raw_p > 0.0 and bool(is_orbital_alias(1.0 / orb_raw_p)))
-        or (math.isfinite(orb_p) and orb_p > 0.0 and bool(is_orbital_alias(1.0 / orb_p)))
+        (math.isfinite(orb_raw_p) and orb_raw_p > 0.0 and bool(alias_check_fn(1.0 / orb_raw_p)))
+        or (math.isfinite(orb_p) and orb_p > 0.0 and bool(alias_check_fn(1.0 / orb_p)))
     )
     a1 = _to_float(row.get("harm_amp1"))
     a2 = _to_float(row.get("harm_amp2"))
@@ -1075,6 +1360,7 @@ def classify_hotsd_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
     bls_ir = int(_to_float(row.get("bls_n_in_r"))) if math.isfinite(_to_float(row.get("bls_n_in_r"))) else 0
     bls_nin_raw = _to_float(row.get("bls_n_in"))
     bls_nin = int(bls_nin_raw) if math.isfinite(bls_nin_raw) else (bls_ig + bls_ir)
+    bls_perm_fap = _to_float(row.get("bls_perm_fap"))
     bls_ok = (
         math.isfinite(bls_p)
         and bls_p > 0.0
@@ -1112,8 +1398,17 @@ def classify_hotsd_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
         and (not orb_lunar_beat_alias)
     )
 
-    # Gate 3: Ultra-compact sdB + dark WD ellipsoidal / Doppler-beaming (GW progenitor!).
-    if orb_ok and blue_hotsd_ok and math.isfinite(orb_raw_p) and orb_raw_p <= 0.068 and orb_p <= 0.140 and is_2x:
+    # Gate 3: Ultra-compact sdB + dark WD pure ellipsoidal / Doppler-beaming (GW progenitor!).
+    ellip_dom = math.isfinite(a2) and (a2 >= 1.25 * max(a1 if math.isfinite(a1) else 0.0, 1e-6))
+    if (
+        orb_ok
+        and blue_hotsd_ok
+        and math.isfinite(orb_raw_p)
+        and orb_raw_p <= 0.068
+        and orb_p <= 0.140
+        and is_2x
+        and ellip_dom
+    ):
         return (
             BUCKET_ULTRACOMPACT_SDB_WD,
             "BLIND_ULTRACOMPACT_SDB_WD",
@@ -1125,9 +1420,7 @@ def classify_hotsd_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
         and bls_p <= 0.35
         and bls_dep <= 0.35
         and orb_ok
-        and math.isfinite(a1)
-        and math.isfinite(a2)
-        and a2 >= 0.80 * max(a1, 1e-6)
+        and ellip_dom
     ):
         return (
             BUCKET_ULTRACOMPACT_SDB_WD,
@@ -1135,12 +1428,38 @@ def classify_hotsd_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
             f"GRAZING_ELLIP_BLS_P={bls_p:.5f}d_LONO={bls_lono:.1f}",
         )
 
-    # Gate 4: HW Vir eclipsers & strong single-wave reflection binaries (sdB + dM/BD).
+    # Gate 4: HW Vir eclipsers, wider DOUBLE_2X ellipsoidal/EBs, ambiguous A1~A2 compact binaries,
+    # and physical (P <= 1.0 d) single-wave reflection binaries (sdB + dM/BD).
     if bls_ok:
+        if not orb_ok:
+            if is_pn_central_star(row.get("name"), row.get("sp_class")):
+                return (
+                    BUCKET_CONTAMINANT_ALIAS_OR_BLEND,
+                    "BLIND_FP_PN_NEBULAR_CONTAMINATION",
+                    f"PN_BLS_ONLY_P={bls_p:.4f}d",
+                )
+            if bls_p >= 1.0 and (bls_ng < 5 or (math.isfinite(bls_perm_fap) and bls_perm_fap > 0.05)):
+                return (
+                    BUCKET_CONTAMINANT_ALIAS_OR_BLEND,
+                    "BLIND_FP_SPARSE_BLS_OR_CHANCE_DIP",
+                    f"SPARSE_BLS_P={bls_p:.4f}d_NG={bls_ng}",
+                )
         return (
             BUCKET_HW_VIR_OR_REFLECTION,
             "BLIND_HW_VIR_ECLIPSER",
             f"BLS_P={bls_p:.5f}d_DEP={bls_dep:.2f}_LONO={bls_lono:.1f}",
+        )
+    if orb_ok and blue_hotsd_ok and is_2x:
+        if math.isfinite(orb_p) and orb_p <= 0.140:
+            return (
+                BUCKET_HW_VIR_OR_REFLECTION,
+                "BLIND_COMPACT_BINARY_AMBIGUOUS_A1A2",
+                f"AMBIG_A1A2_PORB={orb_p:.5f}d_LONOFAP={orb_lono:.1f}",
+            )
+        return (
+            BUCKET_HW_VIR_OR_REFLECTION,
+            "BLIND_ELLIPSOIDAL_OR_ECLIPSER_2X",
+            f"ELLIP_EB_2X_PORB={orb_p:.5f}d_LONOFAP={orb_lono:.1f}",
         )
     if (
         orb_ok
@@ -1149,7 +1468,7 @@ def classify_hotsd_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
         and orb_amp >= 0.012
         and math.isfinite(c2t)
         and c2t >= 1.6
-        and (orb_p <= 2.5 or orb_lono <= -12.0)
+        and orb_p <= 1.0
     ):
         return (
             BUCKET_HW_VIR_OR_REFLECTION,
@@ -1157,11 +1476,11 @@ def classify_hotsd_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
             f"REFL_P={orb_p:.5f}d_AMP={orb_amp:.3f}_LONOFAP={orb_lono:.1f}",
         )
 
-    # Gate 5: Rapid sdBV p-mode pulsators, cool sdA/SX Phe mimics & low-amplitude g-mode/slow rotators.
+    # Gate 5: Cool sdA/SX Phe mimics routed to contaminant; honest sdBV / periodic rotator bucket.
     if orb_ok and is_2x and (not blue_hotsd_ok):
         return (
-            BUCKET_SDBV_PULSATOR_OR_ROT,
-            "BLIND_SDA_SXPHE_OR_PULSATOR",
+            BUCKET_CONTAMINANT_ALIAS_OR_BLEND,
+            "BLIND_SDA_SXPHE_MIMIC",
             f"COOL_COLOR_PULS_P={orb_raw_p:.5f}d_BPRP0={bprp0:.2f}",
         )
     puls_p_s = _to_float(row.get("puls_period_s"))
@@ -1175,6 +1494,7 @@ def classify_hotsd_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
 
     if (
         math.isfinite(puls_p_s)
+        and 120.0 <= puls_p_s <= 1650.0
         and math.isfinite(puls_fap)
         and puls_fap <= -6.0
         and math.isfinite(puls_lono)
@@ -1190,10 +1510,16 @@ def classify_hotsd_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
             f"SDBV_P={puls_p_s:.1f}s_LONOFAP={puls_lono:.1f}",
         )
     if orb_ok:
+        if orb_p <= 0.15 and not is_composite_sp_class(row.get("sp_class")):
+            return (
+                BUCKET_SDBV_PULSATOR_OR_ROT,
+                "BLIND_SDBV_GMODE_CAND",
+                f"GMODE_P={orb_p:.5f}d_LONOFAP={orb_lono:.1f}",
+            )
         return (
             BUCKET_SDBV_PULSATOR_OR_ROT,
-            "BLIND_SDBV_GMODE_OR_ROTATOR",
-            f"GMODE_ROT_P={orb_p:.5f}d_LONOFAP={orb_lono:.1f}",
+            "BLIND_ROTATOR_OR_COMPOSITE_COMPANION",
+            f"ROT_COMP_P={orb_p:.5f}d_LONOFAP={orb_lono:.1f}",
         )
 
     # Gate 6: Raw triggers killed by out-of-band beats, Trap #15 lunar beats, flat cores, or single-night artifacts.

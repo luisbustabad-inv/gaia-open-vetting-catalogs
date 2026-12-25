@@ -1,0 +1,54 @@
+{
+  "metadata": {
+    "title": "Blind 1.025-30 Day White Dwarf Exoplanet Transit, Detached Eclipser & Long-Period Rotator Sweep (0-200 pc Gaia DR3 + ZTF DR, v1.1)",
+    "upload_type": "dataset",
+    "version": "1.1",
+    "publication_date": "2026-12-25",
+    "description": "v1.1 errata & Trap #18 upgrade of the reproducible 3-engine homoscedastic 1.025-30.0 d search across all 48,487 cached 0-200 pc Gaia DR3 white dwarfs (n_ztf >= 60; 97/97 chunks, 6.053 h, 0 errors). Adds the exact 200-trial zero-flat-core geometric permutation null test (Trap #18: 182/966 chance alignments rejected, median p_chance = 0.893), widens lunar-beat sidebands (+/-0.0065 c/d, both + and -), tightens rotators to LONO log10FAP <= -15 (5 weak detections demoted), reconciles 21 prior c008/c009 rotator verdicts, and retires Gold/Silver and CONFIRMED overclaims (see CHANGELOG.md). Final v1.1 counts: 0 strong periodic transits/eclipsers (p_chance <= 0.02), 5 candidate transits/dippers (p_chance <= 0.05), 24 candidate 1.025-15 d WD rotators/reflection binaries, 6,629 rejected FPs/aliases/chance-dips/blends, and 41,829 quiet WDs.",
+    "creators": [
+      {
+        "name": "Bustabad Alonso, Luis",
+        "orcid": "0009-0007-7015-0353"
+      }
+    ],
+    "access_right": "open",
+    "license": "cc-by-4.0",
+    "keywords": [
+      "Gaia DR3",
+      "ZTF",
+      "white dwarfs",
+      "exoplanet transits",
+      "WD 1856+534 b",
+      "Box Least Squares",
+      "magnetic white dwarfs",
+      "eclipsing binaries",
+      "lunar alias",
+      "open data"
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "10.5281/zenodo.25522074",
+        "relation": "isDerivedFrom",
+        "resource_type": "dataset",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25522086",
+        "relation": "isDerivedFrom",
+        "resource_type": "dataset",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25558495",
+        "relation": "isDerivedFrom",
+        "resource_type": "dataset",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs",
+        "relation": "isSupplementedBy",
+        "resource_type": "software"
+      }
+    ]
+  }
+}

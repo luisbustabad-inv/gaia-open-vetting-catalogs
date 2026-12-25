@@ -42,14 +42,22 @@ from hotsd_math import (
     BUCKET_ULTRACOMPACT_SDB_WD,
     GAIA_DR3_EPOCH_MJD,
     SAFE_NA_VALUES,
+    _fit_sinusoid_amp,
     _is_true,
+    _lono_ls_log10_fap,
     angular_sep_arcsec,
     classify_hotsd_candidate,
+    compute_bls_permutation_fap,
     compute_sdb_wd_physics,
     fit_two_harmonic_orbit,
+    is_culpan_sdb_wd,
     is_orbital_alias,
+    is_pn_central_star,
     propagate_ra_dec,
+    resolve_bls_submultiple_period,
+    resolve_orbital_diurnal_alias,
     sanitize_json,
+    test_double_period_ellipsoidal_or_eb,
 )
 
 C016_ROOT = Path(__file__).resolve().parents[1]
@@ -98,8 +106,8 @@ def _mjd_to_bjd_tdb(mjd_utc: float, ra_deg: float, dec_deg: float) -> float:
         return float("nan")
 
 
-def _load_clean_ztf_arrays(row: dict[str, Any]) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
-    """Load spatially filtered, per-(filtercode, oid) aligned ZTF DR arrays."""
+def _load_clean_ztf_with_bands(row: dict[str, Any]) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, float] | None:
+    """Load spatially filtered, per-(filtercode, oid) aligned ZTF DR arrays with band masks."""
     sid = str(row["source_id"])
     p = ZTF_DIR / f"{sid}.csv"
     if not p.exists() or p.stat().st_size < 60:
@@ -136,8 +144,19 @@ def _load_clean_ztf_arrays(row: dict[str, Any]) -> tuple[np.ndarray, np.ndarray,
     df = df.sort_values("mjd")
     t = df["mjd"].to_numpy(float)
     y = df["y_rel"].to_numpy(float)
-    dy = np.full_like(y, max(float(np.median(df["magerr"].to_numpy(float))), 0.010))
-    return t, y, dy
+    sigma_hom = max(float(np.median(df["magerr"].to_numpy(float))), 0.010)
+    dy = np.full_like(y, sigma_hom)
+    is_g = (df["filtercode"] == "zg").to_numpy(bool)
+    is_r = (df["filtercode"] == "zr").to_numpy(bool)
+    return t, y, dy, is_g, is_r, sigma_hom
+
+
+def _load_clean_ztf_arrays(row: dict[str, Any]) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+    """Load spatially filtered, per-(filtercode, oid) aligned ZTF DR arrays."""
+    loaded = _load_clean_ztf_with_bands(row)
+    if loaded is None:
+        return None
+    return loaded[0], loaded[1], loaded[2]
 
 
 def _compute_split_half_dphi(row: dict[str, Any], period_d: float, *, fold_half: bool = False) -> float:
@@ -188,11 +207,51 @@ def main() -> None:
     fb_l, bc_l, rsn_l = [], [], []
     p_best_l, t0_mjd_l, t0_bjd_l, dphi_l = [], [], [], []
     a_rsun_l, k1_l, tau_gw_l, lisa_l, hubble_l = [], [], [], [], []
-    demoted_2x_updates: list[tuple[int, dict[str, Any]]] = []
-    rescued_2f_updates: list[tuple[int, dict[str, Any]]] = []
+    alias_res_l, bls_sub_k_l, bls_perm_l = [], [], []
+    spec_comp_l, spec_rec_l, comp_note_l = [], [], []
+    phase1_sync_updates: list[tuple[int, dict[str, Any]]] = []
+    n_rescued_2f = 0
+    n_alias_resolved = 0
+    n_doubled_wide_2x = 0
+    n_bls_submult_fixed = 0
+    n_puls_edge_blanked = 0
+    n_bls_perm_tested = 0
+    n_culpan_reconciled = 0
 
     records = df.to_dict(orient="records")
     for idx, r in enumerate(records):
+        if idx > 0 and idx % 1000 == 0:
+            print(f"  step2 progress: {idx}/{len(records)} rows...", flush=True)
+        row_sync: dict[str, Any] = {}
+        alias_resolved = False
+        bls_sub_k = 1
+        bls_perm_fap = float("nan")
+
+        # Blank raw p-mode noise values outside validated [120, 1650] s (eliminates 1700-1800 s edge pileup).
+        ps_raw = _to_f(r.get("puls_period_s"))
+        pf_raw = _to_f(r.get("puls_log10_fap"))
+        pl_raw = _to_f(r.get("puls_lono_log10_fap"))
+        pd_raw = _to_f(r.get("puls_dual_snr_min"))
+        puls_valid = (
+            math.isfinite(ps_raw) and 120.0 <= ps_raw <= 1650.0
+            and math.isfinite(pf_raw) and pf_raw <= -6.0
+            and math.isfinite(pl_raw) and pl_raw <= -6.0
+            and math.isfinite(pd_raw) and pd_raw >= 3.0
+        )
+        if math.isfinite(ps_raw) and not puls_valid:
+            r["puls_period_s"] = float("nan")
+            r["puls_amp_mag"] = float("nan")
+            r["puls_power"] = float("nan")
+            row_sync["puls_period_s"] = float("nan")
+            row_sync["puls_amp_mag"] = float("nan")
+            row_sync["puls_power"] = float("nan")
+            n_puls_edge_blanked += 1
+
+        orb_fap = _to_f(r.get("orb_log10_fap"))
+        bls_lono_raw = _to_f(r.get("bls_snr_lono"))
+        triggered = (math.isfinite(orb_fap) and orb_fap <= -5.0) or (math.isfinite(bls_lono_raw) and bls_lono_raw >= 10.0)
+        loaded_full = _load_clean_ztf_with_bands(r) if triggered else None
+
         # Offline fix A: rescue genuine 2*f_orb ellipsoidal harmonic falsely flagged as out-of-band beat (e.g. ZTF J2130+4420).
         orb_raw_p = _to_f(r.get("orb_raw_ls_period_d"))
         orb_oob_p = _to_f(r.get("orb_true_unaliased_period_d"))
@@ -207,58 +266,166 @@ def main() -> None:
             r["orb_raw_ls_period_d"] = p_half
             r["orb_period_d"] = 2.0 * p_half
             r["is_ellipsoidal_2x"] = True
-            loaded = _load_clean_ztf_arrays(r)
-            if loaded is not None:
-                a1_2, a2_2, s1_2, s2_2, r2_2, t0_2 = fit_two_harmonic_orbit(loaded[0], loaded[1], loaded[2], 2.0 * p_half)
-                r["harm_amp1"] = a1_2
-                r["harm_amp2"] = a2_2
-                r["harm_snr_a1"] = s1_2
-                r["harm_snr_a2"] = s2_2
-                r["harm_r2"] = r2_2
-                r["harm_t0_min_mjd"] = t0_2
-            rescued_2f_updates.append((idx, {
-                "orb_outofband_beat_wins": False,
-                "orb_true_unaliased_period_d": float("nan"),
-                "orb_raw_ls_period_d": r["orb_raw_ls_period_d"],
-                "orb_period_d": r["orb_period_d"],
-                "is_ellipsoidal_2x": True,
-                "harm_amp1": r.get("harm_amp1"),
-                "harm_amp2": r.get("harm_amp2"),
-                "harm_snr_a1": r.get("harm_snr_a1"),
-                "harm_snr_a2": r.get("harm_snr_a2"),
-                "harm_r2": r.get("harm_r2"),
-                "harm_t0_min_mjd": r.get("harm_t0_min_mjd"),
-            }))
+            if loaded_full is not None:
+                a1_2, a2_2, s1_2, s2_2, r2_2, t0_2 = fit_two_harmonic_orbit(loaded_full[0], loaded_full[1], loaded_full[2], 2.0 * p_half)
+                r.update({
+                    "harm_amp1": a1_2, "harm_amp2": a2_2, "harm_snr_a1": s1_2,
+                    "harm_snr_a2": s2_2, "harm_r2": r2_2, "harm_t0_min_mjd": t0_2,
+                })
+            for k_u in (
+                "orb_outofband_beat_wins", "orb_true_unaliased_period_d", "orb_raw_ls_period_d",
+                "orb_period_d", "is_ellipsoidal_2x", "harm_amp1", "harm_amp2",
+                "harm_snr_a1", "harm_snr_a2", "harm_r2", "harm_t0_min_mjd",
+            ):
+                row_sync[k_u] = r.get(k_u)
+            n_rescued_2f += 1
             orb_raw_p = p_half
 
-        # Offline fix B: restore 1x period when Phase 1 flagged DOUBLE_2X above P_ls = 0.068 d.
-        if _is_true(r.get("is_ellipsoidal_2x")) and math.isfinite(orb_raw_p) and orb_raw_p > 0.068:
-            r["is_ellipsoidal_2x"] = False
-            r["orb_period_d"] = orb_raw_p
-            loaded = _load_clean_ztf_arrays(r)
-            if loaded is not None:
-                a1_1, a2_1, s1_1, s2_1, r2_1, t0_1 = fit_two_harmonic_orbit(loaded[0], loaded[1], loaded[2], orb_raw_p)
-                r["harm_amp1"] = a1_1
-                r["harm_amp2"] = a2_1
-                r["harm_snr_a1"] = s1_1
-                r["harm_snr_a2"] = s2_1
-                r["harm_r2"] = r2_1
-                r["harm_t0_min_mjd"] = t0_1
-            demoted_2x_updates.append((idx, {
-                "is_ellipsoidal_2x": False,
-                "orb_period_d": r["orb_period_d"],
-                "harm_amp1": r.get("harm_amp1"),
-                "harm_amp2": r.get("harm_amp2"),
-                "harm_snr_a1": r.get("harm_snr_a1"),
-                "harm_snr_a2": r.get("harm_snr_a2"),
-                "harm_r2": r.get("harm_r2"),
-                "harm_t0_min_mjd": r.get("harm_t0_min_mjd"),
-            }))
+        # v1.1 fix 1: resolve ±1, ±2 c/d solar/sidereal aliases on triggered orbital LS peaks.
+        if (
+            loaded_full is not None
+            and math.isfinite(orb_raw_p) and orb_raw_p > 0.0
+            and math.isfinite(orb_fap) and orb_fap <= -5.0
+            and not _is_true(r.get("orb_outofband_beat_wins"))
+        ):
+            t_z, y_z, dy_z, _, _, sig_z = loaded_full
+            p_res, pow_res, _, chg = resolve_orbital_diurnal_alias(t_z, y_z, dy_z, orb_raw_p)
+            if chg:
+                f_res = 1.0 / p_res
+                lono_res = _lono_ls_log10_fap(t_z, y_z, sig_z, f_res, 1.0 / 15.0, 48.0)
+                amp_res = _fit_sinusoid_amp(t_z, y_z, dy_z, f_res)
+                a1_r, a2_r, s1_r, s2_r, r2_r, t0_r = fit_two_harmonic_orbit(t_z, y_z, dy_z, p_res)
+                r.update({
+                    "orb_raw_ls_period_d": p_res,
+                    "orb_period_d": p_res,
+                    "orb_power": pow_res,
+                    "orb_lono_log10_fap": lono_res,
+                    "orb_amp_mag": amp_res,
+                    "is_ellipsoidal_2x": False,
+                    "harm_amp1": a1_r, "harm_amp2": a2_r, "harm_snr_a1": s1_r,
+                    "harm_snr_a2": s2_r, "harm_r2": r2_r, "harm_t0_min_mjd": t0_r,
+                })
+                for k_u in (
+                    "orb_raw_ls_period_d", "orb_period_d", "orb_power", "orb_lono_log10_fap",
+                    "orb_amp_mag", "is_ellipsoidal_2x", "harm_amp1", "harm_amp2",
+                    "harm_snr_a1", "harm_snr_a2", "harm_r2", "harm_t0_min_mjd",
+                ):
+                    row_sync[k_u] = r.get(k_u)
+                orb_raw_p = p_res
+                alias_resolved = True
+                n_alias_resolved += 1
+
+        # v1.1 fix 2: unified 1× vs 2× ellipsoidal/EB doubling test across orb_raw_ls_period_d <= 3.0 d.
+        if (
+            loaded_full is not None
+            and math.isfinite(orb_raw_p) and 0.0 < orb_raw_p <= 3.0
+            and math.isfinite(orb_fap) and orb_fap <= -5.0
+            and not _is_true(r.get("orb_outofband_beat_wins"))
+        ):
+            t_z, y_z, dy_z = loaded_full[0], loaded_full[1], loaded_full[2]
+            prev_2x = _is_true(r.get("is_ellipsoidal_2x"))
+            prev_p = _to_f(r.get("orb_period_d"))
+            is_2x_new, p_orb_new, h_new = test_double_period_ellipsoidal_or_eb(
+                t_z, y_z, dy_z, orb_raw_p, _to_f(r.get("orb_amp_mag"))
+            )
+            if is_2x_new != prev_2x or (math.isfinite(prev_p) and abs(p_orb_new - prev_p) > 1e-6):
+                r.update({
+                    "is_ellipsoidal_2x": is_2x_new,
+                    "orb_period_d": p_orb_new,
+                    "harm_amp1": h_new[0], "harm_amp2": h_new[1], "harm_snr_a1": h_new[2],
+                    "harm_snr_a2": h_new[3], "harm_r2": h_new[4], "harm_t0_min_mjd": h_new[5],
+                })
+                for k_u in (
+                    "is_ellipsoidal_2x", "orb_period_d", "harm_amp1", "harm_amp2",
+                    "harm_snr_a1", "harm_snr_a2", "harm_r2", "harm_t0_min_mjd",
+                ):
+                    row_sync[k_u] = r.get(k_u)
+                if is_2x_new and orb_raw_p > 0.068:
+                    n_doubled_wide_2x += 1
+
+        # v1.1 fix 3: resolve BLS integer-multiple periods P/k (k = 2..12).
+        bls_p_raw = _to_f(r.get("bls_period_d"))
+        if loaded_full is not None and math.isfinite(bls_p_raw) and bls_p_raw > 0.0:
+            t_z, y_z, _, ig_z, ir_z, sig_z = loaded_full
+            dur_d = _to_f(r.get("bls_dur_min")) / 1440.0 if math.isfinite(_to_f(r.get("bls_dur_min"))) else 0.01
+            pk, n_in_k, n_ig_k, n_ir_k, n_ng_k, n_fl_k, dep_k, sl_k, k_best = resolve_bls_submultiple_period(
+                t_z, y_z, ig_z, ir_z, sig_z, bls_p_raw, _to_f(r.get("bls_t0_mjd")), dur_d, max_k=12
+            )
+            if k_best > 1:
+                r.update({
+                    "bls_period_d": pk,
+                    "bls_n_in": n_in_k,
+                    "bls_n_in_g": n_ig_k,
+                    "bls_n_in_r": n_ir_k,
+                    "bls_n_nights": n_ng_k,
+                    "bls_n_flat_core": n_fl_k,
+                    "bls_depth_mag": dep_k,
+                    "bls_snr_lono": sl_k,
+                })
+                for k_u in (
+                    "bls_period_d", "bls_n_in", "bls_n_in_g", "bls_n_in_r",
+                    "bls_n_nights", "bls_n_flat_core", "bls_depth_mag", "bls_snr_lono",
+                ):
+                    row_sync[k_u] = r.get(k_u)
+                bls_sub_k = k_best
+                n_bls_submult_fixed += 1
+
+        # v1.1 fix 4: Trap #18 geometric null test for sparse BLS-only P >= 1.0 d, n_nights <= 5.
+        bls_p_cur = _to_f(r.get("bls_period_d"))
+        bls_ng_cur = int(_to_f(r.get("bls_n_nights"))) if math.isfinite(_to_f(r.get("bls_n_nights"))) else 0
+        orb_lono_cur = _to_f(r.get("orb_lono_log10_fap"))
+        orb_ok_cur = (
+            math.isfinite(_to_f(r.get("orb_period_d")))
+            and math.isfinite(orb_fap) and orb_fap <= -6.0
+            and math.isfinite(orb_lono_cur) and orb_lono_cur <= -6.0
+            and _is_true(r.get("orb_dual_agree"))
+            and not _is_true(r.get("orb_outofband_beat_wins"))
+        )
+        bls_perm_eligible = (
+            loaded_full is not None
+            and str(r.get("halo_class", "CLEAN") or "CLEAN").strip() in ("CLEAN", "NOT_CHECKED")
+            and not orb_ok_cur
+            and not is_pn_central_star(r.get("name"), r.get("sp_class"))
+            and math.isfinite(bls_p_cur) and bls_p_cur >= 1.0
+            and 3 <= bls_ng_cur <= 5
+            and int(_to_f(r.get("bls_n_flat_core")) if math.isfinite(_to_f(r.get("bls_n_flat_core"))) else 0) == 0
+            and int(_to_f(r.get("bls_n_in")) if math.isfinite(_to_f(r.get("bls_n_in"))) else 0) >= 6
+            and math.isfinite(_to_f(r.get("bls_snr_lono"))) and _to_f(r.get("bls_snr_lono")) >= 11.0
+            and math.isfinite(_to_f(r.get("bls_depth_mag"))) and _to_f(r.get("bls_depth_mag")) >= 0.12
+        )
+        if bls_perm_eligible:
+            t_z, y_z, _, ig_z, ir_z, sig_z = loaded_full
+            dur_d = _to_f(r.get("bls_dur_min")) / 1440.0 if math.isfinite(_to_f(r.get("bls_dur_min"))) else 0.01
+            bls_perm_fap = compute_bls_permutation_fap(
+                t_z, y_z, ig_z, ir_z, sig_z, dur_d, bls_ng_cur, _to_f(r.get("bls_snr_lono")), n_trials=200, seed=42
+            )
+            n_bls_perm_tested += 1
+        r["bls_perm_fap"] = bls_perm_fap
+
+        if row_sync:
+            phase1_sync_updates.append((idx, row_sync))
 
         fb, bc, rsn = classify_hotsd_candidate(r)
         fb_l.append(fb)
         bc_l.append(bc)
         rsn_l.append(rsn)
+        alias_res_l.append(alias_resolved)
+        bls_sub_k_l.append(bls_sub_k)
+        bls_perm_l.append(bls_perm_fap)
+
+        # Spectroscopic reconciliation for Culpan+22 sdB+WD companions (never assign M2=0.12 or sdB+dM label!).
+        spec_comp = ""
+        spec_rec = False
+        comp_note = ""
+        if fb == BUCKET_HW_VIR_OR_REFLECTION and is_culpan_sdb_wd(r.get("sp_class")):
+            spec_comp = "CULPAN_SDB_WD"
+            spec_rec = True
+            n_culpan_reconciled += 1
+            if bc == "BLIND_REFLECTION_SDB_DM_BD":
+                comp_note = "SPEC_SDB_WD_OVERRIDE"
+        spec_comp_l.append(spec_comp)
+        spec_rec_l.append(spec_rec)
+        comp_note_l.append(comp_note)
 
         p_use = float("nan")
         t0_mjd = float("nan")
@@ -277,12 +444,14 @@ def main() -> None:
                 t0_mjd = _to_f(r.get("bls_t0_mjd"))
                 orb_p_cand = _to_f(r.get("orb_period_d"))
                 orb_lono_cand = _to_f(r.get("orb_lono_log10_fap"))
+                orb_fap_cand = _to_f(r.get("orb_log10_fap"))
                 orb_ok_snap = (
                     math.isfinite(p_use) and math.isfinite(orb_p_cand) and orb_p_cand > 0.0
-                    and math.isfinite(orb_lono_cand) and orb_lono_cand <= -6.0
-                    and _is_true(r.get("orb_dual_agree"))
+                    and math.isfinite(orb_fap_cand) and orb_fap_cand <= -6.0
+                    and math.isfinite(orb_lono_cand) and orb_lono_cand <= -4.5
                     and not _is_true(r.get("orb_outofband_beat_wins"))
-                    and not bool(is_orbital_alias(1.0 / orb_p_cand))
+                    and abs(1.0 / orb_p_cand - 1.0) > 0.025
+                    and abs(1.0 / orb_p_cand - 0.5) > 0.015
                 )
                 if orb_ok_snap:
                     mult = round(p_use / orb_p_cand)
@@ -291,14 +460,11 @@ def main() -> None:
             else:
                 p_use = _to_f(r.get("orb_period_d"))
                 t0_mjd = _to_f(r.get("harm_t0_min_mjd"))
-            m2_def = 0.12
+            m2_def = 0.55 if spec_rec or bc == "BLIND_COMPACT_BINARY_AMBIGUOUS_A1A2" else 0.12
         elif fb == BUCKET_SDBV_PULSATOR_OR_ROT:
             if bc == "BLIND_SDBV_PMODE_PULSATOR":
                 ps = _to_f(r.get("puls_period_s"))
                 p_use = ps / 86400.0 if math.isfinite(ps) else float("nan")
-            elif bc == "BLIND_SDA_SXPHE_OR_PULSATOR":
-                p_use = _to_f(r.get("orb_raw_ls_period_d"))
-                t0_mjd = _to_f(r.get("harm_t0_min_mjd"))
             else:
                 p_use = _to_f(r.get("orb_period_d"))
                 t0_mjd = _to_f(r.get("harm_t0_min_mjd"))
@@ -321,9 +487,15 @@ def main() -> None:
             phys = compute_sdb_wd_physics(p_use, m1_msun=0.47, m2_msun=m2_def, incl_deg=60.0)
             a_rsun_l.append(phys["a_rsun"])
             k1_l.append(phys["k1_pred_kms"])
-            tau_gw_l.append(phys["tau_gw_myr"])
-            lisa_l.append(phys["lisa_fgw_mhz"])
-            hubble_l.append(phys["merges_within_hubble"])
+            # v1.1 fix: compute Peters (1964) GW merger timescale & LISA f_GW ONLY for BUCKET_ULTRACOMPACT_SDB_WD!
+            if fb == BUCKET_ULTRACOMPACT_SDB_WD:
+                tau_gw_l.append(phys["tau_gw_myr"])
+                lisa_l.append(phys["lisa_fgw_mhz"])
+                hubble_l.append(phys["merges_within_hubble"])
+            else:
+                tau_gw_l.append(float("nan"))
+                lisa_l.append(float("nan"))
+                hubble_l.append(False)
         else:
             t0_bjd_l.append(float("nan"))
             dphi_l.append(float("nan"))
@@ -333,17 +505,23 @@ def main() -> None:
             lisa_l.append(float("nan"))
             hubble_l.append(False)
 
-    for idx, upd in rescued_2f_updates + demoted_2x_updates:
+    for idx, upd in phase1_sync_updates:
         for k, v in upd.items():
             df.at[idx, k] = v
 
     # Sync repaired shared columns back to METRICS_CSV so phase1 and master stay 100% identical in ZIP.
-    if rescued_2f_updates or demoted_2x_updates:
+    if phase1_sync_updates:
         df[p1_cols].to_csv(METRICS_CSV, index=False)
 
     df["final_bucket"] = fb_l
     df["blind_class"] = bc_l
     df["decision_reason"] = rsn_l
+    df["orb_alias_resolved"] = alias_res_l
+    df["bls_submultiple_k"] = bls_sub_k_l
+    df["bls_perm_fap"] = bls_perm_l
+    df["spec_companion_class"] = spec_comp_l
+    df["spec_reconciled"] = spec_rec_l
+    df["companion_note"] = comp_note_l
     df["best_period_d"] = p_best_l
     df["t0_min_mjd_utc"] = t0_mjd_l
     df["t0_min_bjd_tdb"] = t0_bjd_l
@@ -429,15 +607,57 @@ def main() -> None:
             "vsx_period_d": _clean_s(r.get("vsx_period_d")),
         }
 
+    # Exact 1x VSX period-match benchmark across B1+B2 binaries with numeric vsx_period_d.
+    b12_ind = indep[indep["final_bucket"].isin([BUCKET_ULTRACOMPACT_SDB_WD, BUCKET_HW_VIR_OR_REFLECTION])].copy()
+    per_n = 0
+    per_exact_1x = 0
+    per_half_or_2x = 0
+    for vp_s, bp_v in zip(b12_ind["vsx_period_d"].tolist(), pd.to_numeric(b12_ind["best_period_d"], errors="coerce").tolist()):
+        try:
+            vp = float(str(vp_s).strip())
+        except (TypeError, ValueError):
+            continue
+        if not (math.isfinite(vp) and vp > 0.0 and math.isfinite(bp_v) and bp_v > 0.0):
+            continue
+        per_n += 1
+        rel = abs(bp_v - vp) / vp
+        if rel <= 0.02:
+            per_exact_1x += 1
+        elif abs(bp_v / vp - 0.5) / 0.5 <= 0.02 or abs(bp_v / vp - 2.0) / 2.0 <= 0.02:
+            per_half_or_2x += 1
+
+    # Also evaluate exact 1x period match across ALL B1+B2 rows in master (including halo/other for parity with auditor).
+    b12_all_ind = df[(df["final_bucket"].isin([BUCKET_ULTRACOMPACT_SDB_WD, BUCKET_HW_VIR_OR_REFLECTION])) & (df["vsx_provenance"] == "VSX_INDEPENDENT")].copy()
+    per_all_n, per_all_1x, per_all_2x = 0, 0, 0
+    for vp_s, bp_v in zip(b12_all_ind["vsx_period_d"].tolist(), pd.to_numeric(b12_all_ind["best_period_d"], errors="coerce").tolist()):
+        try:
+            vp = float(str(vp_s).strip())
+        except (TypeError, ValueError):
+            continue
+        if not (math.isfinite(vp) and vp > 0.0 and math.isfinite(bp_v) and bp_v > 0.0):
+            continue
+        per_all_n += 1
+        if abs(bp_v - vp) / vp <= 0.02:
+            per_all_1x += 1
+        elif abs(bp_v / vp - 0.5) / 0.5 <= 0.02 or abs(bp_v / vp - 2.0) / 2.0 <= 0.02:
+            per_all_2x += 1
+
     top_uc = tap_in[tap_in["final_bucket"] == BUCKET_ULTRACOMPACT_SDB_WD].head(20)
     top_hw = tap_in[tap_in["final_bucket"] == BUCKET_HW_VIR_OR_REFLECTION].head(20)
     top_pu = tap_in[tap_in["final_bucket"] == BUCKET_SDBV_PULSATOR_OR_ROT].head(20)
 
     summary = {
+        "version": "1.1",
         "n_total": int(len(df)),
         "n_trap15_lunar_beat_forest": int((df["blind_class"] == "BLIND_FP_LUNAR_BEAT_FOREST").sum()),
-        "n_rescued_2f_ellipsoidal": int(len(rescued_2f_updates)),
-        "n_demoted_2x_above_0p068d": int(len(demoted_2x_updates)),
+        "n_rescued_2f_ellipsoidal": int(n_rescued_2f),
+        "n_alias_resolved_pm12": int(n_alias_resolved),
+        "n_doubled_wide_2x": int(n_doubled_wide_2x),
+        "n_bls_submultiple_fixed": int(n_bls_submult_fixed),
+        "n_puls_edge_blanked": int(n_puls_edge_blanked),
+        "n_bls_perm_tested": int(n_bls_perm_tested),
+        "n_culpan_sdb_wd_reconciled": int(n_culpan_reconciled),
+        "n_hw_vir_merges_within_hubble": int((df["merges_within_hubble"].astype(str).str.lower().isin(["true", "1", "1.0"]) & (df["final_bucket"] == BUCKET_HW_VIR_OR_REFLECTION)).sum()),
         "final_bucket_counts": bc_counts,
         "fp_breakdown": fp_sub,
         "vsx_provenance_counts": vsx_prov_counts,
@@ -454,6 +674,13 @@ def main() -> None:
             "indep_hw_vir_ea_eb_n": int(len(v_ecl)),
             "indep_hw_vir_ea_eb_recovered": int(is_bin_b.loc[v_ecl.index].sum()) if len(v_ecl) else 0,
             "indep_hw_vir_ea_eb_any_var": int(is_var_b.loc[v_ecl.index].sum()) if len(v_ecl) else 0,
+            "indep_vsx_binary_period_n": int(per_all_n),
+            "indep_vsx_binary_period_exact_1x": int(per_all_1x),
+            "indep_vsx_binary_period_exact_pct": round(100.0 * per_all_1x / per_all_n, 1) if per_all_n else None,
+            "indep_vsx_binary_period_half_or_2x_degenerate": int(per_all_2x),
+            "indep_vsx_clean_binary_period_n": int(per_n),
+            "indep_vsx_clean_binary_period_exact_1x": int(per_exact_1x),
+            "indep_vsx_clean_binary_period_half_or_2x": int(per_half_or_2x),
             "indep_sdbv_n": int(len(v_sdbv)),
             "indep_sdbv_any_var": int(is_var_b.loc[v_sdbv.index].sum()) if len(v_sdbv) else 0,
             "indep_cv_n": int(len(v_cv)),

@@ -28,7 +28,7 @@ SAFE_NA_VALUES = ["", "null", "NULL", "nan", "NaN"]
 # Final 5-bucket classification constants for Color #15.
 BUCKET_STRONG_TRANSIT_OR_ECLIPSER = "STRONG_LONGP_TRANSIT_OR_ECLIPSER"
 BUCKET_CAND_TRANSIT_OR_DIPPER = "CANDIDATE_LONGP_TRANSIT_OR_DIPPER"
-BUCKET_LONGP_ROTATOR_OR_REFLECTION = "CONFIRMED_LONGP_ROTATOR_OR_REFLECTION"
+BUCKET_LONGP_ROTATOR_OR_REFLECTION = "CANDIDATE_LONGP_ROTATOR_OR_REFLECTION"
 BUCKET_FP_ALIAS_SUBHARM_OR_BLEND = "FALSE_POSITIVE_ALIAS_SUBHARMONIC_OR_BLEND"
 BUCKET_QUIET_LONGP = "QUIET_NO_LONGP_DETECTION"
 
@@ -110,9 +110,10 @@ def is_extended_long_period_alias(periods_d: Any) -> Any:
     lunar_f = 1.0 / SYNODIC_MONTH_D
     for k in (1, 2, 3, 4):
         bad |= np.abs(f - k * lunar_f) <= 0.0025
-        bad |= (np.abs(f - (1.0 - k * lunar_f)) <= 0.005) | (
-            np.abs(f - (SIDEREAL_FREQ_INV_DAY - k * lunar_f)) <= 0.005
-        )
+        for base in (1.0, SIDEREAL_FREQ_INV_DAY):
+            bad |= (np.abs(f - (base - k * lunar_f)) <= 0.0065) | (
+                np.abs(f - (base + k * lunar_f)) <= 0.0065
+            )
         if k <= 2:
             bad |= (np.abs(f - (0.5 - k * lunar_f)) <= 0.003) | (
                 np.abs(f - (0.5 * SIDEREAL_FREQ_INV_DAY - k * lunar_f)) <= 0.003
@@ -698,6 +699,90 @@ def analyze_wd_exoplanet_and_long_period(
     return out
 
 
+def compute_longp_permutation_fap(
+    t: np.ndarray,
+    y: np.ndarray,
+    dy: np.ndarray,
+    sigma_hom: float,
+    dur_d: float,
+    n_nights_obs: int,
+    *,
+    n_trials: int = 200,
+    seed: int = 42,
+    p_min: float = 1.025,
+    p_max: float = 30.0,
+) -> tuple[float, int]:
+    """Trap #18 exact zero-flat-core geometric permutation null test for ``1.025-30 d`` Dip-Pair BLS."""
+    t_a = np.asarray(t, dtype=np.float64)
+    y_a = np.asarray(y, dtype=np.float64)
+    e_a = np.maximum(np.asarray(dy, dtype=np.float64), 1e-4)
+    sig = max(float(sigma_hom), 0.015)
+    dip4 = ((y_a >= 0.25) & (y_a / e_a >= 4.0)) | ((y_a >= 0.45) & (y_a / sig >= 5.0))
+    nights_all = np.floor(t_a).astype(np.int64)
+    u_nights_all = np.unique(nights_all)
+    n_d4_nights = int(len(np.unique(nights_all[dip4]))) if np.any(dip4) else 0
+    k_dip = min(max(n_d4_nights, int(n_nights_obs)), 15, len(u_nights_all))
+    if len(u_nights_all) < 3 or k_dip < 3:
+        return 0.0, 0
+
+    night_to_idx: dict[int, np.ndarray] = {}
+    order = np.argsort(nights_all, kind="mergesort")
+    ns_s = nights_all[order]
+    cuts = np.flatnonzero(np.diff(ns_s)) + 1
+    starts = np.concatenate([[0], cuts])
+    ends = np.concatenate([cuts, [len(ns_s)]])
+    for st, en in zip(starts, ends):
+        night_to_idx[int(ns_s[st])] = order[st:en]
+
+    rng = np.random.default_rng(int(seed))
+    half_dur = 0.5 * max(float(dur_d), 0.004)
+    core_half = 0.30 * max(float(dur_d), 0.004)
+    hits = 0
+
+    for _ in range(int(n_trials)):
+        chosen_ng = rng.choice(u_nights_all, size=k_dip, replace=False)
+        inj_idx = np.array([int(rng.choice(night_to_idx[int(ng)])) for ng in chosen_ng], dtype=np.int64)
+        ti = np.sort(t_a[inj_idx])
+        p_chunks: list[np.ndarray] = []
+        for i in range(len(ti)):
+            for j in range(i + 1, len(ti)):
+                dt = float(ti[j] - ti[i])
+                if dt < p_min:
+                    continue
+                k_lo = max(1, int(math.ceil(dt / p_max)))
+                k_hi = min(2000, int(math.floor(dt / p_min)))
+                if k_lo <= k_hi:
+                    p_chunks.append(dt / np.arange(k_lo, k_hi + 1, dtype=np.float64))
+        if not p_chunks:
+            continue
+        pa = np.unique(np.concatenate(p_chunks))
+        pa = pa[~is_extended_long_period_alias(pa)]
+        if len(pa) == 0:
+            continue
+        in_inj = np.zeros(len(t_a), dtype=bool)
+        in_inj[inj_idx] = True
+        found = False
+        for i0 in range(min(len(ti), 3)):
+            t0 = float(ti[i0])
+            for sp in range(0, len(pa), 512):
+                pb = pa[sp : sp + 512]
+                ph = np.abs((((ti[None, :] - t0 + 0.5 * pb[:, None]) % pb[:, None]) - 0.5 * pb[:, None])) <= half_dur
+                good = np.flatnonzero(np.sum(ph, axis=1) >= 3)
+                for ri in good[:40]:
+                    pv = float(pb[ri])
+                    pha = np.abs(((t_a - t0 + 0.5 * pv) % pv) - 0.5 * pv)
+                    if not np.any((pha <= core_half) & (~in_inj)):
+                        found = True
+                        break
+                if found:
+                    break
+            if found:
+                break
+        if found:
+            hits += 1
+    return float(hits / max(int(n_trials), 1)), int(hits)
+
+
 def vet_candidate_lightcurve(
     df_ztf: pd.DataFrame | None,
     row_meta: dict[str, Any],
@@ -725,6 +810,8 @@ def vet_candidate_lightcurve(
         "best_tr_n_flat_core": 0,
         "best_tr_near_dip4_frac": float("nan"),
         "best_tr_n_dip5_near": 0,
+        "best_tr_perm_fap": float("nan"),
+        "best_tr_perm_hits_200": -1,
         "had_flat_core_contradiction": False,
         "had_transit_alias": False,
         "subday_beats_longp": False,
@@ -886,6 +973,15 @@ def vet_candidate_lightcurve(
 
     if best_vals is not None:
         out.update(best_vals)
+        # Trap #18 exact geometric permutation null test on surviving transit/dipper models.
+        pfap, phits = compute_longp_permutation_fap(
+            t, y, dy, sigma_hom,
+            best_vals["best_tr_dur_min"] / 1440.0,
+            best_vals["best_tr_n_real_dip_nights"],
+            n_trials=200, seed=42, p_min=1.025, p_max=30.0,
+        )
+        out["best_tr_perm_fap"] = float(pfap)
+        out["best_tr_perm_hits_200"] = int(phits)
         # Direct sub-day (0.12 - 1.00 d) subharmonic check via Dip-Pair BLS (apples-to-apples LONO).
         if best_vals["best_tr_lono"] >= 10.5 and best_vals["best_tr_n_real_dip_nights"] >= 3:
             sub_periods = _build_dip_pair_periods(
@@ -1036,7 +1132,8 @@ def classify_c015_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
         and tr_ng >= 3
     )
 
-    if (
+    tr_perm_fap = _to_float(row.get("best_tr_perm_fap"))
+    passes_strong_geom = (
         valid_tr
         and math.isfinite(tr_dep)
         and tr_dep >= 0.30
@@ -1045,15 +1142,8 @@ def classify_c015_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
         and math.isfinite(tr_frac)
         and (tr_frac >= 0.65 or (tr_ng >= 4 and tr_frac >= 0.50))
         and tr_d5n >= 2
-    ):
-        eng = str(row.get("best_tr_engine", "TR") or "TR")
-        return (
-            BUCKET_STRONG_TRANSIT_OR_ECLIPSER,
-            "BLIND_STRONG_LONGP_TRANSIT",
-            f"{eng}_P={tr_per:.4f}d_LONO={tr_lono:.1f}_nNg={tr_ng}",
-        )
-
-    if (
+    )
+    passes_cand_geom = (
         valid_tr
         and math.isfinite(tr_dep)
         and tr_dep >= 0.25
@@ -1061,12 +1151,31 @@ def classify_c015_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
         and tr_lono >= 10.5
         and math.isfinite(tr_frac)
         and tr_frac >= 0.30
-    ):
+    )
+
+    if (passes_strong_geom or passes_cand_geom) and math.isfinite(tr_perm_fap) and tr_perm_fap > 0.05:
+        return (
+            BUCKET_FP_ALIAS_SUBHARM_OR_BLEND,
+            "BLIND_FP_CHANCE_DIP_ALIGNMENT",
+            f"TRAP18_PERM_FAP={tr_perm_fap:.3f}",
+        )
+
+    if passes_strong_geom and ((not math.isfinite(tr_perm_fap)) or tr_perm_fap <= 0.02 or (tr_perm_fap <= 0.05 and tr_ng >= 4)):
         eng = str(row.get("best_tr_engine", "TR") or "TR")
+        pf_s = f"_PFAP={tr_perm_fap:.3f}" if math.isfinite(tr_perm_fap) else ""
+        return (
+            BUCKET_STRONG_TRANSIT_OR_ECLIPSER,
+            "BLIND_STRONG_LONGP_TRANSIT",
+            f"{eng}_P={tr_per:.4f}d_LONO={tr_lono:.1f}_nNg={tr_ng}{pf_s}",
+        )
+
+    if passes_cand_geom:
+        eng = str(row.get("best_tr_engine", "TR") or "TR")
+        pf_s = f"_PFAP={tr_perm_fap:.3f}" if math.isfinite(tr_perm_fap) else ""
         return (
             BUCKET_CAND_TRANSIT_OR_DIPPER,
             "BLIND_CAND_LONGP_TRANSIT",
-            f"{eng}_P={tr_per:.4f}d_LONO={tr_lono:.1f}_nNg={tr_ng}",
+            f"{eng}_P={tr_per:.4f}d_LONO={tr_lono:.1f}_nNg={tr_ng}{pf_s}",
         )
 
     ls_per = _to_float(row.get("ls_period_d"))
@@ -1076,7 +1185,7 @@ def classify_c015_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
     ls_amp = _to_float(row.get("ls_amp_mag"))
     c2t = _to_float(row.get("chi2_trim_comb"))
 
-    if (
+    rot_base_ok = (
         math.isfinite(ls_per)
         and (1.025 <= ls_per <= 15.0)
         and (not bool(is_extended_long_period_alias(ls_per)))
@@ -1091,11 +1200,18 @@ def classify_c015_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
         and c2t >= 1.5
         and (not _is_true(row.get("ls_outofband_beat_wins")))
         and not (math.isfinite(c12_ls_fap) and c12_ls_fap < ls_fap - 2.0)
-    ):
+    )
+    if rot_base_ok and ls_lono_fap <= -15.0:
         return (
             BUCKET_LONGP_ROTATOR_OR_REFLECTION,
             "BLIND_LONGP_ROTATOR_OR_REFLECTION",
             f"LS_P={ls_per:.4f}d_LONOFAP={ls_lono_fap:.1f}",
+        )
+    if rot_base_ok:
+        return (
+            BUCKET_FP_ALIAS_SUBHARM_OR_BLEND,
+            "BLIND_FP_WEAK_LS_LONO",
+            f"WEAK_LS_LONO={ls_lono_fap:.1f}",
         )
 
     if (
