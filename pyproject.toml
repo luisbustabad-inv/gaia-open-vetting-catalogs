@@ -1,0 +1,52 @@
+[project]
+name = "gaia-open-vetting-catalogs"
+version = "1.19.0"
+description = "Independent, reproducible, unit-tested Gaia DR3 open-data multi-survey vetting catalogs (Colors #1-#19)"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [
+  { name = "Luis Bustabad Alonso" },
+]
+keywords = [
+  "astronomy",
+  "astrophysics",
+  "gaia-dr3",
+  "ztf",
+  "wise",
+  "white-dwarfs",
+  "variable-stars",
+  "open-data",
+  "reproducible-science",
+]
+dependencies = [
+  "numpy>=1.26",
+  "scipy>=1.11",
+  "pandas>=2.1",
+  "astropy>=6.0",
+]
+
+[project.optional-dependencies]
+test = [
+  "pytest>=8.0",
+]
+pipeline = [
+  "astroquery>=0.4.7",
+  "pyvo>=1.5",
+  "matplotlib>=3.8",
+  "requests>=2.31",
+  "pillow>=10.0",
+]
+dev = [
+  "pytest>=8.0",
+  "astroquery>=0.4.7",
+  "pyvo>=1.5",
+  "matplotlib>=3.8",
+  "requests>=2.31",
+  "pillow>=10.0",
+]
+
+[project.urls]
+Repository = "https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs"
+Issues = "https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs/issues"
+Author = "https://orcid.org/0009-0007-7015-0353"

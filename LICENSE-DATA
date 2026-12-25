@@ -1,0 +1,41 @@
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+Copyright (c) 2026 Luis Bustabad Alonso (ORCID: https://orcid.org/0009-0007-7015-0353)
+
+Scope
+-----
+This license applies to all published astronomical catalogs, processed data
+tables (``data/processed/``), reports (``reports/``), figures (``figures/``),
+and standalone scientific documentation (including ``SURVEY_TRAPS_GUIDE.md``
+and ``catalogs_index.json``) in this repository.
+
+Source code (``src/``, ``tests/``, and pipeline scripts) is licensed
+separately under the MIT License; see the ``LICENSE`` file in the repository
+root.
+
+License Summary
+---------------
+You are free to:
+
+  * Share  -- copy and redistribute the material in any medium or format for
+              any purpose, even commercially.
+  * Adapt  -- remix, transform, and build upon the material for any purpose,
+              even commercially.
+
+Under the following terms:
+
+  * Attribution -- You must give appropriate credit (cite Luis Bustabad Alonso
+                   and the corresponding Zenodo dataset DOI where available),
+                   provide a link to the license, and indicate if changes were
+                   made. You may do so in any reasonable manner, but not in any
+                   way that suggests the licensor endorses you or your use.
+  * No additional restrictions -- You may not apply legal terms or
+                   technological measures that legally restrict others from
+                   doing anything the license permits.
+
+Full Legal Code
+---------------
+This is a human-readable notice. The full legal text of the Creative Commons
+Attribution 4.0 International Public License is available at:
+
+  https://creativecommons.org/licenses/by/4.0/legalcode

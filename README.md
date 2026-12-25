@@ -32,6 +32,8 @@ Independent, reproducible, unit-tested open-data astronomy catalogs built with a
 | **18** | [`c018_wd_200_400pc_megasweep/`](c018_wd_200_400pc_megasweep/) | **Unified 4-Engine `2 min–30 d` Mega-Sweep of 200–400 pc Gaia DR3 WDs** (`v1.0`, `N = 58,109` disjoint GF21 WDs) | `0` ZTF errors (`54,802` w/ `≥40` epochs, `7,017` SDSS `specClass`, `6.74 h` on 36 cores); **106** sub-day eclipsers/LISA (**41** non-eruptive `<13.8 Gyr` hyp. `WD+0.50 M☉ WD`, `t_GW = NaN` for CVs; `P/k` fixes `MGAB-V1236` & `CSS06653`), **8** `1.025–30 d` transits/debris dippers (`2` **Trap #18** `0/200` transits `4502791280167836416` & `4609266096415573120` + **`6` unlisted debris dippers** + blind `ZTF22aanygxe`), **164** pulsators/rotators/CVs (`211/278` unlisted in indep. VSX); kills **9,003** FPs (**165 Trap #17** + **12 Trap #18** chance dip alignments, median `p_chance = 51.5%`); blind **`23/31` (`74.2%`)** `EA/EB/EW/E` | Published: [10.5281/zenodo.25626130](https://doi.org/10.5281/zenodo.25626130) (concept: `10.5281/zenodo.25626129`) |
 | **19** | [`c019_hotsd_candidates_megasweep/`](c019_hotsd_candidates_megasweep/) | **Unified 4-Engine `2 min–30 d` Mega-Sweep of Culpan+22 `hotsd` Candidates** (`v1.0`, `N = 26,955` disjoint from `c016`) | `0` ZTF errors (`25,395` w/ `≥40` epochs, `3.11 h` on 36 cores, `0` self-matches); **16** ultra-compact `sdB+WD`/LISA pool (`5` known `IBWD`/AM CVn, `1` `DQ+E` `BG CMi` `τ_GW=NaN`, `1` `DSCT`, `1` `R:`, **`8` unvetted pending spectra**), **472** `HW Vir`/eclipsers/reflection (**`7` `P/k` fixed** incl. `UX UMa` exact `0.196672 d`, **`55`** unlisted sub-day, `12` Trap #18-vetted long-P), **219** `sdBV`/rotators/mimics (**`544/707`** absent from indep. VSX); kills **4,468** FPs (**`55` Trap #17**, **`22` Trap #14/15**, **`16/18` Trap #18** median `0.398`); **`21` CVs suppressed from hyp. `τ_GW`**; blind **`72/108` (`66.7%`)** eclipsers B1+B2 & **`97/139`** exact periods | Draft ready for Zenodo (`v1.0`) |
 
+> **Machine-readable index:** See [`catalogs_index.json`](catalogs_index.json) for structured metadata (`color`, `directory`, `version`, `sample_size`, `status`, `zenodo_doi`, `unit_tests`) across all 19 catalogs.
+
 ---
 
 ## Empirical Survey Traps & Anti-Artifact Recipes
@@ -86,8 +88,12 @@ Across all **159,988 unique audited stars** (**164,259** star-catalog audits acr
 ├── c018_wd_200_400pc_megasweep/       # Color #18: 58,109 200-400 pc WDs, 2 min-30 d (37 tests)
 ├── c019_hotsd_candidates_megasweep/   # Color #19: 26,955 Culpan+22 hotsd cands, 2 min-30 d (30 tests)
 ├── pytest.ini                         # Discovers all 348 offline unit tests across 19 colors
+├── catalogs_index.json                # Machine-readable catalog series index (JSON)
 ├── CITATION.cff                 # Standard software citation metadata
+├── CONTRIBUTING.md              # Contribution & offline test guidelines (EN/ES)
 ├── LICENSE                      # MIT License (code)
+├── LICENSE-DATA                 # CC-BY 4.0 License (catalogs, reports, figures)
+├── pyproject.toml               # Cross-platform project & optional dependencies
 └── requirements.txt             # Pinned Windows environment snapshot
 ```
 
@@ -115,7 +121,7 @@ To re-run a catalog's data-fetching or figure-generation pipeline (`step1`–`st
 ## Licensing
 
 - **Source code** (`src/`, `tests/`, scripts): [MIT License](LICENSE) — © 2026 Luis Bustabad Alonso.
-- **Published catalogs, tables, reports, and figures** (also archived on Zenodo): **CC-BY 4.0**.
+- **Published catalogs, tables, reports, and figures** (also archived on Zenodo): [**CC-BY 4.0**](LICENSE-DATA).
 
 ---
 
@@ -127,7 +133,7 @@ See [`CITATION.cff`](CITATION.cff) for software citation metadata, or cite the i
 
 ## Community & Requests
 
-Have a noisy catalog you'd like vetted next, or spectroscopic follow-up on one of the candidates? Open a GitHub **Issue** using the templates (`Propose a Catalog / Color` or `Object Feedback / Spectroscopy Update`) — in English or Spanish. If enabled on the repository, **Discussions** can also be used for open questions and ideas.
+Have a noisy catalog you'd like vetted next, or spectroscopic follow-up on one of the candidates? Open a GitHub **Issue** using the templates (`Propose a Catalog / Color` or `Object Feedback / Spectroscopy Update`) — in English or Spanish. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for guidelines and test setup. If enabled on the repository, **Discussions** can also be used for open questions and ideas.
 
 ---
 
