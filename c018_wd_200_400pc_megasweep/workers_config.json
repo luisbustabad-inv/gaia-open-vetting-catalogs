@@ -1,0 +1,6 @@
+{
+  "dl_workers": 10,
+  "cpu_workers": 12,
+  "auto_turbo_after_utc": "2099-01-01T00:00:00Z",
+  "turbo_cpu_workers": 36
+}

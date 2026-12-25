@@ -29,12 +29,13 @@ Independent, reproducible, unit-tested open-data astronomy catalogs built with a
 | **15** | [`c015_wd_exoplanet_transit_sweep/`](c015_wd_exoplanet_transit_sweep/) | **0–200 pc WD Blind `1.025–30 d` Exoplanet Transit & Rotator Sweep** (`v1.0`, `N = 48,487` cached `n ≥ 60` WDs from C8+C9) | 3-engine homoscedastic sweep (`6.05 h` on 48 cores, `0` errors: `100k` log-BLS, Dip-Pair Harmonic BLS, `RFFT+LS`); **12** Gold & **176** Silver clean transits/dippers (zero flat-core, dual-band, `f_4σ ≥ 0.65` Gold), **30** pure `1–15 d` magnetic WD rotators (`LONO ≤ -6`, diurnal-beat vetted; incl. `4235280071072332672` `11.6 pc`, `2737921155893258496` `41.4 pc`), **216/218** absent from indep. VSX (**148** rescued from C8/C9 `QUIET`, **200** from C12 `QUIET`); kills **6,440** FPs (**146/357** `1.0726 d` lunar beats + **31** out-of-band LS beats + **415** flat-core vetoes — **Trap #14**); empirical `WD 1856+534 b` SNAD ZTF audit (`max Δmag = 0.035`) | Published: [10.5281/zenodo.25595970](https://doi.org/10.5281/zenodo.25595970) (concept: `10.5281/zenodo.25595969`) |
 | **16** | [`c016_hotsd_compact_binaries/`](c016_hotsd_compact_binaries/) | **Confirmed Hot Subdwarfs (`sdB/sdOB/sdO`) Multi-Engine & GW-Progenitor Audit** (`v1.0`, `N = 5,226` ZTF-visible Culpan+22 `knownhsd`) | `0` ZTF errors (`4,963` curves, `3` engines `120 s–30 d`, `60k` + Dip-Pair BLS `n_in ≥ 6`, `(BP-RP)_0 ≤ +0.05` & `P_ls ≤ 0.068 d` `DOUBLE_2X`); **6** ultra-compact `sdB+WD` (**all 6 `< 13.8 Gyr` GW mergers**: `ZTF J2130+4420` `39.3 min / 12.4 Myr`, `PTF1 J0823+0819` `87.5 min`, `SDSS J1031-0213`, `SDSS J0615+3446` `116.8 min`, `LAMOST J0627+2309` `109.2 min`, `LAMOST J0557+2746`), **112** `HW Vir`/reflection (**58** unlisted, `PG 1628+181` `0.3093 d` exact), **62** `sdBV`/rotators (`HS 0702+6043` `457.3 s` + `FBS 1148+444` `sdA/SX Phe` mimic at `28.2 min`), **1,014** rejected (**163 Trap #15 `k ± m/P_syn` lunar beats!**); **119** `BJD_TDB` RV-ready targets; blind **`45/67`** (`67.2%`) indep. VSX eclipsers | Published: [10.5281/zenodo.25600141](https://doi.org/10.5281/zenodo.25600141) (concept: `10.5281/zenodo.25600140`) |
 | **17** | [`c017_gaia_sb1_dark_companions/`](c017_gaia_sb1_dark_companions/) | **High-`f(M)` Gaia DR3 `SB1`/`SB1C` Dark-Companion Audit** (`v1.0`, `N = 7,458` ZTF-visible, `f(M) ≥ 0.15 M☉`) | `0` ZTF errors (`7,458` cached, `5,354` curves, `7,458` exact GAVO `≤30″` & ESA/VizieR `paramp`); **33** dormant `BH/NS/WD` candidates (**25** unlisted in indep. VSX, **18** strictly `L₂,MS/L₁ ≥ 1.25`; recovers `OSU_BHBinaries` `527155253604491392` & `461251282546634496` + unlisted `2208323856913151360`, `3023937527944768128`, `2087564116881310720`), **1,319** eclipsing/luminous (**105** LB-1/HR 6819 glare-vetoed giants), **118** hierarchical triples/mimics (**Trap #16**: `114` ZTF-period conflicts, `4` high-`RUWE`), **1,631** spurious/aliases/blends (`12` period aliases), **4,357** saturated/low-ZTF; blind **`18/19` (`94.7%`)** `EA` & **`28/32` (`87.5%`)** `EA/EB/EW/E` excluded | Draft ready for Zenodo (`v1.0`) |
+| **18** | [`c018_wd_200_400pc_megasweep/`](c018_wd_200_400pc_megasweep/) | **Unified 4-Engine `2 min–30 d` Mega-Sweep of 200–400 pc Gaia DR3 WDs** (`v1.0`, `N = 58,109` disjoint GF21 WDs) | `0` ZTF errors (`54,802` w/ `≥40` epochs, `7,017` SDSS `specClass`, `6.74 h` on 36 cores); **108** sub-day eclipsers/LISA (**49** `<13.8 Gyr`, unlisted `41.5/42.3/44.7/61.8/82.9 min` & `4032767376599796992`), **20** `1.025–30 d` transits/debris dippers (`7` Gold, `7` Silver, **`6` unlisted debris dippers** + blind `ZTF22aanygxe`), **162** pulsators/rotators/CVs (`222/290` unlisted in indep. VSX); kills **8,991** FPs (**165 Trap #17** inverted-box / `85 s` dither dropouts!); blind **`24/31` (`77.4%`)** `EA/EB/EW/E` | Draft ready for Zenodo (`v1.0`) |
 
 ---
 
 ## Empirical Survey Traps & Anti-Artifact Recipes
 
-Across all **75,500 unique audited stars** (**79,195** star-catalog audits across `c001`–`c011`, `c013`, `c014`, `c016`, and `c017`, plus **`48,487`** WDs deepened with 3-engine ultra-short BLS/RFFT/LS in `c012` and `1.025–30 d` exoplanet/long-period searches in `c015`), we documented and unit-tested **16 recurring systematic traps** that silently inject 20%–98.6% false positives (or silent ID/label/signal loss) into public **Gaia DR3**, **ZTF DR**, **DESI DR1**, **WISE**, and **AAVSO VSX** pipelines. **Full guide with formulas, Python/SQL snippets, and forensic figures:** [**`SURVEY_TRAPS_GUIDE.md`**](SURVEY_TRAPS_GUIDE.md).
+Across all **133,063 unique audited stars** (**137,304** star-catalog audits across `c001`–`c011`, `c013`, `c014`, `c016`, `c017`, and `c018`, plus **`48,487`** WDs deepened with 3-engine ultra-short BLS/RFFT/LS in `c012` and `1.025–30 d` exoplanet/long-period searches in `c015`), we documented and unit-tested **17 recurring systematic traps** that silently inject 20%–98.6% false positives (or silent ID/label/signal loss) into public **Gaia DR3**, **ZTF DR**, **DESI DR1**, **WISE**, and **AAVSO VSX** pipelines. **Full guide with formulas, Python/SQL snippets, and forensic figures:** [**`SURVEY_TRAPS_GUIDE.md`**](SURVEY_TRAPS_GUIDE.md).
 
 | Trap | Survey(s) | Measured Impact | Quick Fix |
 |---|---|---|---|
@@ -54,6 +55,7 @@ Across all **75,500 unique audited stars** (**79,195** star-catalog audits acros
 | **Fortnightly lunar beat (`1.0726 d`) & sparse-BLS flat-core contradiction** | ZTF DR + LS / BLS | **`146 / 357` (40.9%)** dual-band LS hits piled at `f = 1 - 2/P_syn = 0.9323 c/d`; **`415`** flat-core contradictions vetoed (C15) | Mask `1 - k/P_syn` (`k=1..4`) & `p/q` (`q≤5`) + veto `y < max(0.10, 0.25*dep)` inside `±0.30 × dur` core |
 | **Lunar-diurnal beat forest (`k ± m/P_syn`, `0.508 d` & `0.964 d`)** | ZTF DR + LS | **`163`** dual-band bright-moon artifacts killed in C16 (`LONO log₁₀FAP = -50 to -94` at `2 - 1/P_syn` & `f_sid + 1/P_syn`!) | Extend lunar alias mask to **both `+` and `-`** (`k=1..10, m=1..2`, plus `k=1, m=3..4`) + veto `48–50 c/d` sidebands |
 | **Hierarchical triples, RVS aliases & LB-1/HR 6819 giant glare** | Gaia DR3 `SB1` + ZTF DR | **`114`** incompatible-period triples, **`12`** period aliases, **`4`** high-`RUWE` triples & **`105`** `L₂,MS/L₁ < 0.50` giant-glare impostors vetoed in C17 | Cross-match `P_Gaia` vs. blind ZTF `P`, gate high `RUWE`/tiny wobble, and require `L₂,MS/L₁ ≥ 0.50` on evolved hosts |
+| **Inverted-duty-cycle BLS & `85 s` dither dead-pixel dropouts** | ZTF DR + BLS | **`165`** fake `5–6 min` outburst-complement boxes & back-to-back `85 s` dither dropouts vetoed in C18 (`LONO = 20–89`); **`24/31` (`77.4%`)** VSX eclipsers recovered | Gate `dur/P ≤ 0.20`, `n_in/n_ztf ≤ 0.25`, `near_dip4_frac ≥ 0.50`, and reject `5σ` dips reverting `< 4 min` later |
 
 ---
 
@@ -61,7 +63,7 @@ Across all **75,500 unique audited stars** (**79,195** star-catalog audits acros
 
 ```text
 .
-├── SURVEY_TRAPS_GUIDE.md              # Standalone guide to all 16 empirical cross-survey traps
+├── SURVEY_TRAPS_GUIDE.md              # Standalone guide to all 17 empirical cross-survey traps
 ├── c001_hr_valley_eclipsers/        # Color #1: Gaia DR3 H-R valley eclipsers (12 tests)
 ├── c002_wd_ir/                      # Color #2: 100 pc WD IR excess (8 tests)
 ├── c003_gaia_eb_vetting/            # Color #3: d <= 200 pc Gaia DR3 EBs (10 tests)
@@ -79,7 +81,8 @@ Across all **75,500 unique audited stars** (**79,195** star-catalog audits acros
 ├── c015_wd_exoplanet_transit_sweep/ # Color #15: 48,487 WD 1.025-30 d exoplanet/long-P (19 tests)
 ├── c016_hotsd_compact_binaries/     # Color #16: 5,226 confirmed hot subdwarfs (sdB/sdO, 24 tests)
 ├── c017_gaia_sb1_dark_companions/   # Color #17: 7,458 high-f(M) Gaia DR3 SB1/SB1C (24 tests)
-├── pytest.ini                         # Discovers all 280 offline unit tests across 17 colors
+├── c018_wd_200_400pc_megasweep/       # Color #18: 58,109 200-400 pc WDs, 2 min-30 d (34 tests)
+├── pytest.ini                         # Discovers all 314 offline unit tests across 18 colors
 ├── CITATION.cff                 # Standard software citation metadata
 ├── LICENSE                      # MIT License (code)
 └── requirements.txt             # Pinned Windows environment snapshot
@@ -91,7 +94,7 @@ Across all **75,500 unique audited stars** (**79,195** star-catalog audits acros
 
 ## Quickstart & Running Unit Tests
 
-All **280 mathematical and classification unit tests** across all 17 catalogs run completely offline:
+All **314 mathematical and classification unit tests** across all 18 catalogs run completely offline:
 
 ```bash
 python -m venv .venv
@@ -127,9 +130,9 @@ Have a noisy catalog you'd like vetted next, or spectroscopic follow-up on one o
 
 ## Resumen en Español
 
-Este repositorio reúne una serie de **17 catálogos abiertos, independientes y reproducibles** que revisan **estrella por estrella** listados públicos o automáticos de **Gaia DR3** y otros sondeos (**ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / NEOWISE-R**, **GALEX**, **AAVSO VSX**, **GF21**, **Culpan+22**, **Geier+20**, **Guidry+21**, **Tisserand+20/22**, **Akras+19**, **Belczynski+00** y **Ritter & Kolb**), ordenándolos en etiquetas claras y fáciles de reutilizar por otros investigadores y aficionados.
+Este repositorio reúne una serie de **18 catálogos abiertos, independientes y reproducibles** que revisan **estrella por estrella** listados públicos o automáticos de **Gaia DR3** y otros sondeos (**ZTF DR**, **DESI DR1**, **DESI Legacy Survey**, **WISE / unWISE / NEOWISE-R**, **GALEX**, **AAVSO VSX**, **GF21**, **Culpan+22**, **Geier+20**, **Guidry+21**, **Tisserand+20/22**, **Akras+19**, **Belczynski+00** y **Ritter & Kolb**), ordenándolos en etiquetas claras y fáciles de reutilizar por otros investigadores y aficionados.
 
-- **Guía de trampas sistemáticas:** [`SURVEY_TRAPS_GUIDE.md`](SURVEY_TRAPS_GUIDE.md) recopila y cuantifica las **16 trampas reales** detectadas en **Gaia DR3**, **ZTF DR**, **DESI DR1**, **WISE / Legacy Survey**, **AAVSO VSX**, `pandas` (`float64` y `"NA"` → `NaN`), ponderación `1/magerr²` en BLS, batidos lunares (`1.0726 d`, `0.508 d`, `0.964 d`), y triples jerárquicas / alias RVS / deslumbramiento de gigantes tipo LB-1/HR 6819 en órbitas `SB1` (con fórmulas, fragmentos de código y figuras forenses).
+- **Guía de trampas sistemáticas:** [`SURVEY_TRAPS_GUIDE.md`](SURVEY_TRAPS_GUIDE.md) recopila y cuantifica las **17 trampas reales** detectadas en **Gaia DR3**, **ZTF DR**, **DESI DR1**, **WISE / Legacy Survey**, **AAVSO VSX**, `pandas` (`float64` y `"NA"` → `NaN`), ponderación `1/magerr²` en BLS, batidos lunares (`1.0726 d`, `0.508 d`, `0.964 d`), triples jerárquicas / deslumbramiento de gigantes en `SB1`, y ciclos de trabajo invertidos en `BLS` / *dropouts* de *dithering* a `85 s` en ZTF (con fórmulas, fragmentos de código y figuras forenses).
 - El código está bajo licencia **MIT** y las tablas, informes y figuras bajo **CC-BY 4.0**.
-- Las **280 pruebas unitarias** se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
+- Las **314 pruebas unitarias** se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
 - Las cachés crudas (`data/raw/`) y los `.zip` de Zenodo no se suben a Git para mantener el repositorio ligero; las versiones definitivas con DOI están archivadas en Zenodo.

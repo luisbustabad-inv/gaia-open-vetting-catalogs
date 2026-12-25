@@ -1,0 +1,14 @@
+{
+  "n_total": 58109,
+  "n_excluded_c89_overlap": 0,
+  "n_gaia_dr3_matched": 58109,
+  "n_halo_contaminated": 10560,
+  "n_physical_wide_companions": 6302,
+  "n_ztf_reused_local": 126,
+  "n_ztf_downloaded": 57983,
+  "n_ztf_cached_files": 58109,
+  "n_ztf_download_errors": 0,
+  "n_ztf_with_points": 55759,
+  "n_ztf_ge40_epochs": 54802,
+  "elapsed_hours": 6.74
+}
