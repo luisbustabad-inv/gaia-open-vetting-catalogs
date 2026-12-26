@@ -17,10 +17,14 @@ Author: Bustabad Alonso, Luis (ORCID: 0009-0007-7015-0353)
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
+import os
 import re
 import sys
+import time
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -38,8 +42,11 @@ from dr4_exo_math import (
     BUCKET_SOUTH_LOWZTF_OR_BRIGHT,
     BUCKET_UNRESOLVED_CAND,
     BUCKET_VALIDATED_EXOPLANET,
+    DEUTERIUM_LIMIT_MSUN,
+    MJUP_PER_MSUN,
     SAFE_NA_VALUES,
     classify_dr4_exo_candidate,
+    compute_companion_radius_rjup,
     compute_longp_permutation_fap,
     mjd_to_bjd_tdb,
     resolve_bls_submultiple_period,
@@ -124,7 +131,25 @@ def _load_ztf_bjd(sid: str, ra_deg: float, dec_deg: float) -> tuple[np.ndarray, 
     return t_bjd[order], y[order], e[order], g[order], r[order]
 
 
+def _run_t18_worker(args: tuple[str, float, float, float, int]) -> tuple[str, float, int]:
+    """Parallel worker for Trap #18 exact zero-flat-core permutation null test."""
+    sid, ra, dec, bdur, bng = args
+    loaded = _load_ztf_bjd(sid, ra, dec)
+    if loaded is None:
+        return sid, 0.0, 0
+    t, y, dy, _g, _r = loaded
+    sig_hom = max(float(np.median(dy)), 0.005)
+    pfap, phits = compute_longp_permutation_fap(
+        t, y, dy, sig_hom, max(bdur, 0.02), bng, n_trials=200, seed=42, p_min=1.025, p_max=30.0
+    )
+    return sid, float(pfap), int(phits)
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Color #20 Phase 2 classifier & Trap #18 validator.")
+    parser.add_argument("--reuse-t18", action="store_true", help="Reuse cached P/k & Trap #18 columns from existing master CSV.")
+    args = parser.parse_args()
+
     PROC_DIR.mkdir(parents=True, exist_ok=True)
     REP_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -153,72 +178,134 @@ def main() -> None:
     pk_cache: dict[str, tuple[float, float, float, float, int, int, int, int, int, float, int] | None] = {}
     t18_cache: dict[str, tuple[float, int]] = {}
 
-    # Pass 1: P/k submultiple refinement & Trap #18 sparse null test on BLS-triggered rows.
-    for idx, rec in enumerate(records):
-        sid = str(rec["source_id"])
-        bp = _to_f(rec.get("bls_period_d"))
-        bt0 = _to_f(rec.get("bls_t0_bjd_tdb"))
-        bdur = _to_f(rec.get("bls_dur_d"))
-        bdep = _to_f(rec.get("bls_depth_mmag"))
-        blono = _to_f(rec.get("bls_snr_lono"))
-        bng = int(_to_f(rec.get("bls_n_nights"))) if math.isfinite(_to_f(rec.get("bls_n_nights"))) else 0
-        ra, dec = _to_f(rec.get("ra")), _to_f(rec.get("dec"))
-        if not (math.isfinite(bp) and bp > 0.0 and math.isfinite(blono) and blono >= 7.0 and math.isfinite(ra) and math.isfinite(dec)):
-            continue
-        if (bdep >= 50.0 and blono >= 9.0) or (bng <= 4 and bp >= 1.025 and blono >= 7.5):
-            if sid not in pk_cache:
-                loaded = _load_ztf_bjd(sid, ra, dec)
-                if loaded is not None:
-                    t, y, dy, is_g, is_r = loaded
-                    sig_hom = max(float(np.median(dy)), 0.005)
-                    y_clip = np.clip(y, -0.5, 4.0)
-                    pk_cache[sid] = resolve_bls_submultiple_period(
-                        t, y_clip, is_g, is_r, sig_hom, bp, bt0, bdur, max_k=12, flat_floor_abs=0.03
-                    )
-                else:
-                    pk_cache[sid] = None
-            res_pk = pk_cache.get(sid)
-            if res_pk is not None and res_pk[10] > 1:
-                pk, t0k, durk, depk, nink, nigk, nirk, nngk, nflk, slk, div_k = res_pk
-                n_pk_resolved += 1
-                bls_div_ks[idx] = int(div_k)
-                rec["bls_divisor_k"] = int(div_k)
-                rec["bls_period_d"] = float(pk)
-                rec["bls_t0_bjd_tdb"] = float(t0k)
-                rec["bls_dur_d"] = float(durk)
-                rec["bls_depth_mmag"] = float(depk * 1000.0)
-                rec["bls_n_in"] = int(nink)
-                rec["bls_n_in_g"] = int(nigk)
-                rec["bls_n_in_r"] = int(nirk)
-                rec["bls_n_nights"] = int(nngk)
-                rec["bls_n_flat_core"] = int(nflk)
-                rec["bls_snr_lono"] = float(slk)
-                bp, bdur, bng = float(pk), float(durk), int(nngk)
-
-            # Trap #18 on sparse long-period BLS triggers.
-            if bp >= 1.025 and bng <= 4 and blono >= 7.5:
-                if sid not in t18_cache:
+    if args.reuse_t18 and MASTER_CSV.exists():
+        print("  [--reuse-t18] Reusing cached P/k & Trap #18 results from existing master CSV...", flush=True)
+        prev = pd.read_csv(MASTER_CSV, dtype={"source_id": str, "gaia_candidate_id": str}, keep_default_na=False, na_values=SAFE_NA_VALUES)
+        prev_map = prev.set_index("gaia_candidate_id")
+        bls_cols_reuse = [
+            "bls_period_d", "bls_t0_bjd_tdb", "bls_dur_d", "bls_depth_mmag",
+            "bls_n_in", "bls_n_in_g", "bls_n_in_r", "bls_n_nights", "bls_n_flat_core", "bls_snr_lono",
+        ]
+        for idx, rec in enumerate(records):
+            cid = str(rec["gaia_candidate_id"])
+            if cid not in prev_map.index:
+                continue
+            pr = prev_map.loc[cid]
+            dk = int(_to_f(pr.get("bls_divisor_k"))) if math.isfinite(_to_f(pr.get("bls_divisor_k"))) else 1
+            bls_div_ks[idx] = dk
+            rec["bls_divisor_k"] = dk
+            if dk > 1:
+                for ck in bls_cols_reuse:
+                    rec[ck] = pr.get(ck)
+            pf = _to_f(pr.get("bls_perm_fap"))
+            ph = int(_to_f(pr.get("bls_perm_hits_200"))) if math.isfinite(_to_f(pr.get("bls_perm_hits_200"))) else -1
+            if math.isfinite(pf):
+                bls_perm_faps[idx] = pf
+                bls_perm_hits[idx] = ph
+                rec["bls_perm_fap"] = pf
+    else:
+        # Pass 1a: P/k submultiple refinement (reusing loaded ZTF curve per host).
+        t_p1 = time.monotonic()
+        for idx, rec in enumerate(records):
+            sid = str(rec["source_id"])
+            bp = _to_f(rec.get("bls_period_d"))
+            bt0 = _to_f(rec.get("bls_t0_bjd_tdb"))
+            bdur = _to_f(rec.get("bls_dur_d"))
+            bdep = _to_f(rec.get("bls_depth_mmag"))
+            blono = _to_f(rec.get("bls_snr_lono"))
+            bng = int(_to_f(rec.get("bls_n_nights"))) if math.isfinite(_to_f(rec.get("bls_n_nights"))) else 0
+            bfl = int(_to_f(rec.get("bls_n_flat_core"))) if math.isfinite(_to_f(rec.get("bls_n_flat_core"))) else 0
+            ra, dec = _to_f(rec.get("ra")), _to_f(rec.get("dec"))
+            if not (math.isfinite(bp) and bp > 0.0 and math.isfinite(blono) and blono >= 7.0 and math.isfinite(ra) and math.isfinite(dec)):
+                continue
+            if (bdep >= 45.0 and blono >= 9.0) or (bp >= 1.025 and bng >= 3 and bfl == 0 and blono >= 7.5):
+                if sid not in pk_cache:
                     loaded = _load_ztf_bjd(sid, ra, dec)
                     if loaded is not None:
-                        t, y, dy, _g, _r = loaded
+                        t, y, dy, is_g, is_r = loaded
                         sig_hom = max(float(np.median(dy)), 0.005)
-                        t18_cache[sid] = compute_longp_permutation_fap(
-                            t, y, dy, sig_hom, max(bdur, 0.02), bng, n_trials=200, seed=42, p_min=1.025, p_max=30.0
+                        y_clip = np.clip(y, -0.5, 4.0)
+                        pk_cache[sid] = resolve_bls_submultiple_period(
+                            t, y_clip, is_g, is_r, sig_hom, bp, bt0, bdur, max_k=12, flat_floor_abs=0.03
                         )
                     else:
-                        t18_cache[sid] = (0.0, 0)
-                pfap, phits = t18_cache[sid]
-                n_trap18_tested += 1
-                bls_perm_faps[idx] = float(pfap)
-                bls_perm_hits[idx] = int(phits)
-                rec["bls_perm_fap"] = float(pfap)
+                        pk_cache[sid] = None
+                res_pk = pk_cache.get(sid)
+                if res_pk is not None and res_pk[10] > 1:
+                    pk, t0k, durk, depk, nink, nigk, nirk, nngk, nflk, slk, div_k = res_pk
+                    bls_div_ks[idx] = int(div_k)
+                    rec["bls_divisor_k"] = int(div_k)
+                    rec["bls_period_d"] = float(pk)
+                    rec["bls_t0_bjd_tdb"] = float(t0k)
+                    rec["bls_dur_d"] = float(durk)
+                    rec["bls_depth_mmag"] = float(depk * 1000.0)
+                    rec["bls_n_in"] = int(nink)
+                    rec["bls_n_in_g"] = int(nigk)
+                    rec["bls_n_in_r"] = int(nirk)
+                    rec["bls_n_nights"] = int(nngk)
+                    rec["bls_n_flat_core"] = int(nflk)
+                    rec["bls_snr_lono"] = float(slk)
 
-    # Pass 2: final strictly blind classification.
+        print(f"  [P/k] checked {len(pk_cache):,} hosts in {time.monotonic() - t_p1:.1f}s", flush=True)
+
+        # Pass 1b: Trap #18 exact zero-flat-core permutation null test across flat-core-clean P >= 1.025 d, ng <= 4 sparse triggers.
+        t18_tasks: dict[str, tuple[str, float, float, float, int]] = {}
+        t18_row_map: dict[str, list[int]] = {}
+        for idx, rec in enumerate(records):
+            sid = str(rec["source_id"])
+            bp = _to_f(rec.get("bls_period_d"))
+            bdur = _to_f(rec.get("bls_dur_d"))
+            blono = _to_f(rec.get("bls_snr_lono"))
+            bng = int(_to_f(rec.get("bls_n_nights"))) if math.isfinite(_to_f(rec.get("bls_n_nights"))) else 0
+            bfl = int(_to_f(rec.get("bls_n_flat_core"))) if math.isfinite(_to_f(rec.get("bls_n_flat_core"))) else 0
+            ra, dec = _to_f(rec.get("ra")), _to_f(rec.get("dec"))
+            if bp >= 1.025 and 3 <= bng <= 4 and bfl == 0 and blono >= 7.5 and math.isfinite(ra) and math.isfinite(dec):
+                t18_tasks.setdefault(sid, (sid, ra, dec, bdur if math.isfinite(bdur) else 0.04, bng))
+                t18_row_map.setdefault(sid, []).append(idx)
+
+        if t18_tasks:
+            t_t18 = time.monotonic()
+            n_w = max(1, min(16, (os.cpu_count() or 4) // 2))
+            print(f"  [Trap #18] Running 200-trial null test on {len(t18_tasks):,} flat-core-clean sparse hosts ({n_w} workers)...", flush=True)
+            with ProcessPoolExecutor(max_workers=n_w) as pool:
+                for sid, pfap, phits in pool.map(_run_t18_worker, list(t18_tasks.values()), chunksize=4):
+                    t18_cache[sid] = (pfap, phits)
+                    for r_idx in t18_row_map[sid]:
+                        bls_perm_faps[r_idx] = float(pfap)
+                        bls_perm_hits[r_idx] = int(phits)
+                        records[r_idx]["bls_perm_fap"] = float(pfap)
+            print(f"  [Trap #18] DONE {len(t18_cache):,} hosts in {time.monotonic() - t_t18:.1f}s", flush=True)
+
+    # Pass 2: compute companion radius R_p (R_Jup) & run final strictly blind classification.
+    rp_vals, rp_regs, g3_flags = [], [], []
     bkts, clss, rsns = [], [], []
     bp_out, bt0_out, bdur_out, bdep_out, bnin_out, bnig_out, bnir_out, bnng_out, bnfl_out, blono_out = (
         [], [], [], [], [], [], [], [], [], []
     )
     for rec in records:
+        cid = _clean_s(rec.get("gaia_candidate_id"))
+        is_troi = cid.startswith("Gaia-TROI")
+        f_dep = _to_f(rec.get("forced_depth_mmag"))
+        f_snr = _to_f(rec.get("forced_snr"))
+        g_dep = _to_f(rec.get("gaia_depth_mmag"))
+        b_dep = _to_f(rec.get("bls_depth_mmag"))
+        if is_troi and math.isfinite(f_dep) and f_dep > 0.0 and math.isfinite(f_snr) and f_snr >= 3.5:
+            dep_for_rp = f_dep
+        elif math.isfinite(g_dep) and g_dep > 0.0:
+            dep_for_rp = g_dep
+        elif is_troi and math.isfinite(b_dep) and b_dep > 0.0:
+            dep_for_rp = b_dep
+        else:
+            dep_for_rp = float("nan")
+        rp_rj, rp_reg = compute_companion_radius_rjup(rec.get("r_star_rsun"), dep_for_rp)
+        rec["rp_est_rjup"] = rp_rj
+        rec["rp_regime"] = rp_reg
+        rp_vals.append(rp_rj)
+        rp_regs.append(rp_reg)
+
+        is_g3_spur = bool(_clean_s(rec.get("gaia_confirmed_id")) and "SPURIOUS" in _clean_s(rec.get("comments")).upper())
+        g3_flags.append(is_g3_spur)
+
         b, c, r = classify_dr4_exo_candidate(rec)
         bkts.append(b)
         clss.append(c)
@@ -246,6 +333,9 @@ def main() -> None:
     df["bls_snr_lono"] = blono_out
 
     add_df = pd.DataFrame({
+        "rp_est_rjup": rp_vals,
+        "rp_regime": rp_regs,
+        "is_confirmed_host_with_dr4_spurious_astrometry": g3_flags,
         "bls_divisor_k": bls_div_ks,
         "bls_perm_fap": bls_perm_faps,
         "bls_perm_hits_200": bls_perm_hits,
@@ -256,13 +346,18 @@ def main() -> None:
     df = pd.concat([df, add_df], axis=1)
     df.to_csv(MASTER_CSV, index=False)
 
-    df_val = df[df["final_bucket"] == BUCKET_VALIDATED_EXOPLANET].sort_values(["cand_prefix", "forced_lono_snr", "m2"], ascending=[False, False, True]).reset_index(drop=True)
+    df_val = df[df["final_bucket"] == BUCKET_VALIDATED_EXOPLANET].sort_values(
+        ["forced_lono_snr", "forced_snr"], ascending=[False, False]
+    ).reset_index(drop=True)
     df_val.to_csv(VALIDATED_CSV, index=False)
 
     df_mim = df[df["final_bucket"].isin([BUCKET_EB_TRIPLE_OR_MIMIC, BUCKET_GAIA_REJ_ALIAS_OR_HALO])].reset_index(drop=True)
     df_mim.to_csv(MIMICS_CSV, index=False)
 
-    # Counts & Double Blind Benchmark.
+    # Counts & Double Blind Benchmark (idempotent from final DataFrame columns).
+    n_pk_resolved = int((pd.to_numeric(df["bls_divisor_k"], errors="coerce").fillna(1) > 1).sum())
+    tested_fap_series = pd.to_numeric(df["bls_perm_fap"], errors="coerce").dropna()
+    n_trap18_tested = int(len(tested_fap_series))
     bucket_counts = {b: int((df["final_bucket"] == b).sum()) for b in ALL_BUCKETS}
     assert sum(bucket_counts.values()) == n_tot
     class_counts = {str(k): int(v) for k, v in df["blind_class"].value_counts().items()}
@@ -281,10 +376,12 @@ def main() -> None:
             "source_id": str(r["source_id"]),
             "gmag": round(_to_f(r["phot_g_mean_mag"]), 2) if math.isfinite(_to_f(r["phot_g_mean_mag"])) else None,
             "dec": round(_to_f(r["dec"]), 2) if math.isfinite(_to_f(r["dec"])) else None,
+            "comments": _clean_s(r["comments"]),
             "gaia_depth_mmag": round(_to_f(r["gaia_depth_mmag"]), 2) if math.isfinite(_to_f(r["gaia_depth_mmag"])) else None,
             "forced_depth_mmag": round(_to_f(r["forced_depth_mmag"]), 2) if math.isfinite(_to_f(r["forced_depth_mmag"])) else None,
             "forced_snr": round(_to_f(r["forced_snr"]), 2) if math.isfinite(_to_f(r["forced_snr"])) else None,
             "forced_lono_snr": round(_to_f(r["forced_lono_snr"]), 2) if math.isfinite(_to_f(r["forced_lono_snr"])) else None,
+            "rp_est_rjup": round(_to_f(r["rp_est_rjup"]), 2) if math.isfinite(_to_f(r["rp_est_rjup"])) else None,
             "final_bucket": str(r["final_bucket"]),
             "blind_class": str(r["blind_class"]),
             "decision_reason": str(r["decision_reason"]),
@@ -300,10 +397,13 @@ def main() -> None:
         & (df["halo_class"].fillna("CLEAN") == "CLEAN")
     ]
     known_troi = known_ztf[known_ztf["cand_prefix"] == "Gaia-TROI"]
-    known_troi_conf = int((known_troi["blind_class"] == "BLIND_ZTF_TRANSIT_CONFIRMED_TROI").sum())
-    known_troi_eb = int((known_troi["final_bucket"] == BUCKET_EB_TRIPLE_OR_MIMIC).sum())
+    known_troi_non_rej = known_troi[known_troi["blind_class"] != "BLIND_FP_DR4_COMMENT_VETO"]
+    known_troi_conf = int((known_troi_non_rej["final_bucket"] == BUCKET_VALIDATED_EXOPLANET).sum())
+    known_troi_eb = int((known_troi_non_rej["final_bucket"] == BUCKET_EB_TRIPLE_OR_MIMIC).sum())
+    known_troi_meas = known_troi_conf + known_troi_eb
+    known_troi_spec = round(100.0 * known_troi_conf / max(known_troi_meas, 1), 1) if known_troi_meas else None
 
-    # Negative controls: VSX independent EA/EB/EW/E eclipsers (ZTF-visible, clean halo).
+    # Negative controls: VSX independent EA/EB/EW/E eclipsers (ZTF-visible, clean halo) + Wilson 95% CI.
     vsx_pool = df[
         (df["vsx_provenance"].fillna("").astype(str) == "VSX_INDEPENDENT")
         & (pd.to_numeric(df["dec"], errors="coerce") > -28.0)
@@ -315,21 +415,44 @@ def main() -> None:
     vsx_ecl = vsx_pool[m_ecl]
     n_vsx_ecl = int(len(vsx_ecl))
     n_vsx_ecl_caught = int(vsx_ecl["final_bucket"].isin([BUCKET_EB_TRIPLE_OR_MIMIC, BUCKET_GAIA_REJ_ALIAS_OR_HALO]).sum())
+    wilson_lo, wilson_hi = None, None
+    if n_vsx_ecl > 0:
+        z = 1.959964
+        phat = n_vsx_ecl_caught / n_vsx_ecl
+        denom = 1.0 + (z * z) / n_vsx_ecl
+        center = (phat + (z * z) / (2.0 * n_vsx_ecl)) / denom
+        half = (z * math.sqrt((phat * (1.0 - phat) + (z * z) / (4.0 * n_vsx_ecl)) / n_vsx_ecl)) / denom
+        wilson_lo = round(100.0 * max(0.0, center - half), 1)
+        wilson_hi = round(100.0 * min(1.0, center + half), 1)
 
-    # Top newly validated unvetted TROI & ASOI rows.
+    # Stratified Bucket 1 breakdown (truly unlisted NOT_IN_VSX vs already-known EP vs VSX ROT).
+    val_known_mask = (
+        df_val["known_system"].fillna("").astype(str).str.strip().ne("")
+        | df_val["gaia_confirmed_id"].fillna("").astype(str).str.strip().ne("")
+        | df_val["vsx_type"].fillna("").astype(str).str.strip().eq("EP")
+    )
+    val_rot_mask = (~val_known_mask) & df_val["vsx_type"].fillna("").astype(str).str.contains("ROT", na=False)
     new_troi = df_val[
-        (df_val["cand_prefix"] == "Gaia-TROI")
-        & df_val["known_system"].fillna("").astype(str).str.strip().eq("")
-        & df_val["gaia_confirmed_id"].fillna("").astype(str).str.strip().eq("")
+        (~val_known_mask)
+        & (~val_rot_mask)
+        & df_val["vsx_provenance"].fillna("").astype(str).eq("NOT_IN_VSX")
     ].sort_values("forced_lono_snr", ascending=False)
+    new_troi_strong_1p8 = new_troi[
+        (new_troi["blind_class"] == "BLIND_ZTF_STRONG_PLANETARY_TRANSIT_TROI")
+    ]
+
     top_new_troi = [
         {
             "gaia_candidate_id": _clean_s(r["gaia_candidate_id"]),
             "source_id": str(r["source_id"]),
             "gmag": round(_to_f(r["phot_g_mean_mag"]), 2),
-            "transit_period_d": round(_to_f(r["transit_period_d"]), 5) if math.isfinite(_to_f(r["transit_period_d"])) else (round(_to_f(r["bls_period_d"]), 5) if math.isfinite(_to_f(r["bls_period_d"])) else None),
+            "transit_period_d": round(_to_f(r["forced_eff_period_d"]), 5) if math.isfinite(_to_f(r["forced_eff_period_d"])) else (round(_to_f(r["transit_period_d"]), 5) if math.isfinite(_to_f(r["transit_period_d"])) else (round(_to_f(r["bls_period_d"]), 5) if math.isfinite(_to_f(r["bls_period_d"])) else None)),
             "gaia_depth_mmag": round(_to_f(r["gaia_depth_mmag"]), 2) if math.isfinite(_to_f(r["gaia_depth_mmag"])) else None,
             "forced_depth_mmag": round(_to_f(r["forced_depth_mmag"]), 2) if math.isfinite(_to_f(r["forced_depth_mmag"])) else None,
+            "r_star_rsun": round(_to_f(r["r_star_rsun"]), 3) if math.isfinite(_to_f(r["r_star_rsun"])) else None,
+            "r_star_source": _clean_s(r["r_star_source"]),
+            "rp_est_rjup": round(_to_f(r["rp_est_rjup"]), 2) if math.isfinite(_to_f(r["rp_est_rjup"])) else None,
+            "rp_regime": _clean_s(r["rp_regime"]),
             "forced_snr": round(_to_f(r["forced_snr"]), 2) if math.isfinite(_to_f(r["forced_snr"])) else None,
             "forced_lono_snr": round(_to_f(r["forced_lono_snr"]), 2) if math.isfinite(_to_f(r["forced_lono_snr"])) else None,
             "forced_n_nights": int(_to_f(r["forced_n_nights"])) if math.isfinite(_to_f(r["forced_n_nights"])) else 0,
@@ -338,11 +461,31 @@ def main() -> None:
             "vsx_type": _clean_s(r["vsx_type"]),
             "blind_class": str(r["blind_class"]),
         }
-        for _, r in new_troi.head(20).iterrows()
+        for _, r in new_troi.head(35).iterrows()
+    ]
+
+    # Track Gaia-DR4 0.5x half-period rescues (e.g., TOI-5661 b!).
+    rescued_2x_df = df[df["forced_period_2x_rescued"].astype(str).str.lower().isin(["true", "1", "1.0"])]
+    rescued_2x_list = [
+        {
+            "gaia_candidate_id": _clean_s(r["gaia_candidate_id"]),
+            "known_system": _clean_s(r["known_system"]),
+            "p_gaia_d": round(_to_f(r["transit_period_d"]), 5) if math.isfinite(_to_f(r["transit_period_d"])) else None,
+            "p_2x_ztf_d": round(_to_f(r["forced_eff_period_d"]), 5) if math.isfinite(_to_f(r["forced_eff_period_d"])) else None,
+            "forced_depth_mmag": round(_to_f(r["forced_depth_mmag"]), 2) if math.isfinite(_to_f(r["forced_depth_mmag"])) else None,
+            "forced_lono_snr": round(_to_f(r["forced_lono_snr"]), 2) if math.isfinite(_to_f(r["forced_lono_snr"])) else None,
+            "blind_class": str(r["blind_class"]),
+        }
+        for _, r in rescued_2x_df.iterrows()
     ]
 
     p1 = json.loads(PHASE1_JSON.read_text(encoding="utf-8")) if PHASE1_JSON.exists() else {}
-    tested_faps = [v for v in bls_perm_faps if math.isfinite(v)]
+    n_dr4_veb_hosts_allsky = int(df.loc[df["in_dr4_vari_eb"].astype(str).str.lower().isin(["true", "1", "1.0"]), "source_id"].nunique())
+    n_quiet_pl_13mj = int((df["blind_class"] == "BLIND_ZTF_QUIET_PLANETARY_MASS_ORBIT_LE_13MJUP").sum())
+    n_quiet_bd = int((df["blind_class"] == "BLIND_ZTF_QUIET_BD_OR_SUPERJUP_ORBIT_13_84MJUP").sum())
+    n_troi_strong = int((df_val["blind_class"] == "BLIND_ZTF_STRONG_PLANETARY_TRANSIT_TROI").sum())
+    n_troi_cand_infl = int(df_val["blind_class"].isin(["BLIND_ZTF_CANDIDATE_OR_INFLATED_TRANSIT_TROI", "BLIND_ZTF_SOLVED_EPHEM_TROI"]).sum())
+
     summary = {
         "n_candidate_rows": int(n_tot),
         "n_unique_hosts": int(df["source_id"].nunique()),
@@ -355,22 +498,39 @@ def main() -> None:
         "n_trap19_comment_vetoed": int((df["blind_class"] == "BLIND_FP_DR4_COMMENT_VETO").sum()),
         "n_trap19_troi_rejected": int(((df["cand_prefix"] == "Gaia-TROI") & (df["blind_class"] == "BLIND_FP_DR4_COMMENT_VETO")).sum()),
         "n_trap19_vari_eb_rows": int((df["blind_class"] == "BLIND_DR4_VARI_EB_OVERLAP").sum()),
-        "n_trap16_hier_triples": int((df["blind_class"] == "BLIND_ASOI_RVOI_HIERARCHICAL_TRIPLE_EB").sum()),
+        "n_trap19_vari_eb_unique_hosts_allsky": n_dr4_veb_hosts_allsky,
+        "n_trap16_hier_triples": int((df["blind_class"] == "BLIND_ASOI_RVOI_INCOMPATIBLE_EB_OR_PSF_BLEND").sum()),
         "n_pk_resolved": int(n_pk_resolved),
         "n_trap18_tested": int(n_trap18_tested),
         "n_trap18_rejected": int((df["blind_class"] == "BLIND_FP_CHANCE_DIP_ALIGNMENT").sum()),
-        "trap18_median_perm_fap": round(float(np.median(tested_faps)), 3) if tested_faps else None,
+        "trap18_median_perm_fap": round(float(np.median(tested_fap_series)), 3) if n_trap18_tested else None,
         "n_validated_total": int(len(df_val)),
+        "n_ztf_detected_troi_total": int(len(df_val)),
+        "n_ztf_detected_strong_planetary_troi": n_troi_strong,
+        "n_ztf_detected_candidate_or_inflated_troi": n_troi_cand_infl,
+        "n_ztf_detected_known_exoplanets": int(val_known_mask.sum()),
+        "n_ztf_detected_vsx_rot_host": int(val_rot_mask.sum()),
         "n_validated_new_troi": int(len(new_troi)),
-        "n_validated_unlisted_vsx": int((df_val["vsx_provenance"].astype(str) != "VSX_INDEPENDENT").sum()),
+        "n_ztf_detected_unlisted_new_troi": int(len(new_troi)),
+        "n_ztf_detected_unlisted_strong_le_1p8rj": int(len(new_troi_strong_1p8)),
+        "n_validated_unlisted_vsx": int((df_val["vsx_provenance"].astype(str) == "NOT_IN_VSX").sum()),
+        "n_ztf_quiet_planetary_mass_asoi_le_13mjup": n_quiet_pl_13mj,
+        "n_ztf_quiet_bd_superjup_asoi_13_84mjup": n_quiet_bd,
+        "n_forced_2x_period_rescued": int(len(rescued_2x_list)),
+        "forced_2x_period_rescued": rescued_2x_list,
         "double_blind_benchmark": {
             "known_ztf_total": int(len(known_ztf)),
             "known_troi_total": int(len(known_troi)),
+            "known_troi_non_rejected": int(len(known_troi_non_rej)),
+            "known_troi_ztf_measurable": known_troi_meas,
             "known_troi_ztf_confirmed": known_troi_conf,
             "known_troi_flagged_eb": known_troi_eb,
+            "known_troi_non_eb_specificity_pct": known_troi_spec,
             "vsx_indep_eclipsers_total": n_vsx_ecl,
             "vsx_indep_eclipsers_caught_eb_or_rej": n_vsx_ecl_caught,
             "vsx_indep_eclipsers_caught_pct": round(100.0 * n_vsx_ecl_caught / max(n_vsx_ecl, 1), 1) if n_vsx_ecl else None,
+            "vsx_indep_eclipsers_wilson95_pct": [wilson_lo, wilson_hi] if wilson_lo is not None else None,
+            "dr4_vari_eb_allsky_unique_hosts": n_dr4_veb_hosts_allsky,
         },
         "gaia_confirmed_14": conf_records,
         "top_new_validated_troi": top_new_troi,
@@ -378,10 +538,12 @@ def main() -> None:
     SUMMARY_JSON.write_text(json.dumps(sanitize_json(summary), indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print("Color #20 Phase 2 COMPLETE:")
     print(f"  Buckets (N={n_tot:,} rows / {summary['n_unique_hosts']:,} hosts): {bucket_counts}")
-    print(f"  Trap #19: comments={summary['n_trap19_comment_vetoed']} (TROI REJECTED={summary['n_trap19_troi_rejected']}), vari_eb={summary['n_trap19_vari_eb_rows']}")
-    print(f"  Trap #16 hier. triples={summary['n_trap16_hier_triples']} | P/k={n_pk_resolved} | Trap #18={summary['n_trap18_rejected']}/{n_trap18_tested}")
-    print(f"  Validated new TROI={summary['n_validated_new_troi']} | Validated total={summary['n_validated_total']}")
-    print(f"  Double Blind: known TROI conf={known_troi_conf}/{len(known_troi)}, VSX EBs caught={n_vsx_ecl_caught}/{n_vsx_ecl}")
+    print(f"  Trap #19: comments={summary['n_trap19_comment_vetoed']} (TROI REJECTED={summary['n_trap19_troi_rejected']}), vari_eb={summary['n_trap19_vari_eb_rows']} (all-sky unique={n_dr4_veb_hosts_allsky})")
+    print(f"  Trap #16 incompat. EB/blend={summary['n_trap16_hier_triples']} | P/k={n_pk_resolved} | Trap #18={summary['n_trap18_rejected']}/{n_trap18_tested}")
+    print(f"  Bucket 1 ZTF-detected TROIs={len(df_val)} (strong={n_troi_strong}, cand/infl={n_troi_cand_infl}, known={int(val_known_mask.sum())}, VSX_ROT={int(val_rot_mask.sum())}, truly unlisted NOT_IN_VSX={len(new_troi)}, strong<=1.8RJ={len(new_troi_strong_1p8)})")
+    print(f"  Bucket 2 ZTF-quiet ASOI/RVOI: <=13 MJup={n_quiet_pl_13mj}, 13-84 MJup={n_quiet_bd}")
+    print(f"  2x Gaia half-period rescued={len(rescued_2x_list)}: {rescued_2x_list}")
+    print(f"  Double Blind: known TROI ZTF-detected={known_troi_conf}/{known_troi_meas} non-EB ({known_troi_spec}%, EB-flagged={known_troi_eb}), VSX EBs={n_vsx_ecl_caught}/{n_vsx_ecl} (Wilson 95%: {wilson_lo}-{wilson_hi}%)")
 
 
 if __name__ == "__main__":

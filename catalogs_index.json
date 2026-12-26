@@ -6,7 +6,7 @@
   "license_code": "MIT",
   "license_data": "CC-BY-4.0",
   "total_catalogs": 21,
-  "total_unit_tests": 410,
+  "total_unit_tests": 414,
   "unique_audited_stars": 169675,
   "star_catalog_audits": 173966,
   "traps_documented": 20,
@@ -276,7 +276,7 @@
       "status": "draft_ready_for_zenodo",
       "zenodo_doi": null,
       "zenodo_concept_doi": null,
-      "unit_tests": 26,
+      "unit_tests": 30,
       "readme_path": "c020_dr4_exoplanet_transit_vetting/README.md"
     },
     {

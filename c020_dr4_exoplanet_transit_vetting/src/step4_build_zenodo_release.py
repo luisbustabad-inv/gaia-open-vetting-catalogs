@@ -63,15 +63,16 @@ def main() -> None:
             f"(`min_sep = {p1.get('min_neighbor_sep_arcsec', 0.0):.3f}\"`, `0` self-matches), J2000 Harvard VizieR AAVSO VSX "
             f"(`NA` preserved; `VSX_GAIA_AUTO` excluded from ground truth), and unclipped dual-band SNAD ZTF DR "
             f"(`{p2['n_ztf_ge40_unique_hosts']:,}` unique hosts with `>=40` epochs, **`0` download errors**) using "
-            f"`ref_epoch = 2017.5`, exact `TCB -> BJD_TDB` and `MJD_UTC -> BJD_TDB` conversions, `P/k` submultiple resolution "
-            f"(`{p2['n_pk_resolved']}` fixed), **Trap #16** hierarchical triple EB flagging (`{p2['n_trap16_hier_triples']}`), "
-            f"**Trap #18** sparse geometric permutation null test (`{p2['n_trap18_rejected']}/{p2['n_trap18_tested']}` rejected), "
+            f"`ref_epoch = 2017.5`, exact `TCB -> BJD_TDB` and `MJD_UTC -> BJD_TDB` conversions, official Gaia DR3 FLAME/GSP-Phot stellar radii (`{p1.get('n_flame_or_gspphot_radii', 0):,}` + `{p1.get('n_cmd_est_radii', 0):,}` CMD fallback), "
+            f"always-median forced/BLS depths with night-aware odd/even & chromatic errors (`SAT_DEEP_EB` removed), `P/k` submultiple resolution "
+            f"(`{p2['n_pk_resolved']}` fixed), **Trap #16** incompatible-period EB / PSF-blend flagging (`{p2['n_trap16_hier_triples']}`), "
+            f"**Trap #18** sparse geometric permutation null test (`{p2['n_trap18_rejected']}/{p2['n_trap18_tested']}` sparse `ng <= 4` rejected), "
             f"and **Trap #19** hidden Gaia DR4 comment/flag vetting (`{p2['n_trap19_comment_vetoed']}` comment-vetoed, incl. "
-            f"`{p2['n_trap19_troi_rejected']}` hidden `REJECTED` transits, plus `{p2['n_trap19_vari_eb_rows']}` `vari_eclipsing_binary` overlaps)."
+            f"`{p2['n_trap19_troi_rejected']}` hidden `REJECTED` transits, plus `{bb['dr4_vari_eb_allsky_unique_hosts']}` unique `vari_eclipsing_binary` overlaps)."
         ),
         "",
         "## Trap #19 — Hidden Gaia DR4 `REJECTED` / `SB2` Flags",
-        "`gaiadr4.vari_planetary_transit` omits the `comments` column present in `gaiadr4.gaia_exoplanet_candidates`, silently hiding `87 / 1,007` (`8.6%`) `REJECTED` transits along with `SB2`/`SPURIOUS`/`DIB`/`SIB` flags and `21` unique hosts overlapping `gaiadr4.vari_eclipsing_binary`. See the full guide at https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs/blob/main/SURVEY_TRAPS_GUIDE.md.",
+        "`gaiadr4.vari_planetary_transit` omits the `comments` column present in `gaiadr4.gaia_exoplanet_candidates`, silently hiding `87 / 1,007` (`8.6%`) `REJECTED` transits along with `SB2`/`SPURIOUS` (`Gaia-3` = `HIP 66074`, RV-confirmed planet whose DR3 astrometric orbit is tagged `SPURIOUS` in DR4)/`DIB`/`SIB` flags and `21` unique hosts overlapping `gaiadr4.vari_eclipsing_binary`. See the full guide at https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs/blob/main/SURVEY_TRAPS_GUIDE.md.",
         "",
         "## Important Note When Reading CSV Files in Python/pandas",
         "Always read Gaia `source_id` as `str` and disable default pandas NA parsing so classification labels like `\"NA\"` are preserved intact:",
@@ -95,31 +96,35 @@ def main() -> None:
             "title": "Independent ZTF DR & Multi-Survey Vetting of All 9,595 Gaia DR4 Exoplanet Candidates (v1.0)",
             "upload_type": "dataset",
             "version": "1.0",
-            "publication_date": "2026-12-25",
+            "publication_date": "2026-12-26",
             "description": (
                 f"Reproducible, unit-tested open-data vetting catalog auditing all {p2['n_candidate_rows']:,} candidate rows "
                 f"({p2['n_unique_hosts']:,} unique hosts; {p2['n_multi_entry_hosts']} dual-entry hosts) in "
                 f"gaiadr4.gaia_exoplanet_candidates (containing 100% of gaiadr4.vari_planetary_transit, 1,007 rows) "
                 f"using exact Gaia DR4 ref_epoch=2017.5 astrometry, TCB->BJD_TDB & MJD_UTC->BJD_TDB alignment, "
+                f"official Gaia DR3 FLAME/GSP-Phot stellar radii ({p1.get('n_flame_or_gspphot_radii', 0):,} + {p1.get('n_cmd_est_radii', 0):,} CMD fallback), "
                 f"IRSA <=30\" neighbor cones (0 self-matches), J2000 Harvard VizieR AAVSO VSX ('NA' preserved; "
                 f"VSX_GAIA_AUTO excluded from ground truth), and unclipped dual-band SNAD ZTF DR "
                 f"({p2['n_ztf_ge40_unique_hosts']:,} unique hosts >=40 epochs, 0 download errors). "
+                f"Uses always-median transit/BLS depths, night-aware odd/even & chromatic error bars, SAT_DEEP_EB removal, "
+                f"and strict separation of ZTF-quiet astrometric orbits into Bucket 2 ({p2['n_ztf_quiet_planetary_mass_asoi_le_13mjup']} well-constrained m2_upper <= 13 M_Jup). "
                 f"Documents Trap #19: gaiadr4.vari_planetary_transit lacks a comments column, hiding 87/1,007 (8.6%) "
-                f"REJECTED transits plus SB2/SPURIOUS/DIB/SIB flags and 21 unique hosts overlapping gaiadr4.vari_eclipsing_binary "
-                f"({p2['n_trap19_comment_vetoed']} comment-vetoed, {p2['n_trap19_vari_eb_rows']} vari_eb rows). "
-                f"Also applies Trap #16 hierarchical triple EB flagging ({p2['n_trap16_hier_triples']}), "
+                f"REJECTED transits plus SB2/SPURIOUS (incl. Gaia-3)/DIB/SIB flags and {bb['dr4_vari_eb_allsky_unique_hosts']} unique hosts overlapping gaiadr4.vari_eclipsing_binary. "
+                f"Also applies Trap #16 incompatible-period EB / PSF-blend flagging ({p2['n_trap16_hier_triples']}), "
                 f"P/k submultiple resolution ({p2['n_pk_resolved']}), and Trap #18 sparse permutation null test "
-                f"({p2['n_trap18_rejected']}/{p2['n_trap18_tested']} rejected). "
+                f"({p2['n_trap18_rejected']}/{p2['n_trap18_tested']} sparse ng <= 4 rejected). "
                 f"Final 5-bucket classification: "
-                f"{bc.get(BUCKET_VALIDATED_EXOPLANET, 0)} ZTF-validated exoplanet/transit candidates "
-                f"({p2['n_validated_new_troi']} newly validated unlisted TROI), "
-                f"{bc.get(BUCKET_EB_TRIPLE_OR_MIMIC, 0)} EBs/hierarchical triples/mimics, "
+                f"{bc.get(BUCKET_VALIDATED_EXOPLANET, 0)} ZTF-detected Gaia-TROI transit candidates (0 ASOI/RVOI; "
+                f"{p2['n_ztf_detected_strong_planetary_troi']} strong SNR>=5/LONO>=5/Rp<=1.8 R_Jup, "
+                f"{p2['n_ztf_detected_unlisted_new_troi']} truly unlisted NOT_IN_VSX), "
+                f"{bc.get(BUCKET_EB_TRIPLE_OR_MIMIC, 0)} EBs/incompatible blends/rotator mimics, "
                 f"{bc.get(BUCKET_GAIA_REJ_ALIAS_OR_HALO, 0)} Gaia-rejected/alias/halo FPs, "
-                f"{bc.get(BUCKET_UNRESOLVED_CAND, 0):,} unresolved/small-depth candidates, and "
+                f"{bc.get(BUCKET_UNRESOLVED_CAND, 0):,} unresolved/ZTF-quiet candidates, and "
                 f"{bc.get(BUCKET_SOUTH_LOWZTF_OR_BRIGHT, 0):,} southern/low-ZTF/saturated hosts. "
-                f"Double-blind benchmark: {bb['known_troi_ztf_confirmed']}/{bb['known_troi_total']} known TROI confirmed in ZTF; "
+                f"Double-blind benchmark: {bb['known_troi_ztf_confirmed']}/{bb['known_troi_ztf_measurable']} "
+                f"({bb['known_troi_non_eb_specificity_pct']}%) ZTF-detected known TROIs retained without false EB veto; "
                 f"{bb['vsx_indep_eclipsers_caught_eb_or_rej']}/{bb['vsx_indep_eclipsers_total']} "
-                f"({bb['vsx_indep_eclipsers_caught_pct']}%) independent VSX EBs caught."
+                f"({bb['vsx_indep_eclipsers_caught_pct']}%, small N=10 sample) independent VSX EBs caught."
             ),
             "creators": [
                 {

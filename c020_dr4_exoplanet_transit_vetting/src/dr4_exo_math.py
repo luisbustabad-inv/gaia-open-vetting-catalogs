@@ -40,11 +40,16 @@ GAIA_BJD_ZERO = 2455197.5
 SIDEREAL_FREQ_INV_DAY = 1.002737909350795
 SYNODIC_MONTH_D = 29.530588
 
+MJUP_PER_MSUN = 1047.57
+DEUTERIUM_LIMIT_MSUN = 13.0 / MJUP_PER_MSUN
+HYDROGEN_LIMIT_MSUN = 0.080
+RJUP_EQ_PER_RSUN = 6.957e8 / 7.1492e7
+
 PALOMAR_LOC = EarthLocation.from_geodetic(
     lon=-116.8630 * u.deg, lat=33.3563 * u.deg, height=1712.0 * u.m
 )
 
-BUCKET_VALIDATED_EXOPLANET = "CONFIRMED_OR_ZTF_VALIDATED_EXOPLANET_CANDIDATE"
+BUCKET_VALIDATED_EXOPLANET = "ZTF_DETECTED_TRANSIT_EXOPLANET_CANDIDATE"
 BUCKET_UNRESOLVED_CAND = "UNRESOLVED_ASTROMETRIC_OR_SHALLOW_TRANSIT_CANDIDATE"
 BUCKET_EB_TRIPLE_OR_MIMIC = "ECLIPSING_BINARY_HIERARCHICAL_TRIPLE_OR_STELLAR_MIMIC"
 BUCKET_GAIA_REJ_ALIAS_OR_HALO = "GAIA_REJECTED_SB2_ALIAS_OR_HALO_FALSE_POSITIVE"
@@ -449,6 +454,268 @@ def _fit_two_harmonic_amp(t: np.ndarray, y: np.ndarray, sigma: float, period_d: 
     return float(amp), float(lono_log10)
 
 
+def estimate_stellar_radius_cmd(
+    phot_g_mean_mag: Any,
+    parallax_mas: Any,
+    parallax_err_mas: Any,
+    bp_rp: Any,
+) -> tuple[float, float]:
+    """Estimate host stellar radius (``R_sun``) and ``Teff`` (K) from Gaia CMD + empirical ``BC_G``."""
+    gmag = _to_float(phot_g_mean_mag)
+    plx = _to_float(parallax_mas)
+    plx_e = _to_float(parallax_err_mas)
+    color = _to_float(bp_rp)
+    if not (math.isfinite(gmag) and math.isfinite(color) and math.isfinite(plx) and plx > 0.1):
+        return float("nan"), float("nan")
+    if math.isfinite(plx_e) and (plx_e <= 0.0 or (plx / plx_e) < 3.0):
+        return float("nan"), float("nan")
+    mg = gmag + 5.0 * math.log10(plx / 100.0)
+    c = min(max(color, -0.30), 3.20)
+    teff = 8890.0 / (1.0 + 0.62 * (max(c + 0.15, 0.0) ** 0.92))
+    teff = min(max(teff, 2900.0), 14000.0)
+    if teff >= 4000.0:
+        dt = teff - 5772.0
+        bc_g = min(max(0.060 - 6.7e-5 * dt - 2.2e-8 * (dt * dt), -1.5), 0.12)
+    else:
+        bc_g = min(max(-0.15 - 1.35 * (((4000.0 - teff) / 1000.0) ** 1.4), -2.8), -0.15)
+    m_bol = mg + bc_g
+    l_lsun = 10.0 ** (-0.4 * (m_bol - 4.74))
+    r_rsun = math.sqrt(max(l_lsun, 0.0)) * ((5772.0 / teff) ** 2)
+    if not (math.isfinite(r_rsun) and 0.08 <= r_rsun <= 100.0):
+        return float("nan"), float("nan")
+    return float(r_rsun), float(teff)
+
+
+def resolve_host_stellar_radius(row: dict[str, Any]) -> tuple[float, str, float]:
+    """Resolve best host stellar radius: FLAME -> GSP-Phot -> CMD fallback."""
+    teff_gsp = _to_float(row.get("teff_gspphot"))
+    r_cmd, teff_cmd = estimate_stellar_radius_cmd(
+        row.get("phot_g_mean_mag"),
+        row.get("parallax"),
+        row.get("parallax_error"),
+        row.get("bp_rp"),
+    )
+    teff_best = teff_gsp if math.isfinite(teff_gsp) else teff_cmd
+
+    r_flame = _to_float(row.get("radius_flame"))
+    if math.isfinite(r_flame) and 0.08 <= r_flame <= 150.0:
+        return float(r_flame), "FLAME", float(teff_best)
+
+    r_gsp = _to_float(row.get("radius_gspphot"))
+    if math.isfinite(r_gsp) and 0.08 <= r_gsp <= 150.0:
+        return float(r_gsp), "GSPPHOT", float(teff_best)
+
+    if math.isfinite(r_cmd):
+        return float(r_cmd), "CMD_EST", float(teff_cmd)
+
+    return float("nan"), "NONE", float("nan")
+
+
+def compute_companion_radius_rjup(r_star_rsun: Any, depth_mmag: Any) -> tuple[float, str]:
+    """Compute companion radius in equatorial ``R_Jup`` from host ``R_star`` and transit depth (``mmag``)."""
+    rs = _to_float(r_star_rsun)
+    dm = _to_float(depth_mmag)
+    if not (math.isfinite(rs) and rs > 0.0 and math.isfinite(dm) and dm > 0.0):
+        return float("nan"), "UNKNOWN_RADIUS"
+    depth_frac = max(0.0, 1.0 - 10.0 ** (-0.4 * dm / 1000.0))
+    rp_rjup = rs * RJUP_EQ_PER_RSUN * math.sqrt(depth_frac)
+    if not math.isfinite(rp_rjup):
+        return float("nan"), "UNKNOWN_RADIUS"
+    if rp_rjup <= 1.80:
+        return float(rp_rjup), "PLANETARY_LE_1P8RJ"
+    if rp_rjup <= 2.50:
+        return float(rp_rjup), "INFLATED_HJ_OR_BD_1P8_2P5RJ"
+    return float(rp_rjup), "STELLAR_EB_GT_2P5RJ"
+
+
+def _robust_arm_depth_err(vals: np.ndarray, ng_ids: np.ndarray, sig_eff: float) -> tuple[float, float, int]:
+    """Always-median arm depth with night-aware correlated-noise + empirical MAD uncertainty."""
+    if len(vals) == 0:
+        return float("nan"), float("nan"), 0
+    dep = float(np.median(vals))
+    u_ng = np.unique(ng_ids)
+    n_ng = int(len(u_ng))
+    ng_meds = np.array([float(np.median(vals[ng_ids == nv])) for nv in u_ng], dtype=np.float64)
+    emp_mad_ng = float(np.median(np.abs(ng_meds - np.median(ng_meds))) * 1.4826) if n_ng >= 3 else 0.0
+    emp_mad_pt = float(np.median(np.abs(vals - dep)) * 1.4826) if len(vals) >= 4 else 0.0
+    sig_white = 1.2533 * sig_eff / math.sqrt(len(vals))
+    sig_red = 0.65 * sig_eff / math.sqrt(max(n_ng, 1))
+    sig_emp = (1.2533 * emp_mad_ng / math.sqrt(max(n_ng, 1))) if n_ng >= 3 else (
+        1.2533 * emp_mad_pt / math.sqrt(max(len(vals), 1))
+    )
+    err = max(math.hypot(sig_white, sig_red), sig_emp)
+    return dep, float(err), n_ng
+
+
+def _eval_forced_at_period(
+    t: np.ndarray,
+    y: np.ndarray,
+    sig_hom: float,
+    g_m: np.ndarray,
+    r_m: np.ndarray,
+    nights: np.ndarray,
+    p_eval: float,
+    t0_center: float,
+    dur_d: float,
+    gaia_depth_mmag: float,
+    empty: dict[str, Any],
+) -> tuple[dict[str, Any], float, float, float, float, float, float]:
+    dur = max(_to_float(dur_d) if math.isfinite(_to_float(dur_d)) else 0.04 * p_eval, 0.008)
+    dur = min(dur, 0.25 * p_eval)
+    half_dur = 0.5 * dur
+
+    # Scan 25 linear-drift shifts around t0_center to absorb 2017.5 -> 2021 ephemeris drift.
+    # ALWAYS use median and require >= 2 distinct nights so 1 outlier night cannot hijack best_dt.
+    max_shift = max(0.35 * dur, min(0.025 * p_eval, 0.08))
+    shifts = np.linspace(-max_shift, max_shift, 25)
+    best_snr = -1e9
+    best_dt = 0.0
+    best_in = np.zeros(len(t), dtype=bool)
+    for dt_s in shifts:
+        ph = ((t - (t0_center + dt_s) + 0.5 * p_eval) % p_eval) - 0.5 * p_eval
+        in_m = np.abs(ph) <= half_dur
+        n_in = int(np.sum(in_m))
+        if n_in < 3:
+            continue
+        oot_m = np.abs(ph) > 0.75 * dur
+        if int(np.sum(oot_m)) < 10:
+            continue
+        if len(np.unique(nights[in_m])) < 2:
+            continue
+        dep = float(np.median(y[in_m]) - np.median(y[oot_m]))
+        err = sig_hom * math.sqrt(1.0 / n_in + 1.0 / int(np.sum(oot_m)))
+        snr = dep / max(err, 1e-6)
+        if snr > best_snr:
+            best_snr = snr
+            best_dt = float(dt_s)
+            best_in = in_m
+
+    if best_snr <= -1e8:
+        ph0 = ((t - t0_center + 0.5 * p_eval) % p_eval) - 0.5 * p_eval
+        best_in = np.abs(ph0) <= half_dur
+        best_dt = 0.0
+
+    t0_best = float(t0_center + best_dt)
+    ph = ((t - t0_best + 0.5 * p_eval) % p_eval) - 0.5 * p_eval
+    oot_m = np.abs(ph) > 0.75 * dur
+    n_in = int(np.sum(best_in))
+    n_oot = int(np.sum(oot_m))
+    if n_in == 0 or n_oot < 10:
+        return dict(empty), float("nan"), float("nan"), float("nan"), float("nan"), float("nan"), float("nan")
+
+    oot_med = float(np.median(y[oot_m]))
+    oot_mad = float(np.median(np.abs(y[oot_m] - oot_med))) * 1.4826
+    sig_eff = max(sig_hom, oot_mad, 0.004)
+
+    y_in = np.clip(y[best_in] - oot_med, -0.5, 4.0)
+    dep_mag = float(np.median(y_in))
+    err_mag = sig_eff * math.sqrt(1.0 / n_in + 1.0 / n_oot)
+    snr_val = dep_mag / max(err_mag, 1e-6)
+
+    # Leave-One-Night-Out SNR (drop the single night contributing most positive depth sum).
+    ng_in = nights[best_in]
+    u_ng_in = np.unique(ng_in)
+    n_ng = int(len(u_ng_in))
+    lono_snr = 0.0
+    if n_ng >= 2:
+        svs = [float(np.sum(np.maximum(y_in[ng_in == ng_v], 0.0))) for ng_v in u_ng_in]
+        drop_ng = u_ng_in[int(np.argmax(svs))]
+        keep_in = best_in & (nights != drop_ng)
+        n_ik = int(np.sum(keep_in))
+        if n_ik >= 2:
+            dep_k = float(np.median(np.clip(y[keep_in] - oot_med, -0.5, 4.0)))
+            err_k = sig_eff * math.sqrt(1.0 / n_ik + 1.0 / n_oot)
+            lono_snr = dep_k / max(err_k, 1e-6)
+
+    # Band chromaticity test (zg vs zr): always median + night-aware robust errors, >=3 pts on >=2 nights per arm.
+    ig = best_in & g_m
+    ir = best_in & r_m
+    n_ig, n_ir = int(np.sum(ig)), int(np.sum(ir))
+    dep_g, err_g, ng_g = _robust_arm_depth_err(np.clip(y[ig] - oot_med, -0.5, 4.0), nights[ig], sig_eff)
+    dep_r, err_r, ng_r = _robust_arm_depth_err(np.clip(y[ir] - oot_med, -0.5, 4.0), nights[ir], sig_eff)
+    chrom_snr = float("nan")
+    if n_ig >= 3 and n_ir >= 3 and ng_g >= 2 and ng_r >= 2 and math.isfinite(dep_g) and math.isfinite(dep_r):
+        chrom_snr = abs(dep_g - dep_r) / max(math.hypot(err_g, err_r), 1e-6)
+
+    # Odd vs even transit depth test: always median + night-aware robust errors, >=3 pts on >=2 nights per arm.
+    epoch_idx = np.rint((t[best_in] - t0_best) / p_eval).astype(np.int64)
+    odd_m = (np.abs(epoch_idx) % 2) == 1
+    even_m = ~odd_m
+    odd_vals = y_in[odd_m]
+    even_vals = y_in[even_m]
+    dep_odd, err_odd, ng_odd = _robust_arm_depth_err(odd_vals, ng_in[odd_m], sig_eff)
+    dep_even, err_even, ng_even = _robust_arm_depth_err(even_vals, ng_in[even_m], sig_eff)
+    oe_snr = float("nan")
+    if len(odd_vals) >= 3 and len(even_vals) >= 3 and ng_odd >= 2 and ng_even >= 2 and math.isfinite(dep_odd) and math.isfinite(dep_even):
+        oe_snr = abs(dep_odd - dep_even) / max(math.hypot(err_odd, err_even), 1e-6)
+
+    # Secondary eclipse scan across orbital phases [0.15, 0.85] using median + LONO.
+    ph01 = ((t - t0_best) / p_eval) % 1.0
+    sec_best_snr = 0.0
+    sec_best_dep = 0.0
+    half_ph = half_dur / p_eval
+    for pc in np.linspace(0.15, 0.85, 36):
+        sec_m = np.abs(((ph01 - pc + 0.5) % 1.0) - 0.5) <= half_ph
+        n_s = int(np.sum(sec_m))
+        if n_s < 4:
+            continue
+        ng_s = nights[sec_m]
+        u_ngs = np.unique(ng_s)
+        if len(u_ngs) < 2:
+            continue
+        yr_s = np.clip(y[sec_m] - oot_med, -0.5, 4.0)
+        worst_s = -1e9
+        drop_ns = u_ngs[0]
+        for nv in u_ngs:
+            sv = float(np.sum(yr_s[ng_s == nv]))
+            if sv > worst_s:
+                worst_s = sv
+                drop_ns = nv
+        keep_s = sec_m & (nights != drop_ns)
+        n_ks = int(np.sum(keep_s))
+        if n_ks < 2:
+            continue
+        ds = float(np.median(np.clip(y[keep_s] - oot_med, -0.5, 4.0)))
+        es = sig_eff * math.sqrt(1.0 / n_ks + 1.0 / n_oot)
+        ss = ds / max(es, 1e-6)
+        if ss > sec_best_snr:
+            sec_best_snr = ss
+            sec_best_dep = ds
+
+    # Out-of-transit ellipsoidal modulation check at P_orb = p_eval.
+    oot_amp, oot_lono = _fit_two_harmonic_amp(t[oot_m], y[oot_m], sig_eff, p_eval)
+
+    g_dep = _to_float(gaia_depth_mmag)
+    dep_ratio = (dep_mag * 1000.0) / g_dep if (math.isfinite(g_dep) and g_dep > 0.5) else float("nan")
+
+    out = {
+        "forced_depth_mmag": float(dep_mag * 1000.0),
+        "forced_depth_err_mmag": float(err_mag * 1000.0),
+        "forced_snr": float(snr_val),
+        "forced_lono_snr": float(lono_snr),
+        "forced_n_in": int(n_in),
+        "forced_n_in_g": int(n_ig),
+        "forced_n_in_r": int(n_ir),
+        "forced_n_nights": int(n_ng),
+        "forced_best_t0_bjd_tdb": float(t0_best),
+        "forced_dt0_shift_d": float(best_dt),
+        "forced_depth_g_mmag": float(dep_g * 1000.0) if math.isfinite(dep_g) else float("nan"),
+        "forced_depth_r_mmag": float(dep_r * 1000.0) if math.isfinite(dep_r) else float("nan"),
+        "forced_chrom_snr": float(chrom_snr),
+        "forced_odd_depth_mmag": float(dep_odd * 1000.0) if math.isfinite(dep_odd) else float("nan"),
+        "forced_even_depth_mmag": float(dep_even * 1000.0) if math.isfinite(dep_even) else float("nan"),
+        "forced_oddeven_snr": float(oe_snr),
+        "forced_sec_depth_mmag": float(sec_best_dep * 1000.0),
+        "forced_sec_snr": float(sec_best_snr),
+        "forced_oot_ellip_amp_mmag": float(oot_amp * 1000.0) if math.isfinite(oot_amp) else float("nan"),
+        "forced_oot_lono_log10_fap": float(oot_lono),
+        "forced_depth_ratio_ztf_gaia": float(dep_ratio),
+        "forced_period_2x_rescued": False,
+        "forced_eff_period_d": float(p_eval),
+    }
+    return out, float(dep_odd), float(err_odd), float(dep_even), float(err_even), float(t0_best), float(oe_snr)
+
+
 def audit_forced_gaia_transit(
     t_bjd_tdb: np.ndarray,
     y_rel: np.ndarray,
@@ -483,12 +750,11 @@ def audit_forced_gaia_transit(
         "forced_oot_ellip_amp_mmag": float("nan"),
         "forced_oot_lono_log10_fap": float("nan"),
         "forced_depth_ratio_ztf_gaia": float("nan"),
+        "forced_period_2x_rescued": False,
+        "forced_eff_period_d": float("nan"),
     }
     if not (math.isfinite(p_tr_d) and p_tr_d > 0.0 and math.isfinite(t0_bjd_tdb) and len(t_bjd_tdb) >= 20):
         return empty
-    dur = max(_to_float(dur_d) if math.isfinite(_to_float(dur_d)) else 0.04 * p_tr_d, 0.008)
-    dur = min(dur, 0.25 * p_tr_d)
-    half_dur = 0.5 * dur
 
     t = np.asarray(t_bjd_tdb, dtype=np.float64)
     y = np.asarray(y_rel, dtype=np.float64)
@@ -498,158 +764,29 @@ def audit_forced_gaia_transit(
     r_m = np.asarray(is_r, dtype=bool)
     nights = np.floor(t).astype(np.int64)
 
-    # Scan 25 small linear-drift shifts around t0_bjd_tdb to absorb 2017.5 -> 2021 ephemeris drift.
-    max_shift = max(0.35 * dur, min(0.025 * p_tr_d, 0.08))
-    shifts = np.linspace(-max_shift, max_shift, 25)
-    best_snr = -1e9
-    best_dt = 0.0
-    best_in = np.zeros(len(t), dtype=bool)
-    for dt_s in shifts:
-        ph = ((t - (t0_bjd_tdb + dt_s) + 0.5 * p_tr_d) % p_tr_d) - 0.5 * p_tr_d
-        in_m = np.abs(ph) <= half_dur
-        n_in = int(np.sum(in_m))
-        if n_in < 2:
-            continue
-        oot_m = np.abs(ph) > 0.75 * dur
-        if int(np.sum(oot_m)) < 10:
-            continue
-        # Homoscedastic depth in mag (positive = dimming).
-        dep = float(np.median(y[in_m]) - np.median(y[oot_m])) if n_in >= 5 else float(np.mean(y[in_m]) - np.median(y[oot_m]))
-        err = sig_hom * math.sqrt(1.0 / n_in + 1.0 / int(np.sum(oot_m)))
-        snr = dep / max(err, 1e-6)
-        if snr > best_snr:
-            best_snr = snr
-            best_dt = float(dt_s)
-            best_in = in_m
+    res, dep_odd, err_odd, dep_even, err_even, t0_best, oe_snr = _eval_forced_at_period(
+        t, y, sig_hom, g_m, r_m, nights, p_tr_d, t0_bjd_tdb, dur_d, gaia_depth_mmag, empty
+    )
 
-    if best_snr <= -1e8:
-        # Fallback to zero-shift evaluation so stats are still reported.
-        ph0 = ((t - t0_bjd_tdb + 0.5 * p_tr_d) % p_tr_d) - 0.5 * p_tr_d
-        best_in = np.abs(ph0) <= half_dur
-        best_dt = 0.0
+    # Gaia DR4 0.5x period-halving rescue (e.g. TOI-5661 b: P_Gaia = 1.41641 d vs true 2.83282 d):
+    # if one arm is completely flat while the other arm carries a clean planetary-depth transit, test 2 * P.
+    if math.isfinite(oe_snr) and oe_snr >= 3.5 and math.isfinite(dep_odd) and math.isfinite(dep_even):
+        dep_hi = max(dep_odd, dep_even)
+        if dep_odd <= dep_even:
+            dep_lo, err_lo, t0_2x = dep_odd, err_odd, t0_best
+        else:
+            dep_lo, err_lo, t0_2x = dep_even, err_even, t0_best + p_tr_d
+        if dep_lo <= max(2.0 * err_lo, 0.003) and (0.003 <= dep_hi <= 0.055):
+            res_2x, _, _, _, _, _, oe_2x = _eval_forced_at_period(
+                t, y, sig_hom, g_m, r_m, nights, 2.0 * p_tr_d, t0_2x, dur_d, gaia_depth_mmag, empty
+            )
+            lono_2x = _to_float(res_2x.get("forced_lono_snr"))
+            if math.isfinite(lono_2x) and lono_2x >= 3.5 and (not math.isfinite(oe_2x) or oe_2x < 3.5):
+                res_2x["forced_period_2x_rescued"] = True
+                res_2x["forced_eff_period_d"] = float(2.0 * p_tr_d)
+                return res_2x
 
-    t0_best = float(t0_bjd_tdb + best_dt)
-    ph = ((t - t0_best + 0.5 * p_tr_d) % p_tr_d) - 0.5 * p_tr_d
-    oot_m = np.abs(ph) > 0.75 * dur
-    n_in = int(np.sum(best_in))
-    n_oot = int(np.sum(oot_m))
-    if n_in == 0 or n_oot < 10:
-        return empty
-
-    oot_med = float(np.median(y[oot_m]))
-    oot_mad = float(np.median(np.abs(y[oot_m] - oot_med))) * 1.4826
-    sig_eff = max(sig_hom, oot_mad, 0.004)
-
-    dep_mag = float(np.mean(np.clip(y[best_in] - oot_med, -0.5, 4.0)))
-    err_mag = sig_eff * math.sqrt(1.0 / n_in + 1.0 / n_oot)
-    snr_val = dep_mag / max(err_mag, 1e-6)
-
-    # Leave-One-Night-Out SNR (drop the single night contributing most positive depth sum).
-    ng_in = nights[best_in]
-    u_ng_in = np.unique(ng_in)
-    n_ng = int(len(u_ng_in))
-    lono_snr = 0.0
-    if n_ng >= 2:
-        y_in_rel = np.clip(y[best_in] - oot_med, -0.5, 4.0)
-        worst_sum = -1e9
-        drop_ng = u_ng_in[0]
-        for ng_v in u_ng_in:
-            sv = float(np.sum(y_in_rel[ng_in == ng_v]))
-            if sv > worst_sum:
-                worst_sum = sv
-                drop_ng = ng_v
-        keep_in = best_in & (nights != drop_ng)
-        n_ik = int(np.sum(keep_in))
-        if n_ik >= 1:
-            dep_k = float(np.mean(np.clip(y[keep_in] - oot_med, -0.5, 4.0)))
-            err_k = sig_eff * math.sqrt(1.0 / n_ik + 1.0 / n_oot)
-            lono_snr = dep_k / max(err_k, 1e-6)
-
-    # Band chromaticity test (zg vs zr).
-    ig = best_in & g_m
-    ir = best_in & r_m
-    n_ig, n_ir = int(np.sum(ig)), int(np.sum(ir))
-    dep_g = float(np.mean(np.clip(y[ig] - oot_med, -0.5, 4.0))) if n_ig >= 2 else float("nan")
-    dep_r = float(np.mean(np.clip(y[ir] - oot_med, -0.5, 4.0))) if n_ir >= 2 else float("nan")
-    chrom_snr = float("nan")
-    if math.isfinite(dep_g) and math.isfinite(dep_r):
-        err_gr = sig_eff * math.sqrt(1.0 / n_ig + 1.0 / n_ir)
-        chrom_snr = abs(dep_g - dep_r) / max(err_gr, 1e-6)
-
-    # Odd vs even transit depth test (catches 2x-period EBs with unequal primary/secondary!).
-    epoch_idx = np.rint((t[best_in] - t0_best) / p_tr_d).astype(np.int64)
-    odd_vals = np.clip(y[best_in][np.abs(epoch_idx) % 2 == 1] - oot_med, -0.5, 4.0)
-    even_vals = np.clip(y[best_in][np.abs(epoch_idx) % 2 == 0] - oot_med, -0.5, 4.0)
-    dep_odd = float(np.mean(odd_vals)) if len(odd_vals) >= 2 else float("nan")
-    dep_even = float(np.mean(even_vals)) if len(even_vals) >= 2 else float("nan")
-    oe_snr = float("nan")
-    if math.isfinite(dep_odd) and math.isfinite(dep_even):
-        err_oe = sig_eff * math.sqrt(1.0 / len(odd_vals) + 1.0 / len(even_vals))
-        oe_snr = abs(dep_odd - dep_even) / max(err_oe, 1e-6)
-
-    # Secondary eclipse scan across orbital phases [0.15, 0.85] using median + LONO
-    # (prevents a single noisy night across 36 trial phases from mimicking a secondary eclipse).
-    ph01 = ((t - t0_best) / p_tr_d) % 1.0
-    sec_best_snr = 0.0
-    sec_best_dep = 0.0
-    half_ph = half_dur / p_tr_d
-    for pc in np.linspace(0.15, 0.85, 36):
-        sec_m = np.abs(((ph01 - pc + 0.5) % 1.0) - 0.5) <= half_ph
-        n_s = int(np.sum(sec_m))
-        if n_s < 4:
-            continue
-        ng_s = nights[sec_m]
-        u_ngs = np.unique(ng_s)
-        if len(u_ngs) < 2:
-            continue
-        yr_s = np.clip(y[sec_m] - oot_med, -0.5, 4.0)
-        worst_s = -1e9
-        drop_ns = u_ngs[0]
-        for nv in u_ngs:
-            sv = float(np.sum(yr_s[ng_s == nv]))
-            if sv > worst_s:
-                worst_s = sv
-                drop_ns = nv
-        keep_s = sec_m & (nights != drop_ns)
-        n_ks = int(np.sum(keep_s))
-        if n_ks < 2:
-            continue
-        ds = float(np.median(np.clip(y[keep_s] - oot_med, -0.5, 4.0)))
-        es = sig_eff * math.sqrt(1.0 / n_ks + 1.0 / n_oot)
-        ss = ds / max(es, 1e-6)
-        if ss > sec_best_snr:
-            sec_best_snr = ss
-            sec_best_dep = ds
-
-    # Out-of-transit ellipsoidal modulation check at P_orb = p_tr_d.
-    oot_amp, oot_lono = _fit_two_harmonic_amp(t[oot_m], y[oot_m], sig_eff, p_tr_d)
-
-    g_dep = _to_float(gaia_depth_mmag)
-    dep_ratio = (dep_mag * 1000.0) / g_dep if (math.isfinite(g_dep) and g_dep > 0.5) else float("nan")
-
-    return {
-        "forced_depth_mmag": float(dep_mag * 1000.0),
-        "forced_depth_err_mmag": float(err_mag * 1000.0),
-        "forced_snr": float(snr_val),
-        "forced_lono_snr": float(lono_snr),
-        "forced_n_in": int(n_in),
-        "forced_n_in_g": int(n_ig),
-        "forced_n_in_r": int(n_ir),
-        "forced_n_nights": int(n_ng),
-        "forced_best_t0_bjd_tdb": float(t0_best),
-        "forced_dt0_shift_d": float(best_dt),
-        "forced_depth_g_mmag": float(dep_g * 1000.0) if math.isfinite(dep_g) else float("nan"),
-        "forced_depth_r_mmag": float(dep_r * 1000.0) if math.isfinite(dep_r) else float("nan"),
-        "forced_chrom_snr": float(chrom_snr),
-        "forced_odd_depth_mmag": float(dep_odd * 1000.0) if math.isfinite(dep_odd) else float("nan"),
-        "forced_even_depth_mmag": float(dep_even * 1000.0) if math.isfinite(dep_even) else float("nan"),
-        "forced_oddeven_snr": float(oe_snr),
-        "forced_sec_depth_mmag": float(sec_best_dep * 1000.0),
-        "forced_sec_snr": float(sec_best_snr),
-        "forced_oot_ellip_amp_mmag": float(oot_amp * 1000.0) if math.isfinite(oot_amp) else float("nan"),
-        "forced_oot_lono_log10_fap": float(oot_lono),
-        "forced_depth_ratio_ztf_gaia": float(dep_ratio),
-    }
+    return res
 
 
 # ---------------------------------------------------------------------------
@@ -675,7 +812,7 @@ def _eval_bls_candidate(
     if n_in < 2 or n_oot < 10:
         return 0.0, n_in, 0, 0, 0, 0, 0.0
     oot_med = float(np.median(y_clip[oot_m]))
-    dep = float(np.mean(y_clip[in_m]) - oot_med)
+    dep = float(np.median(y_clip[in_m]) - oot_med)
     n_ig = int(np.sum(in_m & is_g))
     n_ir = int(np.sum(in_m & is_r))
     nights = np.floor(t[in_m]).astype(np.int64)
@@ -698,8 +835,8 @@ def _eval_bls_candidate(
                 drop_ng = ng_v
         keep = nights != drop_ng
         nk = int(np.sum(keep))
-        if nk >= 1:
-            dk = float(np.mean(vals[keep]))
+        if nk >= 2:
+            dk = float(np.median(vals[keep]))
             ek = sig * math.sqrt(1.0 / nk + 1.0 / n_oot)
             s_lono = max(0.0, dk / max(ek, 1e-6))
     return float(dep), n_in, n_ig, n_ir, n_ng, n_fl, float(s_lono)
@@ -1154,8 +1291,6 @@ def classify_dr4_exo_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
     bls_perm_fap = _to_float(row.get("bls_perm_fap"))
 
     if math.isfinite(gmag) and gmag < 12.6:
-        if is_troi and n_ztf >= 40 and math.isfinite(bls_dep) and bls_dep >= 150.0 and bls_lono >= 12.0 and bls_fl == 0:
-            return BUCKET_EB_TRIPLE_OR_MIMIC, "BLIND_TROI_DEEP_OR_SECONDARY_EB", f"SAT_DEEP_EB={bls_dep:.0f}MMAG"
         return BUCKET_SOUTH_LOWZTF_OR_BRIGHT, "BLIND_SATURATED_BRIGHT_G12P6", f"G={gmag:.2f}"
 
     if n_ztf < 40:
@@ -1174,9 +1309,14 @@ def classify_dr4_exo_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
     f_chr_snr = _to_float(row.get("forced_chrom_snr"))
     f_oot_amp = _to_float(row.get("forced_oot_ellip_amp_mmag"))
     f_oot_lono = _to_float(row.get("forced_oot_lono_log10_fap"))
+    f_2x_rescued = _is_true(row.get("forced_period_2x_rescued"))
     g_dep = _to_float(row.get("gaia_depth_mmag"))
     p_tr = _to_float(row.get("transit_period_d"))
     p_nss = _to_float(row.get("nss_period_d"))
+    ztf_mad = _to_float(row.get("ztf_mad_mmag"))
+    chi2_trim = _to_float(row.get("chi2_trim_comb"))
+    rp_rjup = _to_float(row.get("rp_est_rjup"))
+    r_src = str(row.get("r_star_source", "NONE") or "NONE").strip()
 
     strong_sig = (math.isfinite(f_lono) and f_lono >= 8.0) or (math.isfinite(bls_lono) and bls_lono >= 15.0)
     if math.isfinite(oid_off) and oid_off >= 0.15 and not strong_sig:
@@ -1186,28 +1326,6 @@ def classify_dr4_exo_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
     n_d5 = int(_to_float(row.get("n_dip5_tot"))) if math.isfinite(_to_float(row.get("n_dip5_tot"))) else 0
     c4 = int(_to_float(row.get("dip5_contra_4m"))) if math.isfinite(_to_float(row.get("dip5_contra_4m"))) else 0
     dither_dom = (n_d5 >= 3) and (c4 >= max(2, int(0.5 * n_d5)))
-
-    # Blind BLS validity flags.
-    bls_q = (bls_dur / bls_p) if (math.isfinite(bls_dur) and math.isfinite(bls_p) and bls_p > 0.0) else 0.05
-    if math.isfinite(bls_p) and bls_p > 0.0:
-        bls_alias = bool(_is_diurnal_integer_alias(1.0 / bls_p)) if bls_divk > 1 else (
-            bool(is_extended_long_period_alias(bls_p)) if bls_p >= 1.025 else bool(is_orbital_alias(1.0 / bls_p))
-        )
-    else:
-        bls_alias = False
-    trap18_bad = math.isfinite(bls_p) and bls_p >= 1.025 and bls_ng <= 4 and math.isfinite(bls_perm_fap) and bls_perm_fap > 0.05
-    bls_clean_eb = (
-        math.isfinite(bls_p) and (not bls_alias) and bls_fl == 0 and (not dither_dom)
-        and bls_q <= 0.20 and (bls_nin / max(n_ztf, 1)) <= 0.25 and bls_ng >= 3
-        and bls_ig >= 1 and bls_ir >= 1 and math.isfinite(bls_dep) and bls_dep >= 55.0 and bls_lono >= 10.0
-        and (not trap18_bad)
-    )
-    bls_clean_pl = (
-        math.isfinite(bls_p) and (not bls_alias) and bls_fl == 0 and (not dither_dom)
-        and bls_q <= 0.16 and (bls_nin / max(n_ztf, 1)) <= 0.20 and bls_ng >= 4
-        and bls_ig >= 2 and bls_ir >= 2 and math.isfinite(bls_dep) and (6.5 <= bls_dep < 55.0) and bls_lono >= 7.5
-        and (not trap18_bad)
-    )
 
     # Engine C (rotator / pulsator / ellipsoidal) validity.
     ls_p = _to_float(row.get("ls_period_d"))
@@ -1225,39 +1343,93 @@ def classify_dr4_exo_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
         and (not ls_oob) and (not ls_alias)
     )
 
+    # Blind BLS validity flags.
+    bls_q = (bls_dur / bls_p) if (math.isfinite(bls_dur) and math.isfinite(bls_p) and bls_p > 0.0) else 0.05
+    if math.isfinite(bls_p) and bls_p > 0.0:
+        bls_alias = bool(_is_diurnal_integer_alias(1.0 / bls_p)) if bls_divk > 1 else (
+            bool(is_extended_long_period_alias(bls_p)) if bls_p >= 1.025 else bool(is_orbital_alias(1.0 / bls_p))
+        )
+    else:
+        bls_alias = False
+    # Trap #18's geometric permutation null tests whether >=3 random nights align with 0 flat core,
+    # so it matches sparse bls_ng <= 4 triggers (on >=5-46 night EBs, random 3-night subsets always align!).
+    trap18_bad = math.isfinite(bls_p) and bls_p >= 1.025 and bls_ng <= 4 and math.isfinite(bls_perm_fap) and bls_perm_fap > 0.05
+    mad_dom_ok = (not math.isfinite(ztf_mad)) or (math.isfinite(bls_dep) and bls_dep >= 3.5 * max(ztf_mad, 1.0))
+    ls_dom_ok = (not math.isfinite(ls_amp)) or (math.isfinite(bls_dep) and bls_dep >= 3.5 * ls_amp * 1000.0)
+    bls_clean_eb = (
+        math.isfinite(bls_p) and (not bls_alias) and bls_fl == 0 and (not dither_dom)
+        and bls_q <= 0.20 and (bls_nin / max(n_ztf, 1)) <= 0.25 and bls_ng >= 5 and bls_nin >= 6
+        and bls_ig >= 2 and bls_ir >= 2 and math.isfinite(bls_dep) and bls_dep >= 55.0 and bls_lono >= 11.0
+        and mad_dom_ok and ls_dom_ok
+    )
+    bls_clean_pl = (
+        math.isfinite(bls_p) and (not bls_alias) and bls_fl == 0 and (not dither_dom)
+        and bls_q <= 0.16 and (bls_nin / max(n_ztf, 1)) <= 0.20 and bls_ng >= 4
+        and bls_ig >= 2 and bls_ir >= 2 and math.isfinite(bls_dep) and (6.5 <= bls_dep < 55.0) and bls_lono >= 7.5
+        and (not trap18_bad)
+    )
+
     # --- Branch A: Transiting candidates (Gaia-TROI-*) ---
     if is_troi:
         has_ephem = math.isfinite(p_tr) and p_tr > 0.0
-        # Stellar EB vetoes (deep, secondary, odd/even, chromaticity, 2x period, OOT ellipsoidal).
+        # Stellar EB vetoes (deep, large R_p, secondary, odd/even, chromaticity, 2x period, OOT ellipsoidal).
         eb_reasons: list[str] = []
-        if math.isfinite(f_dep) and f_snr >= 4.0 and f_lono >= 3.0 and (
-            f_dep > 55.0 or (math.isfinite(g_dep) and g_dep > 0.0 and f_dep > 2.8 * g_dep and f_dep > 35.0)
+        if math.isfinite(f_dep) and f_snr >= 4.0 and f_lono >= 3.5 and (
+            f_dep > 55.0 or (math.isfinite(g_dep) and g_dep > 0.0 and f_dep > 3.0 * g_dep and f_dep > 38.0)
         ):
             eb_reasons.append(f"DEEP_DEP={f_dep:.1f}")
+        if (
+            math.isfinite(f_snr) and f_snr >= 5.0 and math.isfinite(f_lono) and f_lono >= 4.0
+            and r_src in ("FLAME", "GSPPHOT") and math.isfinite(rp_rjup) and rp_rjup > 2.50
+        ):
+            eb_reasons.append(f"LARGE_RP_EB={rp_rjup:.2f}RJ")
         if math.isfinite(f_sec_snr) and f_sec_snr >= 4.5 and f_ng >= 3:
             eb_reasons.append(f"SEC_ECL_SNR={f_sec_snr:.1f}")
-        if math.isfinite(f_oe_snr) and f_oe_snr >= 3.5 and f_ng >= 3:
+        if math.isfinite(f_oe_snr) and f_oe_snr >= 3.8 and f_ng >= 4 and (not f_2x_rescued):
             eb_reasons.append(f"ODD_EVEN_SNR={f_oe_snr:.1f}")
-        if math.isfinite(f_chr_snr) and f_chr_snr >= 3.5 and f_ig >= 2 and f_ir >= 2 and f_snr >= 3.5:
+        if math.isfinite(f_chr_snr) and f_chr_snr >= 3.8 and f_ig >= 3 and f_ir >= 3 and f_snr >= 4.0:
             eb_reasons.append(f"CHROM_SNR={f_chr_snr:.1f}")
         if math.isfinite(f_oot_amp) and f_oot_amp >= 15.0 and math.isfinite(f_oot_lono) and f_oot_lono <= -8.0:
             eb_reasons.append(f"OOT_ELLIP={f_oot_amp:.1f}")
-        if bls_clean_eb:
+        if bls_clean_eb and (
+            (not has_ephem)
+            or compare_gaia_ztf_periods(p_tr, bls_p) in ("EXACT_1X_MATCH", "HALF_OR_2X_HARMONIC")
+            or (bls_ng >= 7 and bls_lono >= 18.0)
+        ):
             eb_reasons.append(f"BLIND_EB_P={bls_p:.4f}_DEP={bls_dep:.0f}")
-        if has_ephem and math.isfinite(bls_p) and bls_lono >= 8.0 and compare_gaia_ztf_periods(p_tr, bls_p) == "HALF_OR_2X_HARMONIC" and bls_p > 1.5 * p_tr:
+        if (
+            has_ephem and math.isfinite(bls_p) and bls_lono >= 10.0 and bls_ng >= 5 and bls_fl == 0
+            and compare_gaia_ztf_periods(p_tr, bls_p) == "HALF_OR_2X_HARMONIC" and bls_p > 1.5 * p_tr
+            and not (
+                math.isfinite(f_snr) and f_snr >= 5.0 and math.isfinite(f_lono) and f_lono >= 4.5
+                and (not math.isfinite(f_oe_snr) or f_oe_snr < 2.5)
+            )
+        ):
             eb_reasons.append(f"BLS_2X_PERIOD={bls_p:.4f}")
         if eb_reasons:
             return BUCKET_EB_TRIPLE_OR_MIMIC, "BLIND_TROI_DEEP_OR_SECONDARY_EB", ";".join(eb_reasons[:2])
 
-        # ZTF-confirmed planetary transit!
+        # ZTF-detected planetary transit candidates (stratified by SNR/LONO and R_p)!
         forced_confirmed = (
-            has_ephem and math.isfinite(f_snr) and f_snr >= 4.0 and math.isfinite(f_lono) and f_lono >= 3.2
+            has_ephem and math.isfinite(f_snr) and f_snr >= 4.0 and math.isfinite(f_lono) and f_lono >= 3.5
             and f_ng >= 3 and f_ig >= 2 and f_ir >= 2 and math.isfinite(f_dep) and (2.0 <= f_dep <= 55.0)
         )
         bls_match = has_ephem and bls_clean_pl and compare_gaia_ztf_periods(p_tr, bls_p) == "EXACT_1X_MATCH"
         if forced_confirmed or bls_match:
+            is_strong = (
+                forced_confirmed and f_snr >= 5.0 and f_lono >= 5.0
+                and (not math.isfinite(rp_rjup) or rp_rjup <= 1.80)
+            )
+            cls_name = (
+                "BLIND_ZTF_STRONG_PLANETARY_TRANSIT_TROI"
+                if is_strong
+                else "BLIND_ZTF_CANDIDATE_OR_INFLATED_TRANSIT_TROI"
+            )
             tag = "FORCED_CONF" if forced_confirmed else "BLIND_BLS_MATCH"
-            return BUCKET_VALIDATED_EXOPLANET, "BLIND_ZTF_TRANSIT_CONFIRMED_TROI", f"{tag}_DEP={f_dep if forced_confirmed else bls_dep:.1f}MMAG"
+            if f_2x_rescued:
+                tag += "_2X_PER"
+            dep_tag = f_dep if forced_confirmed else bls_dep
+            return BUCKET_VALIDATED_EXOPLANET, cls_name, f"{tag}_DEP={dep_tag:.1f}MMAG"
         if (not has_ephem) and bls_clean_pl:
             return BUCKET_VALIDATED_EXOPLANET, "BLIND_ZTF_SOLVED_EPHEM_TROI", f"NEW_EPHEM_P={bls_p:.4f}_DEP={bls_dep:.1f}MMAG"
 
@@ -1274,26 +1446,46 @@ def classify_dr4_exo_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
     # --- Branch B: Astrometric / RV candidates (Gaia-ASOI-* / Gaia-RVOI-*) ---
     if bls_clean_eb:
         p_cmp = compare_gaia_ztf_periods(p_nss, bls_p) if math.isfinite(p_nss) else "NO_PERIOD_PAIR"
-        return BUCKET_EB_TRIPLE_OR_MIMIC, "BLIND_ASOI_RVOI_HIERARCHICAL_TRIPLE_EB", f"TRAP16_{p_cmp}_BLSP={bls_p:.4f}"
+        return BUCKET_EB_TRIPLE_OR_MIMIC, "BLIND_ASOI_RVOI_INCOMPATIBLE_EB_OR_PSF_BLEND", f"TRAP16_{p_cmp}_BLSP={bls_p:.4f}"
 
-    if ls_ok and math.isfinite(ls_amp) and ls_amp >= 0.030 and ls_lono <= -10.0:
-        return BUCKET_EB_TRIPLE_OR_MIMIC, "BLIND_STELLAR_MASS_OR_ACTIVE_ROTATOR_MIMIC", f"ACTIVE_LS_P={ls_p:.4f}_AMP={ls_amp:.3f}"
+    if (
+        (ls_ok and math.isfinite(ls_amp) and ls_amp >= 0.015 and ls_lono <= -10.0)
+        or (math.isfinite(chi2_trim) and chi2_trim >= 4.0 and math.isfinite(ztf_mad) and ztf_mad >= 25.0 and not dither_dom)
+    ):
+        if ls_ok and math.isfinite(ls_amp) and ls_amp >= 0.015 and ls_lono <= -10.0:
+            return BUCKET_EB_TRIPLE_OR_MIMIC, "BLIND_STELLAR_MASS_OR_ACTIVE_ROTATOR_MIMIC", f"ACTIVE_LS_P={ls_p:.4f}_AMP={ls_amp:.3f}"
+        return BUCKET_EB_TRIPLE_OR_MIMIC, "BLIND_STELLAR_MASS_OR_ACTIVE_ROTATOR_MIMIC", f"ERRATIC_MAD={ztf_mad:.1f}_CHI2T={chi2_trim:.1f}"
 
     if trap18_bad and bls_lono >= 8.0:
         return BUCKET_GAIA_REJ_ALIAS_OR_HALO, "BLIND_FP_CHANCE_DIP_ALIGNMENT", f"TRAP18_PERM_FAP={bls_perm_fap:.3f}"
     if dither_dom:
         return BUCKET_GAIA_REJ_ALIAS_OR_HALO, "BLIND_FP_INVERTED_BOX_OR_DITHER_DROPOUT", "TRAP17_DITHER_DOMINATED"
 
-    # High-confidence ZTF-quiet planetary-mass orbital candidate!
+    # ZTF-quiet astrometric/RV candidates: ALWAYS housed in BUCKET_UNRESOLVED_CAND (ZTF quietness does NOT validate an orbit!).
     well_constrained_sol = any(k in sol_type for k in ("Orbital", "AstroSpectroSB1", "SB1")) and (
-        "PoorlyConstrained" not in sol_type and "Alternative" not in sol_type
+        "PoorlyConstrained" not in sol_type and "Alternative" not in sol_type and "TargetedSearch" not in sol_type
     )
-    planet_mass_ok = (
-        (math.isfinite(m2_hi) and m2_hi <= 0.080)
-        or (math.isfinite(m2_med) and m2_med <= 0.030 and well_constrained_sol and (not math.isfinite(tuwe) or tuwe < 1.6))
-    )
-    if planet_mass_ok and (not math.isfinite(exo_p) or exo_p >= 0.70):
-        return BUCKET_VALIDATED_EXOPLANET, "BLIND_ZTF_CLEAN_HIGHPROB_ORBITAL_PLANET", f"M2={m2_med:.4f}_ZTF_QUIET"
+    tuwe_ok = (not math.isfinite(tuwe)) or (tuwe < 1.6)
+    proba_ok = (not math.isfinite(exo_p)) or (exo_p >= 0.70)
+    if (
+        well_constrained_sol and tuwe_ok and proba_ok
+        and math.isfinite(m2_med) and m2_med > 0.0
+        and math.isfinite(m2_hi) and m2_hi <= DEUTERIUM_LIMIT_MSUN
+    ):
+        return (
+            BUCKET_UNRESOLVED_CAND,
+            "BLIND_ZTF_QUIET_PLANETARY_MASS_ORBIT_LE_13MJUP",
+            f"M2={m2_med * MJUP_PER_MSUN:.2f}MJ_UP={m2_hi * MJUP_PER_MSUN:.2f}MJ",
+        )
+    if (
+        well_constrained_sol and tuwe_ok
+        and math.isfinite(m2_hi) and DEUTERIUM_LIMIT_MSUN < m2_hi <= HYDROGEN_LIMIT_MSUN
+    ):
+        return (
+            BUCKET_UNRESOLVED_CAND,
+            "BLIND_ZTF_QUIET_BD_OR_SUPERJUP_ORBIT_13_84MJUP",
+            f"M2_UP={m2_hi * MJUP_PER_MSUN:.1f}MJ",
+        )
 
     return BUCKET_UNRESOLVED_CAND, "BLIND_ZTF_QUIET_ORBITAL_CAND_NEEDS_RV", f"SOL={sol_type[:24]}"
 

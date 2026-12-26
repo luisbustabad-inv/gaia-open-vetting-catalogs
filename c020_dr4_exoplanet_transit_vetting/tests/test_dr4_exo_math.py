@@ -142,7 +142,7 @@ def test_classifier_troi_confirmed_vs_eb_vs_shallow():
         "forced_sec_snr": 1.2, "forced_oddeven_snr": 0.9, "forced_chrom_snr": 0.8,
     }
     b, c, _ = dm.classify_dr4_exo_candidate(base)
-    assert b == dm.BUCKET_VALIDATED_EXOPLANET and c == "BLIND_ZTF_TRANSIT_CONFIRMED_TROI"
+    assert b == dm.BUCKET_VALIDATED_EXOPLANET and c == "BLIND_ZTF_STRONG_PLANETARY_TRANSIT_TROI"
 
     # Secondary eclipse -> EB!
     b, c, _ = dm.classify_dr4_exo_candidate(dict(base, forced_sec_snr=5.2))
@@ -152,24 +152,53 @@ def test_classifier_troi_confirmed_vs_eb_vs_shallow():
     b, c, _ = dm.classify_dr4_exo_candidate(dict(base, forced_snr=1.5, forced_lono_snr=1.1, forced_depth_mmag=3.0))
     assert b == dm.BUCKET_UNRESOLVED_CAND and c == "BLIND_SHALLOW_TROI_BELOW_ZTF_FLOOR"
 
+    # Inflated / moderate-SNR TROI -> candidate/inflated tier inside Bucket 1!
+    b, c, _ = dm.classify_dr4_exo_candidate(dict(base, forced_snr=4.4, forced_lono_snr=3.9))
+    assert b == dm.BUCKET_VALIDATED_EXOPLANET and c == "BLIND_ZTF_CANDIDATE_OR_INFLATED_TRANSIT_TROI"
+    b, c, _ = dm.classify_dr4_exo_candidate(dict(base, rp_est_rjup=2.15, r_star_source="FLAME"))
+    assert b == dm.BUCKET_VALIDATED_EXOPLANET and c == "BLIND_ZTF_CANDIDATE_OR_INFLATED_TRANSIT_TROI"
 
-def test_classifier_asoi_planet_vs_triple_vs_stellar():
+    # R_p > 2.5 R_Jup with official FLAME/GSPPHOT radius -> EB mimic!
+    b, c, r = dm.classify_dr4_exo_candidate(dict(base, rp_est_rjup=2.85, r_star_source="FLAME"))
+    assert b == dm.BUCKET_EB_TRIPLE_OR_MIMIC and c == "BLIND_TROI_DEEP_OR_SECONDARY_EB" and "LARGE_RP_EB" in r
+
+
+def test_classifier_asoi_planet_vs_blend_vs_stellar():
     base = {
         "gaia_candidate_id": "Gaia-ASOI-00500", "dec": 15.0, "phot_g_mean_mag": 14.0,
         "halo_class": "CLEAN", "n_ztf_tot": 300, "solution_type": "Orbital",
         "m2": 0.008, "m2_lower": 0.005, "m2_upper": 0.012, "tuwe": 1.05, "exoplanet_candidate_hrd_proba": 0.92,
-        "nss_period_d": 450.0,
+        "nss_period_d": 450.0, "ztf_mad_mmag": 12.0, "ls_amp_mag": 0.003,
     }
+    # ZTF-quiet ASOI orbits NEVER enter Bucket 1; m2_upper <= 13 MJup -> Bucket 2 planetary-mass tier!
     b, c, _ = dm.classify_dr4_exo_candidate(base)
-    assert b == dm.BUCKET_VALIDATED_EXOPLANET and c == "BLIND_ZTF_CLEAN_HIGHPROB_ORBITAL_PLANET"
+    assert b == dm.BUCKET_UNRESOLVED_CAND and c == "BLIND_ZTF_QUIET_PLANETARY_MASS_ORBIT_LE_13MJUP"
 
-    # Hierarchical eclipsing triple in ZTF (Trap #16)!
+    # 13 < m2_upper <= 84 MJup -> brown-dwarf / super-Jupiter tier in Bucket 2!
+    b, c, _ = dm.classify_dr4_exo_candidate(dict(base, m2=0.015, m2_upper=0.029))
+    assert b == dm.BUCKET_UNRESOLVED_CAND and c == "BLIND_ZTF_QUIET_BD_OR_SUPERJUP_ORBIT_13_84MJUP"
+
+    # Alternative / PoorlyConstrained solutions NEVER pass well-constrained mass gate!
+    for bad_sol in ("OrbitalAlternative", "OrbitalPoorlyConstrained", "DR3 OrbitalTargetedSearch"):
+        b, c, _ = dm.classify_dr4_exo_candidate(dict(base, solution_type=bad_sol))
+        assert b == dm.BUCKET_UNRESOLVED_CAND and c == "BLIND_ZTF_QUIET_ORBITAL_CAND_NEEDS_RV"
+
+    # Incompatible-period EB or PSF-blended background eclipser (Trap #16, strict ng>=5 & p<=0.005)!
     triple = dict(
         base, bls_period_d=2.14, bls_dur_d=0.11, bls_depth_mmag=220.0, bls_n_in=15,
         bls_n_in_g=7, bls_n_in_r=8, bls_n_nights=6, bls_n_flat_core=0, bls_snr_lono=45.0,
+        bls_perm_fap=0.0,
     )
     b, c, r = dm.classify_dr4_exo_candidate(triple)
-    assert b == dm.BUCKET_EB_TRIPLE_OR_MIMIC and c == "BLIND_ASOI_RVOI_HIERARCHICAL_TRIPLE_EB" and "TRAP16" in r
+    assert b == dm.BUCKET_EB_TRIPLE_OR_MIMIC and c == "BLIND_ASOI_RVOI_INCOMPATIBLE_EB_OR_PSF_BLEND" and "TRAP16" in r
+
+    # Sparse 4-night trigger must NOT enter BLIND_ASOI_RVOI_INCOMPATIBLE_EB_OR_PSF_BLEND!
+    b4, c4, _ = dm.classify_dr4_exo_candidate(dict(triple, bls_n_nights=4))
+    assert c4 != "BLIND_ASOI_RVOI_INCOMPATIBLE_EB_OR_PSF_BLEND"
+
+    # Erratic YSO/dipper scatter routes to active rotator / erratic mimic, NOT EB!
+    b_yso, c_yso, _ = dm.classify_dr4_exo_candidate(dict(triple, ztf_mad_mmag=95.0, chi2_trim_comb=8.5))
+    assert b_yso == dm.BUCKET_EB_TRIPLE_OR_MIMIC and c_yso == "BLIND_STELLAR_MASS_OR_ACTIVE_ROTATOR_MIMIC"
 
     # Stellar-mass companion!
     b, c, _ = dm.classify_dr4_exo_candidate(dict(base, m2_lower=0.18, m2=0.25, m2_upper=0.35))
@@ -278,7 +307,7 @@ def test_classifier_chrom_oot_ellip_and_solved_ephem():
         "gaia_candidate_id": "Gaia-TROI-00777", "dec": 20.0, "phot_g_mean_mag": 14.5,
         "halo_class": "CLEAN", "n_ztf_tot": 400, "bls_period_d": 2.41, "bls_dur_d": 0.09,
         "bls_depth_mmag": 22.0, "bls_n_in": 18, "bls_n_in_g": 8, "bls_n_in_r": 10,
-        "bls_n_nights": 6, "bls_n_flat_core": 0, "bls_snr_lono": 10.5,
+        "bls_n_nights": 6, "bls_n_flat_core": 0, "bls_snr_lono": 10.5, "bls_perm_fap": 0.0,
     }
     assert dm.classify_dr4_exo_candidate(solved)[1] == "BLIND_ZTF_SOLVED_EPHEM_TROI"
 
@@ -310,12 +339,13 @@ def test_classifier_active_rotator_and_unresolved_asoi():
     assert dm.classify_dr4_exo_candidate(rot)[1] == "BLIND_STELLAR_MASS_OR_ACTIVE_ROTATOR_MIMIC"
 
 
-def test_classifier_saturated_deep_eb_rescued():
+def test_classifier_sat_deep_eb_removed():
     row = {
         "gaia_candidate_id": "Gaia-TROI-00333", "dec": 20.0, "phot_g_mean_mag": 11.8,
-        "n_ztf_tot": 200, "bls_depth_mmag": 240.0, "bls_snr_lono": 22.0, "bls_n_flat_core": 0,
+        "n_ztf_tot": 200, "bls_depth_mmag": 1240.0, "bls_snr_lono": 85.0, "bls_n_flat_core": 0,
     }
-    assert dm.classify_dr4_exo_candidate(row)[1] == "BLIND_TROI_DEEP_OR_SECONDARY_EB"
+    b, c, _ = dm.classify_dr4_exo_candidate(row)
+    assert b == dm.BUCKET_SOUTH_LOWZTF_OR_BRIGHT and c == "BLIND_SATURATED_BRIGHT_G12P6"
 
 
 def test_analyze_dr4_exo_host_curve_smoke():
@@ -349,4 +379,87 @@ def test_forced_sec_snr_ignores_single_night_outlier():
     res = dm.audit_forced_gaia_transit(t[ord_i], yv[ord_i], dy[ord_i], is_g[ord_i], ~is_g[ord_i], p, t0, dur, 16.0)
     assert res["forced_sec_snr"] < 4.5
     assert res["forced_lono_snr"] > 3.2
+
+
+def test_forced_median_resists_single_extreme_outlier():
+    """A single 1500 mmag saturation dropout inside transit must NOT corrupt median depth, odd/even, or chrom SNR."""
+    rng = np.random.default_rng(123)
+    p, t0, dur = 3.602, 2458200.0, 0.11
+    t = np.sort(rng.uniform(2458200.0, 2459400.0, 900))
+    ph = ((t - t0 + 0.5 * p) % p) - 0.5 * p
+    in_m = np.abs(ph) <= 0.5 * dur
+    y = rng.normal(0.0, 0.008, len(t))
+    y[in_m] += 0.011  # 11 mmag hot Jupiter
+    in_idx = np.flatnonzero(in_m)
+    assert len(in_idx) >= 12
+    y[in_idx[0]] = 1.50  # catastrophic 1500 mmag outlier frame!
+    is_g = (np.arange(len(t)) % 2) == 0
+    res = dm.audit_forced_gaia_transit(t, y, np.full(len(t), 0.008), is_g, ~is_g, p, t0, dur, 11.0)
+    assert res["forced_depth_mmag"] == pytest.approx(11.0, abs=4.0)
+    assert (not math.isfinite(res["forced_oddeven_snr"])) or res["forced_oddeven_snr"] < 3.5
+    assert (not math.isfinite(res["forced_chrom_snr"])) or res["forced_chrom_snr"] < 3.5
+
+
+def test_forced_transit_rescues_toi5661_half_period():
+    """When Gaia reports 0.5 * P_true (one arm clean transit, alternate arm flat), rescue 2x period."""
+    rng = np.random.default_rng(5661)
+    p_true = 2.83282
+    p_gaia = 0.5 * p_true
+    t0_true = 2458250.2
+    dur = 0.09
+    t = np.sort(rng.uniform(2458200.0, 2459500.0, 1400))
+    ph_true = ((t - t0_true + 0.5 * p_true) % p_true) - 0.5 * p_true
+    y = rng.normal(0.0, 0.007, len(t))
+    y[np.abs(ph_true) <= 0.5 * dur] += 0.022  # 22 mmag transit only at even epochs of p_gaia!
+    is_g = (np.arange(len(t)) % 2) == 0
+    res = dm.audit_forced_gaia_transit(t, y, np.full(len(t), 0.007), is_g, ~is_g, p_gaia, t0_true, dur, 17.4)
+    assert res["forced_period_2x_rescued"] is True
+    assert res["forced_eff_period_d"] == pytest.approx(p_true, abs=1e-5)
+    assert res["forced_lono_snr"] >= 4.0
+    assert res["forced_depth_mmag"] == pytest.approx(22.0, abs=4.5)
+
+
+def test_stellar_and_companion_radius_math():
+    # Sun-like star at 100 pc (plx = 10 mas, G = 9.74, BP-RP = 0.82) -> ~1 R_sun.
+    r_sun, teff = dm.estimate_stellar_radius_cmd(9.74, 10.0, 0.05, 0.82)
+    assert 0.75 <= r_sun <= 1.30
+    assert 5200.0 <= teff <= 6200.0
+    # Poor parallax S/N < 3 rejected.
+    r_bad, _ = dm.estimate_stellar_radius_cmd(14.0, 0.5, 0.3, 0.9)
+    assert not math.isfinite(r_bad)
+    # Priority order: FLAME > GSPPHOT > CMD_EST.
+    assert dm.resolve_host_stellar_radius({"radius_flame": 1.25, "radius_gspphot": 1.40, "phot_g_mean_mag": 14.0, "parallax": 1.0, "bp_rp": 0.9})[1] == "FLAME"
+    assert dm.resolve_host_stellar_radius({"radius_gspphot": 1.40, "phot_g_mean_mag": 14.0, "parallax": 1.0, "bp_rp": 0.9})[1] == "GSPPHOT"
+    assert dm.resolve_host_stellar_radius({"phot_g_mean_mag": 14.0, "parallax": 1.0, "bp_rp": 0.9})[1] == "CMD_EST"
+    # Companion radius: 10 mmag transit across 1.0 R_sun star ~ 0.93 R_Jup!
+    rp, reg = dm.compute_companion_radius_rjup(1.0, 10.0)
+    assert rp == pytest.approx(0.932, abs=0.02) and reg == "PLANETARY_LE_1P8RJ"
+    rp_i, reg_i = dm.compute_companion_radius_rjup(1.74, 17.8)
+    assert 1.80 < rp_i <= 2.50 and reg_i == "INFLATED_HJ_OR_BD_1P8_2P5RJ"
+    rp_s, reg_s = dm.compute_companion_radius_rjup(2.0, 40.0)
+    assert rp_s > 2.50 and reg_s == "STELLAR_EB_GT_2P5RJ"
+
+
+def test_master_catalog_auditor_invariants_when_present():
+    import pandas as pd
+
+    root = Path(__file__).resolve().parents[1]
+    master = root / "data" / "processed" / "color20_dr4_exoplanet_master.csv"
+    summary_p = root / "reports" / "c020_phase2_summary.json"
+    if not (master.exists() and summary_p.exists()):
+        pytest.skip("Master CSV/summary not present in minimal test archive")
+    df = pd.read_csv(master, dtype={"source_id": str, "gaia_candidate_id": str}, keep_default_na=False, na_values=dm.SAFE_NA_VALUES)
+    p2 = json.loads(summary_p.read_text(encoding="utf-8"))
+    assert len(df) == 9595
+    assert df["source_id"].nunique() == 9581
+    assert df["source_id"].str.fullmatch(r"\d{15,19}").all()
+    b1 = df[df["final_bucket"] == dm.BUCKET_VALIDATED_EXOPLANET]
+    assert len(b1) > 0
+    assert (b1["cand_prefix"] == "Gaia-TROI").all(), "Zero ASOI/RVOI allowed in Bucket 1!"
+    assert not any(r.get("vsx_provenance") != "NOT_IN_VSX" for r in p2["top_new_validated_troi"])
+    tr16 = df[df["blind_class"] == "BLIND_ASOI_RVOI_INCOMPATIBLE_EB_OR_PSF_BLEND"]
+    assert not tr16["vsx_type"].fillna("").astype(str).str.contains("ROT|YSO", regex=True).any()
+    assert not df["decision_reason"].fillna("").astype(str).str.contains("SAT_DEEP_EB").any()
+    assert p2["n_trap19_vari_eb_unique_hosts_allsky"] == 21
+    assert p2["n_trap19_troi_rejected"] == 87
 

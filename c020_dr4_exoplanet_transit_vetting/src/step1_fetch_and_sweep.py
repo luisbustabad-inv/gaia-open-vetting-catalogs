@@ -19,6 +19,7 @@ import os
 for _env_k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
     os.environ.setdefault(_env_k, "1")
 
+import argparse
 import io
 import json
 import math
@@ -43,14 +44,17 @@ from dr4_exo_math import (
     GAIA_DR4_EPOCH_YEAR,
     J2000_EPOCH_YEAR,
     SAFE_NA_VALUES,
+    _eval_bls_candidate,
     analyze_dr4_exo_host_curve,
     angular_sep_arcsec,
+    audit_forced_gaia_transit,
     classify_bright_halo_contamination,
     classify_vsx_provenance,
     gaia_tref_tcb_to_bjd_tdb,
     is_self_match_dr3_neighbor,
     mjd_to_bjd_tdb,
     propagate_ra_dec,
+    resolve_host_stellar_radius,
     sanitize_json,
 )
 
@@ -76,6 +80,7 @@ NSS_MASS_CSV = RAW_DIR / "gaiadr4_exo_nss_masses.csv"
 VARI_EB_CSV = RAW_DIR / "gaiadr4_exo_vari_eb.csv"
 TR3_CSV = RAW_DIR / "gaiadr3_exo_vari_transit.csv"
 HALOS_CSV = RAW_DIR / "gaia_dr3_halos_c020.csv"
+ASTROPHYS_CSV = RAW_DIR / "gaia_dr3_astrophys_c020.csv"
 VSX_CSV = RAW_DIR / "vsx_matches_c020.csv"
 HOST_METRICS_CSV = PROC_DIR / "c020_phase1_host_metrics.csv"
 SUMMARY_JSON = PROC_DIR / "phase1_summary.json"
@@ -618,6 +623,7 @@ def _sweep_one_host(task: dict[str, Any]) -> dict[str, Any]:
         "forced_sec_depth_mmag": float("nan"), "forced_sec_snr": float("nan"),
         "forced_oot_ellip_amp_mmag": float("nan"), "forced_oot_lono_log10_fap": float("nan"),
         "forced_depth_ratio_ztf_gaia": float("nan"),
+        "forced_period_2x_rescued": False, "forced_eff_period_d": float("nan"),
         "bls_period_d": float("nan"), "bls_t0_bjd_tdb": float("nan"), "bls_dur_d": float("nan"),
         "bls_depth_mmag": float("nan"), "bls_n_in": 0, "bls_n_in_g": 0, "bls_n_in_r": 0,
         "bls_n_nights": 0, "bls_n_flat_core": 0, "bls_snr_lono": 0.0,
@@ -649,7 +655,221 @@ def _sweep_one_host(task: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _fetch_irsa_astrophys_params(df_src: pd.DataFrame) -> pd.DataFrame:
+    """Fetch Gaia DR3 GSP-Phot/FLAME stellar radii from IRSA TAP (batches of 500 source_ids)."""
+    if ASTROPHYS_CSV.exists() and ASTROPHYS_CSV.stat().st_size > 1000:
+        cached = pd.read_csv(ASTROPHYS_CSV, dtype={"source_id": str}, keep_default_na=False, na_values=SAFE_NA_VALUES)
+        if len(cached) == len(df_src):
+            _log(f"  [IRSA-AP] Astrophysical parameters cached ({len(cached):,}/{len(df_src):,}).")
+            return cached
+
+    sids_all = df_src["source_id"].astype(str).tolist()
+    batch_size = 500
+    parts: list[pd.DataFrame] = []
+    n_fail = 0
+    _log(f"  [IRSA-AP] Querying gaia_dr3_astrophys_param for {len(sids_all):,} unique hosts (batches of {batch_size})...")
+    for st in range(0, len(sids_all), batch_size):
+        en = min(st + batch_size, len(sids_all))
+        sub_sids = sids_all[st:en]
+        in_clause = ",".join(sub_sids)
+        query = (
+            "SELECT source_id, teff_gspphot, radius_gspphot, radius_flame, mass_flame, lum_flame "
+            f"FROM gaia_dr3_astrophys_param WHERE source_id IN ({in_clause})"
+        )
+        ok = False
+        for attempt in range(1, 5):
+            try:
+                resp = requests.post(
+                    IRSA_TAP_URL,
+                    data={"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "csv", "QUERY": query},
+                    timeout=60,
+                )
+                resp.raise_for_status()
+                txt = resp.content.decode("utf-8")
+                if "source_id" in txt.splitlines()[0]:
+                    bdf = pd.read_csv(io.StringIO(txt), dtype={"source_id": str}, keep_default_na=False, na_values=SAFE_NA_VALUES)
+                    parts.append(bdf)
+                    ok = True
+                    break
+            except Exception as exc:
+                _log(f"    [IRSA-AP] batch {st}:{en} attempt {attempt}/4 failed ({exc})")
+                time.sleep(3.0 * attempt)
+        if not ok:
+            n_fail += 1
+            _log(f"    [IRSA-AP] WARNING: batch {st}:{en} failed after 4 attempts.")
+        if (en % 2000 == 0) or (en == len(sids_all)):
+            _log(f"    [IRSA-AP] {en:,}/{len(sids_all):,} queried (failed_batches={n_fail})")
+        time.sleep(0.25)
+
+    n_batches = (len(sids_all) + batch_size - 1) // batch_size
+    if n_fail > 0.20 * n_batches:
+        raise RuntimeError(f"IRSA gaia_dr3_astrophys_param failed {n_fail}/{n_batches} batches (>20%)!")
+
+    base = pd.DataFrame({"source_id": sids_all})
+    if parts:
+        ap = pd.concat(parts, ignore_index=True).drop_duplicates("source_id")
+    else:
+        ap = pd.DataFrame(columns=["source_id", "teff_gspphot", "radius_gspphot", "radius_flame", "mass_flame", "lum_flame"])
+    out_ap = base.merge(ap, on="source_id", how="left")
+    assert len(out_ap) == len(df_src)
+    out_ap.to_csv(ASTROPHYS_CSV, index=False)
+    _log(
+        f"  [IRSA-AP] Saved {ASTROPHYS_CSV.name}: "
+        f"FLAME={int(pd.to_numeric(out_ap['radius_flame'], errors='coerce').notna().sum()):,}, "
+        f"GSP-Phot={int(pd.to_numeric(out_ap['radius_gspphot'], errors='coerce').notna().sum()):,}, "
+        f"failed_batches={n_fail}"
+    )
+    return out_ap
+
+
+def _attach_stellar_radii(merged: pd.DataFrame, df_ap: pd.DataFrame) -> pd.DataFrame:
+    ap_cols = ["teff_gspphot", "radius_gspphot", "radius_flame", "mass_flame", "lum_flame", "r_star_rsun", "r_star_source", "teff_est_k"]
+    drop_existing = [c for c in ap_cols if c in merged.columns]
+    if drop_existing:
+        merged = merged.drop(columns=drop_existing)
+    merged = merged.merge(df_ap, on="source_id", how="left")
+    r_vals: list[float] = []
+    r_srcs: list[str] = []
+    t_vals: list[float] = []
+    for rec in merged.to_dict(orient="records"):
+        rs, src, teff = resolve_host_stellar_radius(rec)
+        r_vals.append(rs)
+        r_srcs.append(src)
+        t_vals.append(teff)
+    add = pd.DataFrame({"r_star_rsun": r_vals, "r_star_source": r_srcs, "teff_est_k": t_vals}, index=merged.index)
+    return pd.concat([merged, add], axis=1)
+
+
+def _refresh_forced_and_radii() -> None:
+    """Fast local refresh: fetch Gaia DR3 stellar radii, re-run always-median Engine A & median BLS eval."""
+    t0 = time.monotonic()
+    _log("[REFRESH] Refreshing Gaia DR3 stellar radii, always-median forced transit audit & median BLS metrics...")
+    merged = pd.read_csv(HOST_METRICS_CSV, dtype={"source_id": str}, keep_default_na=False, na_values=SAFE_NA_VALUES)
+    df_ap = _fetch_irsa_astrophys_params(merged[["source_id"]])
+    merged = _attach_stellar_radii(merged, df_ap)
+
+    records = merged.to_dict(orient="records")
+    n_forced_ref = 0
+    n_bls_ref = 0
+    n_2x_rescued = 0
+
+    forced_keys = [
+        "forced_depth_mmag", "forced_depth_err_mmag", "forced_snr", "forced_lono_snr",
+        "forced_n_in", "forced_n_in_g", "forced_n_in_r", "forced_n_nights",
+        "forced_best_t0_bjd_tdb", "forced_dt0_shift_d",
+        "forced_depth_g_mmag", "forced_depth_r_mmag", "forced_chrom_snr",
+        "forced_odd_depth_mmag", "forced_even_depth_mmag", "forced_oddeven_snr",
+        "forced_sec_depth_mmag", "forced_sec_snr",
+        "forced_oot_ellip_amp_mmag", "forced_oot_lono_log10_fap",
+        "forced_depth_ratio_ztf_gaia", "forced_period_2x_rescued", "forced_eff_period_d",
+    ]
+    forced_cols: dict[str, list[Any]] = {k: [] for k in forced_keys}
+    bls_cols: dict[str, list[Any]] = {
+        "bls_depth_mmag": [], "bls_n_in": [], "bls_n_in_g": [], "bls_n_in_r": [],
+        "bls_n_nights": [], "bls_n_flat_core": [], "bls_snr_lono": [],
+    }
+
+    for rec in records:
+        sid = str(rec["source_id"])
+        ra = _to_f(rec.get("ra"))
+        dec = _to_f(rec.get("dec"))
+        n_ztf = int(_to_f(rec.get("n_ztf_tot"))) if math.isfinite(_to_f(rec.get("n_ztf_tot"))) else 0
+        p_tr = _to_f(rec.get("transit_period_d"))
+        tref = _to_f(rec.get("tref_bjd_tdb"))
+        dur_tr = _to_f(rec.get("transit_duration_d"))
+        gdep = _to_f(rec.get("gaia_depth_mmag"))
+        bp = _to_f(rec.get("bls_period_d"))
+        bt0 = _to_f(rec.get("bls_t0_bjd_tdb"))
+        bdur = _to_f(rec.get("bls_dur_d"))
+
+        need_forced = (n_ztf >= 20) and math.isfinite(p_tr) and p_tr > 0.0 and math.isfinite(tref)
+        need_bls = (n_ztf >= 40) and math.isfinite(bp) and bp > 0.0 and math.isfinite(bt0) and math.isfinite(bdur)
+
+        loaded = None
+        if need_forced or need_bls:
+            loaded = _load_and_align_ztf_bjd(sid, ra, dec)
+
+        if need_forced and loaded is not None:
+            t_bjd, y_rel, dy, is_g, is_r, _ = loaded
+            order = np.argsort(t_bjd)
+            fres = audit_forced_gaia_transit(
+                t_bjd[order], y_rel[order], dy[order], is_g[order], is_r[order],
+                p_tr_d=p_tr, t0_bjd_tdb=tref, dur_d=dur_tr, gaia_depth_mmag=gdep,
+            )
+            n_forced_ref += 1
+            if fres.get("forced_period_2x_rescued"):
+                n_2x_rescued += 1
+            for k in forced_keys:
+                forced_cols[k].append(fres[k])
+        else:
+            for k in forced_keys:
+                if k == "forced_period_2x_rescued":
+                    forced_cols[k].append(False)
+                elif k in ("forced_n_in", "forced_n_in_g", "forced_n_in_r", "forced_n_nights"):
+                    v = _to_f(rec.get(k))
+                    forced_cols[k].append(int(v) if math.isfinite(v) else 0)
+                else:
+                    forced_cols[k].append(rec.get(k, float("nan")))
+
+        if need_bls and loaded is not None:
+            t_bjd, y_rel, dy, is_g, is_r, _ = loaded
+            order = np.argsort(t_bjd)
+            t_o = t_bjd[order]
+            y_o = np.clip(y_rel[order], -0.5, 4.0)
+            dy_o = np.maximum(dy[order], 0.003)
+            sig_hom = max(float(np.median(dy_o)), 0.005)
+            dep, n_in, n_ig, n_ir, n_ng, n_fl, s_lono = _eval_bls_candidate(
+                t_o, y_o, is_g[order], is_r[order], sig_hom, bp, bt0, bdur, flat_floor_abs=0.03
+            )
+            n_bls_ref += 1
+            bls_cols["bls_depth_mmag"].append(float(dep * 1000.0))
+            bls_cols["bls_n_in"].append(int(n_in))
+            bls_cols["bls_n_in_g"].append(int(n_ig))
+            bls_cols["bls_n_in_r"].append(int(n_ir))
+            bls_cols["bls_n_nights"].append(int(n_ng))
+            bls_cols["bls_n_flat_core"].append(int(n_fl))
+            bls_cols["bls_snr_lono"].append(float(s_lono))
+        else:
+            for k in bls_cols:
+                bls_cols[k].append(rec.get(k))
+
+    for k, vals in forced_cols.items():
+        merged[k] = vals
+    for k, vals in bls_cols.items():
+        merged[k] = vals
+
+    assert len(merged) == 9581 and merged["source_id"].nunique() == 9581
+    merged.to_csv(HOST_METRICS_CSV, index=False)
+
+    p1 = json.loads(SUMMARY_JSON.read_text(encoding="utf-8")) if SUMMARY_JSON.exists() else {}
+    p1["n_flame_or_gspphot_radii"] = int(merged["r_star_source"].isin(["FLAME", "GSPPHOT"]).sum())
+    p1["n_flame_radii"] = int((merged["r_star_source"] == "FLAME").sum())
+    p1["n_gspphot_radii"] = int((merged["r_star_source"] == "GSPPHOT").sum())
+    p1["n_cmd_est_radii"] = int((merged["r_star_source"] == "CMD_EST").sum())
+    p1["n_no_radii"] = int((merged["r_star_source"] == "NONE").sum())
+    p1["n_forced_refreshed_median"] = int(n_forced_ref)
+    p1["n_bls_refreshed_median"] = int(n_bls_ref)
+    p1["n_forced_2x_period_rescued"] = int(n_2x_rescued)
+    SUMMARY_JSON.write_text(json.dumps(sanitize_json(p1), indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    _log(
+        f"[REFRESH] DONE in {time.monotonic() - t0:.1f}s | forced={n_forced_ref:,} (2x_rescued={n_2x_rescued}) "
+        f"| bls={n_bls_ref:,} | FLAME/GSP-Phot={p1['n_flame_or_gspphot_radii']:,} "
+        f"| CMD={p1['n_cmd_est_radii']:,} | NONE={p1['n_no_radii']:,}"
+    )
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Color #20 Phase 1 fetcher & 3-engine sweep.")
+    parser.add_argument(
+        "--refresh-forced-and-radii",
+        action="store_true",
+        help="Refresh Gaia DR3 stellar radii, always-median forced transit audit & median BLS eval from local ZTF cache.",
+    )
+    args = parser.parse_args()
+    if args.refresh_forced_and_radii:
+        _refresh_forced_and_radii()
+        return
+
     _set_below_normal_priority()
     t_start = time.monotonic()
     PROC_DIR.mkdir(parents=True, exist_ok=True)
@@ -773,6 +993,8 @@ def main() -> None:
         .merge(df_nss_m, on="source_id", how="left")
         .merge(ztf_metrics, on="source_id", how="left")
     )
+    df_ap = _fetch_irsa_astrophys_params(df_src[["source_id"]])
+    merged = _attach_stellar_radii(merged, df_ap)
     merged["in_dr4_vari_eb"] = merged["source_id"].isin(eb_sids)
     merged["n_ztf_tot"] = pd.to_numeric(merged["n_ztf_tot"], errors="coerce").fillna(0).astype(int)
     assert len(merged) == len(df_src)
@@ -790,6 +1012,11 @@ def main() -> None:
         "n_dr4_vari_eb_overlap": int(merged["in_dr4_vari_eb"].sum()),
         "n_ephem_dr4": int((merged["ephem_source"] == "DR4_VARI_TRANSIT").sum()),
         "n_ephem_dr3_fallback": int((merged["ephem_source"] == "DR3_VARI_TRANSIT").sum()),
+        "n_flame_or_gspphot_radii": int(merged["r_star_source"].isin(["FLAME", "GSPPHOT"]).sum()),
+        "n_flame_radii": int((merged["r_star_source"] == "FLAME").sum()),
+        "n_gspphot_radii": int((merged["r_star_source"] == "GSPPHOT").sum()),
+        "n_cmd_est_radii": int((merged["r_star_source"] == "CMD_EST").sum()),
+        "n_no_radii": int((merged["r_star_source"] == "NONE").sum()),
         "min_neighbor_sep_arcsec": round(float(pd.to_numeric(merged["nearest_nbr_arcsec"], errors="coerce").dropna().min()), 4),
         "elapsed_min": round((time.monotonic() - t_start) / 60.0, 2),
     }

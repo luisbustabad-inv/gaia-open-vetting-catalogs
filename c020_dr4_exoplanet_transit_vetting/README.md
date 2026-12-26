@@ -2,21 +2,21 @@
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353)) · **GitHub:** [@luisbustabad-inv](https://github.com/luisbustabad-inv)
 
-First **Gaia DR4** catalog in the open-vetting series. Audits all **`9,595`** candidate rows (**`9,581`** unique hosts) from `gaiadr4.gaia_exoplanet_candidates` (`100%` superset of `gaiadr4.vari_planetary_transit`, `1,007` rows) with exact `ref_epoch = 2017.5`, `mmag` conversion, `TCB -> BJD_TDB` & `MJD_UTC -> BJD_TDB` alignment, IRSA `<=30"` Gaia cones (`min_sep = 0.633"`, `0` self-matches), J2000 Harvard VizieR AAVSO VSX (`NA` preserved), and unclipped dual-band SNAD ZTF DR (`3,889` unique hosts `>=40` epochs, **`0` download errors**).
+First **Gaia DR4** catalog in the open-vetting series. Audits all **`9,595`** candidate rows (**`9,581`** unique hosts) from `gaiadr4.gaia_exoplanet_candidates` (`100%` superset of `gaiadr4.vari_planetary_transit`, `1,007` rows) with exact `ref_epoch = 2017.5`, `mmag` conversion, `TCB -> BJD_TDB` & `MJD_UTC -> BJD_TDB` alignment, official Gaia DR3 FLAME/GSP-Phot stellar radii (`7,865` + `1,391` CMD fallback), IRSA `<=30"` Gaia cones (`min_sep = 0.633"`, `0` self-matches), J2000 Harvard VizieR AAVSO VSX (`NA` preserved), and unclipped dual-band SNAD ZTF DR (`3,889` unique hosts `>=40` epochs, **`0` download errors**).
 
 ## Final 5-Bucket Classification (`N = 9,595` rows / `9,581` unique hosts)
 | Bucket | Count | % |
 |---|---:|---:|
-| `CONFIRMED_OR_ZTF_VALIDATED_EXOPLANET_CANDIDATE` | **118** | 1.23% |
-| `UNRESOLVED_ASTROMETRIC_OR_SHALLOW_TRANSIT_CANDIDATE` | **2,041** | 21.27% |
-| `ECLIPSING_BINARY_HIERARCHICAL_TRIPLE_OR_STELLAR_MIMIC` | **175** | 1.82% |
-| `GAIA_REJECTED_SB2_ALIAS_OR_HALO_FALSE_POSITIVE` | **594** | 6.19% |
-| `SOUTHERN_SKY_LOW_ZTF_OR_SATURATED_BRIGHT_HOST` | **6,667** | 69.48% |
+| `ZTF_DETECTED_TRANSIT_EXOPLANET_CANDIDATE` | **62** | 0.65% |
+| `UNRESOLVED_ASTROMETRIC_OR_SHALLOW_TRANSIT_CANDIDATE` | **2,139** | 22.29% |
+| `ECLIPSING_BINARY_HIERARCHICAL_TRIPLE_OR_STELLAR_MIMIC` | **157** | 1.64% |
+| `GAIA_REJECTED_SB2_ALIAS_OR_HALO_FALSE_POSITIVE` | **564** | 5.88% |
+| `SOUTHERN_SKY_LOW_ZTF_OR_SATURATED_BRIGHT_HOST` | **6,673** | 69.55% |
 
 ## Key Findings
-- **Trap #19 (New Gaia DR4 Trap):** `gaiadr4.vari_planetary_transit` omits the `comments` column, hiding `87/1,007` (`8.6%`) `REJECTED` transits plus `SB2`/`SPURIOUS` (`Gaia-3`!)/`DIB`/`SIB` flags and `21` unique hosts overlapping `gaiadr4.vari_eclipsing_binary`. Full guide: https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs/blob/main/SURVEY_TRAPS_GUIDE.md
-- **Validated yield:** **`118`** clean candidates (**`29`** newly ZTF-validated unlisted `Gaia-TROI` transits + **`65`** ZTF-quiet planetary-mass `Gaia-ASOI` orbits; **`Gaia-1`** recovered at `16.76 mmag` vs Gaia's `17.31 mmag`).
-- **Hierarchical triples & traps:** **`82`** `ASOI`/`RVOI` hierarchical triple EBs (**Trap #16**), **`209/674`** chance dip alignments rejected (**Trap #18**), and **`37`** BLS `P/k` submultiples fixed.
+- **Trap #19 (New Gaia DR4 Trap):** `gaiadr4.vari_planetary_transit` omits the `comments` column, hiding `87/1,007` (`8.6%`) `REJECTED` transits plus `SB2`/`SPURIOUS` (`Gaia-3` = `HIP 66074`, RV-confirmed planet whose DR3 orbit is flagged `SPURIOUS` by DR4)/`DIB`/`SIB` flags and `21` unique hosts overlapping `gaiadr4.vari_eclipsing_binary`. Full guide: https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs/blob/main/SURVEY_TRAPS_GUIDE.md
+- **ZTF-detected `Gaia-TROI` yield (Bucket 1 — `0` `ASOI`/`RVOI`):** **`62`** transit candidates (**`34`** strong `SNR≥5, LONO≥5, R_p≤1.8 R_Jup`, **`28`** moderate/inflated `1.8–2.5 R_Jup`; **`26`** truly unlisted `NOT_IN_VSX` incl. **`14`** strong; **`34`** known planets incl. `Gaia-TROI-00030` VSX `EP`; **`Gaia-1`** recovered at `16.51` vs `17.31 mmag`). ZTF-quiet astrometric/RV orbits reside in Bucket 2 (**`21`** well-constrained `m2_up ≤ 13 M_Jup`, **`45`** `13–84 M_Jup`).
+- **Robustness & traps:** Always-median forced/BLS depths + night-aware error bars + `SAT_DEEP_EB` removal lift known-planet non-EB specificity to **`32/32` (`100.0%`)**; **`9`** incompatible-period EBs / PSF-blended eclipsers (**Trap #16**); **`179/664`** chance dip alignments rejected (**Trap #18**, veto applied to sparse `ng ≤ 4`); **`46`** BLS `P/k` submultiples fixed.
 
 ## Important Note When Reading CSV Files in Python/pandas
 ```python
@@ -39,4 +39,4 @@ df = pd.read_csv(
 
 ## Licensing
 - **Data, tables, reports, and figures:** **CC-BY 4.0**
-- **Code & unit tests (`26` offline tests in `tests/test_dr4_exo_math.py`):** **MIT License** — © 2026 Luis Bustabad Alonso.
+- **Code & unit tests (`tests/test_dr4_exo_math.py`):** **MIT License** — © 2026 Luis Bustabad Alonso.

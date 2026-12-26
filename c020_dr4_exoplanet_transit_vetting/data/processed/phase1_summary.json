@@ -10,5 +10,13 @@
   "n_ephem_dr4": 1007,
   "n_ephem_dr3_fallback": 103,
   "min_neighbor_sep_arcsec": 0.633,
-  "elapsed_min": 115.25
+  "elapsed_min": 115.25,
+  "n_flame_or_gspphot_radii": 7865,
+  "n_flame_radii": 7822,
+  "n_gspphot_radii": 43,
+  "n_cmd_est_radii": 1391,
+  "n_no_radii": 325,
+  "n_forced_refreshed_median": 589,
+  "n_bls_refreshed_median": 3889,
+  "n_forced_2x_period_rescued": 3
 }
