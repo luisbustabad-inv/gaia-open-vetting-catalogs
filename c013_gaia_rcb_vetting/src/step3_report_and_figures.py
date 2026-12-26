@@ -461,7 +461,7 @@ def write_report(df: pd.DataFrame, summary: dict[str, Any], phase1_summary: dict
     n_vsx_ok = int(summary["vsx_provenance"].get("VSX_INDEPENDENT", 0) + summary["vsx_provenance"].get("VSX_GAIA_AUTO", 0))
 
     lines = [
-        "# Color #13 — Complete All-Sky Multi-Survey Audit of Gaia DR3 ML R Coronae Borealis (`RCB`) Candidates (`v1.0`)",
+        "# Color #13 — Complete All-Sky Multi-Survey Audit of Gaia DR3 ML R Coronae Borealis (`RCB`) Candidates (`v1.1`)",
         "",
         "**Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))",
         "",
@@ -478,13 +478,35 @@ def write_report(df: pd.DataFrame, summary: dict[str, Any], phase1_summary: dict
     for b, cnt in bc.items():
         lines.append(f"| `{b}` | **{cnt}** | {100.0 * cnt / n_tot:.1f}% |")
 
+    dyper_fb = bb["family_breakdown"]["DYPer / RVB\n(cousins)"]
     lines.extend([
         "",
         "## Blind Physics-Only Benchmark (Zero VSX / Tisserand Labels)",
-        f"- **Clean independent VSX `RCB` recovery (excl. `HH Per`):** **`{bb['indep_rcb_clean_recovered']}/{bb['indep_rcb_clean_n']} ({bb['indep_rcb_clean_pct']:.2f}%)`** (`{bb['indep_rcb_all_recovered']}/{bb['indep_rcb_all_n']}`, `{bb['indep_rcb_all_pct']:.2f}%` incl. `HH Per`)",
+        f"- **Independent VSX `RCB` recovery (all `99`):** **`{bb['indep_rcb_all_recovered']}/{bb['indep_rcb_all_n']} ({bb['indep_rcb_all_pct']:.2f}%)`** | **excl. `HH Per` (`98`):** **`{bb['indep_rcb_clean_recovered']}/{bb['indep_rcb_clean_n']} ({bb['indep_rcb_clean_pct']:.2f}%)`**",
         f"- **Confirmed non-LPV impostors rejected (`SN II`, `SN Ib`, `N`, `NA`, `NA:`, `YSO`, `SR|YSO`, `ROT`, `GCAS:`, `*`):** **`{bb['impostors_non_lpv_rejected']}/{bb['impostors_non_lpv_n']} ({bb['impostors_non_lpv_pct']:.2f}%)`**",
         f"- **Mira / SR / LPV contaminants rejected (`neo_ls_r2 >= 0.82` / mild dust / low range):** **`{bb['miras_lpv_rejected']}/{bb['miras_lpv_n']} ({bb['miras_lpv_pct']:.2f}%)`**",
         f"- **Combined non-RCB rejection:** **`{bb['all_non_rcb_rejected']}/{bb['all_non_rcb_n']} ({bb['all_non_rcb_pct']:.2f}%)`**",
+        f"- **`DYPer / RVB` ambiguous cousins (excluded from binary impostor headline):** `{dyper_fb['blind_rcb_like']}/{dyper_fb['n']}` RCB-like vs. `{dyper_fb['blind_rejected']}/{dyper_fb['n']}` diverted — spectroscopy required to separate cool carbon cousins from true RCBs.",
+        "",
+        f"## Unvetted Strong RCB Candidates by ZTF Coverage (`{summary.get('n_unvetted_strong_rcb_discoveries', 0)}` total: `{summary.get('n_unvetted_strong_with_ztf', 0)}` with ZTF, `{summary.get('n_unvetted_strong_no_ztf', 0)}` no-ZTF southern/outside footprint)",
+        "| Gaia DR3 `source_id` | Region | `Dec` | `n_ztf_tot` (`zg`/`zr`) | `has_ztf_coverage` | `W1-W2` | `dW1` | VSX Provenance |",
+        "|---|---|---:|---:|---|---:|---:|---|",
+    ])
+    for sid in summary.get("unvetted_strong_rcb_ids", []):
+        rr = df[df["source_id"] == sid]
+        if not rr.empty:
+            r0 = rr.iloc[0]
+            ng = int(pd.to_numeric(r0.get("n_ztf_g"), errors="coerce") or 0)
+            nr = int(pd.to_numeric(r0.get("n_ztf_r"), errors="coerce") or 0)
+            nt = int(pd.to_numeric(r0.get("n_ztf_tot"), errors="coerce") or 0)
+            hzc = "Yes" if str(r0.get("has_ztf_coverage", "")).strip().lower() in ("true", "1", "1.0") else "No"
+            w12s = f"{float(r0['w1_w2']):.2f}" if pd.notna(r0.get("w1_w2")) else "—"
+            dw1s = f"{float(r0['neo_w1_range']):.2f}" if pd.notna(r0.get("neo_w1_range")) else "—"
+            lines.append(
+                f"| `{sid}` | `{r0['sky_region']}` | {float(r0['dec']):+.2f}° | {nt} ({ng}/{nr}) | {hzc} | {w12s} | {dw1s} | `{r0['vsx_provenance']}` |"
+            )
+
+    lines.extend([
         "",
         "## Complete Audit of All 11 `VSX_GAIA_AUTO` Auto-Copies",
         f"Breakdown: `{auto_audit['final_buckets']}`",

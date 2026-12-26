@@ -1,4 +1,4 @@
-# Complete All-Sky Multi-Survey Audit of Gaia DR3 ML R Coronae Borealis Candidates (v1.0)
+# Complete All-Sky Multi-Survey Audit of Gaia DR3 ML R Coronae Borealis Candidates (v1.1)
 
 Audits all **153** all-sky `gaiadr3.vari_classifier_result` (`best_class_name = 'RCB'`) candidates across Gaia DR3 (+ `<=30"` neighbors), AllWISE + 2MASS (Harvard VizieR `II/328/allwise`), 10.5-year NEOWISE-R (`sep <= 3.0"` per exposure, W2 upper-limit safe, sub-Nyquist LS on `[366, 1000] d`), unclipped ZTF DR (`dec > -28°`, diurnal alias-masked LS), Tisserand et al. (2020, 2022), and Harvard VizieR AAVSO VSX.
 

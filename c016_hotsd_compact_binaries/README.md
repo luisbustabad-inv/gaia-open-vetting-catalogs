@@ -21,7 +21,8 @@ Complete, reproducible, unit-tested open-data time-domain audit of **all `5,226`
 | `QUIET_OR_LOW_ZTF_HOT_SUBDWARF` | 4,032 | **4,031** | 77.13% |
 
 - **Spectroscopist follow-up yield:** **`110`** clean discoveries **absent from independent AAVSO VSX** (`3` ultra-compact `sdB+WD`, `43` `HW Vir`/2×/reflection, `64` `sdBV`/periodic rotators), delivered in [`data/processed/c016_spectroscopist_tap_in_targets.csv`](data/processed/c016_spectroscopist_tap_in_targets.csv) with Palomar mid-exposure **`BJD_TDB`** primary-minimum ephemerides, 6-year split-half phase drift **`dφ`**, and predicted RV semi-amplitude **`K1`**.
-- **GW merger quantities (`tau_GW`, `f_GW`, `merges_within_hubble`):** Computed **exclusively** for the **`5`** pure ellipsoidal `ULTRACOMPACT_SDB_WD` candidates (`3` absent from independent VSX; all `5` merge within `< 13.8 Gyr` under canonical `0.47 + 0.55 M☉` masses). **`0`** `HW_VIR_ECLIPSER_OR_REFLECTION_BINARY` rows carry `merges_within_hubble=True`.
+- **GW merger quantities (`tau_gw_myr`, `tau_gw_detached_hyp_myr`, `gw_evolution_regime`, `lisa_fgw_mhz`, `merges_within_hubble`):** Computed **exclusively** for the **`5`** pure ellipsoidal `ULTRACOMPACT_SDB_WD` candidates (`3` absent from independent VSX): **`4` detached candidates merge within `< 13.8 Gyr`** (`3` unlisted) under canonical `0.47 + 0.55 M☉` masses (`m1_assumed_msun` / `m2_assumed_msun`), while the Roche-filling LISA verification binary **`ZTF J213056.71+442046.5`** is separated as `gw_evolution_regime = MASS_TRANSFER_ROCHE_FILLING` (`tau_gw_myr = NaN`, `tau_gw_detached_hyp_myr = 12.4 Myr`, `merges_within_hubble = False`). **`0`** `HW_VIR_ECLIPSER_OR_REFLECTION_BINARY` rows carry `merges_within_hubble=True`.
+- **Trap #21 & audit provenance (`v1.1`):** All `BJD_TDB` ephemerides convert SNAD mid-exposure `HMJD_UTC` directly via `hmjd_utc_to_bjd_tdb` (eliminating the double-applied heliocentric Roemer delay), and `data/processed/c016_v1_0_to_v1_1_transitions.csv` logs every `v1.0 → v1.1` transition.
 - **Blind benchmark (`CLEAN`, `n_ztf ≥ 30`):**
   - **Independent VSX `HW Vir / EA / EB / ELL` category recovery:** **`41/67` (61.2%)** in binary buckets (**`43/67 = 64.2%`** any variable).
   - **Independent VSX exact `1×` binary period match (`|ΔP|/P ≤ 2%`, all B1+B2 binaries):** **`42/49` (85.7%)** exact `1×` (up from `36/53 = 67.9%` in `v1.0`; **`4`** symmetric `P/2` or `2P` cases remain!).
@@ -34,7 +35,7 @@ Complete, reproducible, unit-tested open-data time-domain audit of **all `5,226`
 ## Highlighted Targets & Verified Caveats (`v1.1`)
 
 ### Recovered Known Benchmarks
-- **`ZTF J213056.71+442046.5`** (`1970951356755394688`, `G = 15.44`, `He-sdOB+WD`): Famous **`39.34 min` LISA verification binary** (`P_orb = 0.027320 d`, `τ_GW = 12.4 Myr`, `f_GW = 0.847 mHz`, `K1 ≈ 332 km/s`).
+- **`ZTF J213056.71+442046.5`** (`1970951356755394688`, `G = 15.44`, `He-sdOB+WD`): Famous **`39.34 min` Roche-filling LISA verification binary** (`P_orb = 0.027320 d`, `gw_evolution_regime = MASS_TRANSFER_ROCHE_FILLING`, `tau_gw_myr = NaN`, `tau_gw_detached_hyp_myr = 12.4 Myr`, `merges_within_hubble = False`, `f_GW = 0.847 mHz`, `K1 ≈ 332 km/s`).
 - **`PTF1 J082340.04+081936.5`** (`599294211494840704`, `G = 14.68`, `sdB+WD`, absent from VSX): Known Kupfer+2017 `87.50 min` ellipsoidal `sdB+WD` (`P_orb = 0.060762 d`, `τ_GW = 104.7 Myr`).
 - **`LAMOST J054217.00+124950.5`** (`3340527779312131584`, `G = 16.80`, `sdB`): Known `ZTF J0542+1249` `67.17 min` eclipsing `sdB`.
 - **`KPD 2215+5037`**, **`HZ 22`**, **`LAMOST J072455.74+125300.2`**, **`J282.4644-13.6762`**, **`PG 1039-118`**: All **`5`** recovered at exact **`1×`** literature periods in `v1.1` (`0.30783 d`, `0.57371 d`, `0.09982 d`, `0.19795 d`, `0.10751 d`).
@@ -88,4 +89,4 @@ df = pd.read_csv(
 ## Licensing
 
 - **Data, tables, reports, and figures:** **CC-BY 4.0**
-- **Code & unit tests (`27` offline tests in `tests/test_hotsd_math.py`):** **MIT License** — © 2026 Luis Bustabad Alonso.
+- **Code & unit tests (`28` offline tests in `tests/test_hotsd_math.py`):** **MIT License** — © 2026 Luis Bustabad Alonso.

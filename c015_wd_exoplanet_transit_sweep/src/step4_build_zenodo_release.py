@@ -140,6 +140,7 @@ def main() -> None:
         C15_DIR / "data" / "processed" / "c015_top_exoplanet_and_longp_candidates.csv",
         C15_DIR / "data" / "processed" / "c015_candidates_master.csv",
         C15_DIR / "data" / "processed" / "c015_clean_discoveries.csv",
+        C15_DIR / "data" / "processed" / "c015_v1_0_to_v1_1_transitions.csv",
         C15_DIR / "reports" / "c015_phase2_summary.json",
         C15_DIR / "reports" / "c015_final_report.md",
         C15_DIR / "figures" / "fig1_c015_5bucket_and_traps.png",
@@ -158,6 +159,8 @@ def main() -> None:
         meta_path,
     ]
     existing = [p for p in files_to_pack if p.exists()]
+    for stale in REL_DIR.glob("*_v1.0.*"):
+        stale.unlink()
     manifest_lines = [f"{_sha256_file(p)}  {p.relative_to(C15_DIR).as_posix()}" for p in existing]
     manifest_path = REL_DIR / "MANIFEST_SHA256.txt"
     manifest_path.write_text("\n".join(manifest_lines) + "\n", encoding="utf-8")

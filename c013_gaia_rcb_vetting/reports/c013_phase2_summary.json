@@ -104,6 +104,21 @@
     "5845550927709092352",
     "5963691390536273536"
   ],
+  "n_unvetted_strong_with_ztf": 3,
+  "n_unvetted_strong_no_ztf": 5,
+  "n_unvetted_strong_dualband_ztf": 2,
+  "unvetted_strong_with_ztf_ids": [
+    "4103018546131501184",
+    "2083760150252527104",
+    "4110411314342811776"
+  ],
+  "unvetted_strong_no_ztf_ids": [
+    "5283115923663063808",
+    "5962697118452441088",
+    "5958492040579687168",
+    "5845550927709092352",
+    "5963691390536273536"
+  ],
   "n_gaia_nbr_6arcsec_blends": 120,
   "n_tisserand2020_matches": 43,
   "n_tisserand2022_matches": 2

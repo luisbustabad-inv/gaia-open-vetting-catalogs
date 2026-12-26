@@ -81,8 +81,8 @@
   "n_vsx_cv_hygiene_moved": 6,
   "n_vsx_classical_hygiene_moved": 8,
   "n_orb_aliases_resolved": 2477,
-  "n_sub_bls_submultiples_resolved": 123,
-  "n_sub_bls_doubled_2x": 46,
+  "n_sub_bls_submultiples_resolved": 90,
+  "n_sub_bls_doubled_2x": 79,
   "n_sub_bls_alias_tiebroken": 2,
   "n_long_bls_submultiples_resolved": 112,
   "n_puls_band_edge_blanked": 0,
@@ -147,7 +147,7 @@
       "vsx_name": "Gaia DR3 4470568614447387776",
       "vsx_type": "E",
       "vsx_period_min": 17986.32,
-      "gw_evolution_regime": "DETACHED_HYPOTHESIS"
+      "gw_evolution_regime": "DETACHED_POINT_MASS_GW_HYPOTHESIS"
     },
     {
       "source_id": "1988156068027106304",
@@ -318,5 +318,5 @@
       "tau_gw_myr": null
     }
   },
-  "elapsed_sec": 161.2
+  "elapsed_sec": 463.7
 }

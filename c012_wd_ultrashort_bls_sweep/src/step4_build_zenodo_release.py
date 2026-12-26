@@ -1,4 +1,4 @@
-"""Step 4 (Color #12): Build SHA-256 verified Zenodo release ZIP and metadata JSON.
+"""Step 4 (Color #12): Build SHA-256 verified Zenodo release ZIP and metadata JSON (v1.1).
 
 Author: Bustabad Alonso, Luis (ORCID: 0009-0007-7015-0353)
 """
@@ -12,7 +12,7 @@ import zipfile
 
 C12_DIR = Path(__file__).resolve().parents[1]
 REL_DIR = C12_DIR / "zenodo_release"
-ZIP_NAME = "gaia_dr3_200pc_wd_ultrashort_bls_v1.0.zip"
+ZIP_NAME = "gaia_dr3_200pc_wd_ultrashort_bls_v1.1.zip"
 
 
 def _sha256_file(path: Path) -> str:
@@ -34,12 +34,14 @@ def _md5_file(path: Path) -> str:
 
 
 def main() -> None:
-    """Assemble ``gaia_dr3_200pc_wd_ultrashort_bls_v1.0.zip`` with manifest and metadata."""
+    """Assemble ``gaia_dr3_200pc_wd_ultrashort_bls_v1.1.zip`` with manifest and metadata."""
     REL_DIR.mkdir(parents=True, exist_ok=True)
+    for stale in REL_DIR.glob("*_v1.0.*"):
+        stale.unlink()
     p2 = json.loads((C12_DIR / "reports" / "c012_phase2_summary.json").read_text(encoding="utf-8"))
 
     rel_readme = [
-        "# Blind Ultra-Short BLS/RFFT/LS Sweep of 0–200 pc Gaia DR3 White Dwarfs (v1.0)",
+        "# Blind Ultra-Short BLS/RFFT/LS Sweep of 0–200 pc Gaia DR3 White Dwarfs (v1.1)",
         "",
         f"Searched **{p2['n_total_searched']:,}** cached Gaia DR3 white dwarfs within 200 pc (`n_ztf >= 60`) across three homoscedastic period-finding engines (1-min harmonic RFFT + dense ultra-short Cython BLS + fast-NFFT high-freq Lomb–Scargle).",
         "",
@@ -51,10 +53,10 @@ def main() -> None:
     bc = p2["final_bucket_counts"]
     meta = {
         "metadata": {
-            "title": "Blind Sub-Day & Ultra-Short-Period BLS, Harmonic-RFFT, and Lomb-Scargle Sweep of 0-200 pc Gaia DR3 White Dwarfs in ZTF DR (v1.0)",
+            "title": "Blind Sub-Day & Ultra-Short-Period BLS, Harmonic-RFFT, and Lomb-Scargle Sweep of 0-200 pc Gaia DR3 White Dwarfs in ZTF DR (v1.1)",
             "upload_type": "dataset",
-            "version": "1.0",
-            "publication_date": "2026-12-23",
+            "version": "1.1",
+            "publication_date": "2026-12-26",
             "description": (
                 f"Reproducible open-data catalog from a 100% local three-engine blind search for sub-day and ultra-short-period white dwarf eclipses, "
                 f"planetary transits, and short-period pulsators/rotators (P = 2 min to 24 h; Engine 2 dense BLS 105,000 periods on 5 min-3 h, "
@@ -67,7 +69,9 @@ def main() -> None:
                 f"{bc.get('CANDIDATE_SHALLOW_TRANSIT_OR_ECLIPSER', 0)} candidate shallow transits/eclipsers, "
                 f"{bc.get('CONFIRMED_SHORT_PERIOD_PULSATOR_OR_ELLIPSOIDAL', 0)} ironclad short-period pulsators/rotators (Baluev FAP < 1e-6), "
                 f"{bc.get('FALSE_POSITIVE_ALIAS_BLEND_OR_SINGLE_NIGHT', 0)} rejected aliases/blends/FAP/single-night FPs, and "
-                f"{bc.get('QUIET_NO_ULTRASHORT_DETECTION', 0)} quiet WDs ({p2['n_rescued_from_prev_quiet']} clean detections rescued from prior QUIET WDs)."
+                f"{bc.get('QUIET_NO_ULTRASHORT_DETECTION', 0)} quiet WDs ({p2['n_rescued_from_prev_quiet']} clean detections rescued from prior QUIET WDs). "
+                f"v1.1 adds c012_selection_provenance.json and passes_c008_v1_0_strict_adql flags ({p2.get('n_fail_c008_v1_0_strict_adql', 265)} query-sensitive c008 rows), "
+                "documents ZTFJ0301+5739 (461065632581058816, SDE=7.315<8.5), SDSS J142430.40+440559.2 (2x degeneracy), WDJ084055.72+130329.58 (half-series watch), and confirms step6 uses IRSA ZTF DR (not SNAD)."
             ),
             "creators": [
                 {
@@ -109,12 +113,13 @@ def main() -> None:
             ],
         }
     }
-    meta_path = REL_DIR / "zenodo_metadata_v1.0.json"
-    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    meta_path = REL_DIR / "zenodo_metadata_v1.1.json"
+    meta_path.write_text(json.dumps(meta, indent=2, allow_nan=False), encoding="utf-8")
 
     files_to_pack = [
         C12_DIR / "README.md",
         C12_DIR / "data" / "processed" / "phase1_summary.json",
+        C12_DIR / "data" / "processed" / "c012_selection_provenance.json",
         C12_DIR / "data" / "processed" / "c012_full_48k_metrics.csv",
         C12_DIR / "data" / "processed" / "c012_candidates_master.csv",
         C12_DIR / "data" / "processed" / "c012_top_ultrashort_candidates.csv",

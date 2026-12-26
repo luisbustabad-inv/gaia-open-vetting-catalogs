@@ -422,7 +422,7 @@ def write_report(df: pd.DataFrame, p1: dict[str, Any], p2: dict[str, Any]) -> No
     n_tot = p2["n_total"]
 
     lines = [
-        "# Color #14 — Complete All-Sky Multi-Survey Audit of Gaia DR3 ML Variable White Dwarf (`WD`) Candidates (`v1.0`)",
+        "# Color #14 — Complete All-Sky Multi-Survey Audit of Gaia DR3 ML Variable White Dwarf (`WD`) Candidates (`v1.1`)",
         "",
         "**Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))",
         "",
@@ -446,6 +446,21 @@ def write_report(df: pd.DataFrame, p1: dict[str, Any], p2: dict[str, Any]) -> No
         f"- **Independent VSX `ZZ*` (`ZZ`, `ZZA`, `ZZB`, `ZZO`) pulsator recovery:** **`{bb['indep_zz_puls_recovered']}/{bb['indep_zz_n']} ({bb['indep_zz_puls_pct']:.2f}%)`** (any ZTF variability: **`{bb['indep_zz_var_recovered']}/{bb['indep_zz_n']} ({bb['indep_zz_var_pct']:.2f}%)`**)",
         f"- **Independent VSX WD Binary / CV / Rotator / `DSCT` recovery:** **`{bb['indep_orb_cv_rot_dsct_recovered']}/{bb['indep_orb_cv_rot_dsct_n']} ({bb['indep_orb_cv_rot_dsct_pct']:.2f}%)`** orbital/CV/BLS/ultra-rapid (any ZTF variability: **`{bb['indep_orb_cv_rot_dsct_var_recovered']}/{bb['indep_orb_cv_rot_dsct_n']} ({bb['indep_orb_cv_rot_dsct_var_pct']:.2f}%)`**)",
         f"- **Geier+20 Confirmed Hot Subdwarfs rejected (`LUMINOUS_NON_WD`):** **`{bb['geier20_hotsd_rejected']}/{bb['geier20_hotsd_n']} ({bb['geier20_hotsd_pct']:.2f}%)`**",
+        "",
+        "### Guidry+21 Breakdown by Subtype (Clean, `n_ZTF ≥ 30`)",
+        "| `guidry21_class` | `N` | Coherent | Strip Multimode | Pulsator-Class Total | Orbital/CV | Off-Strip Unres. | Flat |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
+    ])
+    for st_k, st_d in bb.get("guidry21_by_subtype", {}).items():
+        n_s = sum(st_d.values())
+        coh_s = st_d.get("BLIND_COHERENT_PULSATOR", 0)
+        mm_s = st_d.get("BLIND_STRIP_MULTIMODE_PULSATOR", 0)
+        orb_s = st_d.get("BLIND_ORBITAL_ECL_ROT_OR_CV", 0)
+        off_s = st_d.get("BLIND_OFFSTRIP_VAR_UNRESOLVED", 0)
+        fl_s = st_d.get("BLIND_FLAT_NON_VARIABLE", 0)
+        lines.append(f"| `{st_k}` | {n_s} | {coh_s} | {mm_s} | **{coh_s + mm_s}/{n_s}** | {orb_s} | {off_s} | {fl_s} |")
+
+    lines.extend([
         "",
         "## Dual-Regime Time-Series Protocol (Post-Audit)",
         "- **Non-overlapping bands:** Regime A orbital/rotational/BLS strictly `0.2–48.0 c/d` (`P ≥ 1800 s`); Regime B high-frequency strictly `48.05–720.0 c/d` (`P = 120–1798 s`).",
@@ -476,7 +491,7 @@ def write_report(df: pd.DataFrame, p1: dict[str, Any], p2: dict[str, Any]) -> No
         f"## Unvetted Ultra-Rapid (`< 30 min`) Off-Strip WD Rotator / Compact Binary Candidates (`{uv['n_unvetted_ultrarapid_offstrip']}` total)",
         "Coherent multi-night `< 30 min` signals (`log₁₀(FAP) ≤ -6`, `LONO ≤ -6`) located **outside** the DAV/DBV/GW Vir instability strips (e.g., cool magnetic WD rotators or ultra-compact double-WD binaries). Routed cleanly to `CONFIRMED_OR_STRONG_WD_BINARY_ROTATOR_OR_CV` to keep the pulsator bucket pure.",
         "",
-        "| Gaia DR3 `source_id` | `G` | `M_G` | `Teff_H` (K) | SDSS | `P` (s) | `amp` | `log₁₀(FAP)` | `LONO` | `χ²_trim` | Color #12 |",
+        "| Gaia DR3 `source_id` | `G` | `M_G` | `Teff_H` (K) | SDSS | `P` (s) | `amp` | `log₁₀(FAP)` | `LONO` | `χ²_trim` | Color #12 Reconciliation |",
         "|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---|",
     ])
     for r in uv["ultrarapid_offstrip_rows"]:
@@ -490,6 +505,8 @@ def write_report(df: pd.DataFrame, p1: dict[str, Any], p2: dict[str, Any]) -> No
             f"{r['ztf_puls_period_s']:.1f} | {r['ztf_puls_amp_mag']:.3f} | {r['ztf_puls_log10_fap']:.1f} | "
             f"{lono_s} | {r['ztf_chi2_trim_comb']:.2f} | {c12_s} |"
         )
+    lines.append("")
+    lines.append("> **Color #12 reconciliation (`c012_reconciliation_note` column):** Explicit reconciliation notes are recorded in `color14_ml_wd_master.csv` for all 4 off-strip rapid signals (`6844375121726139520` `637.71 s` & `3161618477052648192` `1,733.58 s` concordant `PULS_OR_ELL`, `3302538209462061696` `1,747.99 s` concordant `TRANSIT_CAND`, `3598424931753893888` `884.73 s` `c012` FP vs `c014` LONO-clean).")
 
     lines.extend([
         "",

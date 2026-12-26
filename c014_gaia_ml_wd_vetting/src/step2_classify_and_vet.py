@@ -95,11 +95,19 @@ def main() -> None:
         c12 = pd.read_csv(C012_MASTER_CSV, usecols=["source_id", "final_bucket"], dtype={"source_id": str})
         c12_map = dict(zip(c12["source_id"], c12["final_bucket"]))
 
+    c12_recon_notes = {
+        "6844375121726139520": "CONCORDANT_IN_C012: 637.71 s signal confirmed in c012 as CONFIRMED_SHORT_PERIOD_PULSATOR_OR_ELLIPSOIDAL (off-strip rotator/DWD).",
+        "3598424931753893888": "C012_FP_vs_C014_LONO_CLEAN: 884.73 s signal flagged FALSE_POSITIVE_ALIAS_BLEND_OR_SINGLE_NIGHT in c012; passes c014 Regime-B LONO.",
+        "3161618477052648192": "CONCORDANT_IN_C012: 1733.58 s signal confirmed in c012 as CONFIRMED_SHORT_PERIOD_PULSATOR_OR_ELLIPSOIDAL.",
+        "3302538209462061696": "CONCORDANT_C012_TRANSIT_CAND: 1747.99 s signal labeled CANDIDATE_SHALLOW_TRANSIT_OR_ECLIPSER in c012 (off-strip compact binary/rotator).",
+    }
+
     extra = pd.DataFrame({
         "final_bucket": final_buckets,
         "blind_class": blind_classes,
         "decision_reason": reasons,
         "c012_bucket": [c12_map.get(sid, "") for sid in df["source_id"].astype(str)],
+        "c012_reconciliation_note": [c12_recon_notes.get(sid, "") for sid in df["source_id"].astype(str)],
     })
     df = pd.concat([df.reset_index(drop=True), extra], axis=1)
 
@@ -119,6 +127,11 @@ def main() -> None:
     g21_mm_rec = int((g21_gt["blind_class"] == "BLIND_STRIP_MULTIMODE_PULSATOR").sum())
     g21_puls_rec = g21_coh_rec + g21_mm_rec
     g21_var_rec = int((g21_gt["blind_class"] != "BLIND_FLAT_NON_VARIABLE").sum())
+    g21_ct = pd.crosstab(g21_gt["guidry21_class"].fillna("NONE"), g21_gt["blind_class"])
+    guidry21_by_subtype: dict[str, dict[str, int]] = {
+        str(k): {str(col): int(g21_ct.loc[k, col]) for col in g21_ct.columns if int(g21_ct.loc[k, col]) > 0}
+        for k in g21_ct.index
+    }
 
     zz_gt = df[clean_z & indep_m & vt_u.isin(["ZZA", "ZZB", "ZZ", "ZZO"])]
     zz_puls_rec = int(zz_gt["blind_class"].isin(["BLIND_COHERENT_PULSATOR", "BLIND_STRIP_MULTIMODE_PULSATOR"]).sum())
@@ -202,6 +215,7 @@ def main() -> None:
             "guidry21_puls_pct": round(100.0 * g21_puls_rec / max(len(g21_gt), 1), 2),
             "guidry21_var_recovered": g21_var_rec,
             "guidry21_var_pct": round(100.0 * g21_var_rec / max(len(g21_gt), 1), 2),
+            "guidry21_by_subtype": guidry21_by_subtype,
             "indep_zz_n": int(len(zz_gt)),
             "indep_zz_puls_recovered": zz_puls_rec,
             "indep_zz_puls_pct": round(100.0 * zz_puls_rec / max(len(zz_gt), 1), 2),

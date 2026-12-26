@@ -145,5 +145,7 @@
       "snr_lono": 751.99,
       "final_bucket": "CONFIRMED_OR_STRONG_ULTRASHORT_ECLIPSER"
     }
-  ]
+  ],
+  "n_fail_c008_v1_0_strict_adql": 265,
+  "n_c012_ztfj0301_sde_miss": 1
 }

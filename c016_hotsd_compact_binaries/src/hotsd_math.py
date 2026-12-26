@@ -20,8 +20,11 @@ import math
 import re
 from typing import Any
 
+import astropy.units as u
 import numpy as np
 import pandas as pd
+from astropy.coordinates import EarthLocation, SkyCoord
+from astropy.time import Time
 from astropy.timeseries import BoxLeastSquares, LombScargle
 
 DAYS_PER_JULIAN_YEAR = 365.25
@@ -31,6 +34,28 @@ ZTF_MEAN_EPOCH_MJD = 59215.0
 SIDEREAL_FREQ_INV_DAY = 1.002737909350795
 SYNODIC_MONTH_D = 29.530588
 SAFE_NA_VALUES = ["", "null", "NULL", "nan", "NaN"]
+PALOMAR_LOC = EarthLocation.of_site("Palomar")
+
+
+def hmjd_utc_to_bjd_tdb(hmjd_utc: Any, ra_deg: float, dec_deg: float) -> Any:
+    """Convert SNAD mid-exposure HMJD_UTC (``HJD_UTC - 2400000.5``) to exact ``BJD_TDB`` (Trap #21)."""
+    was_scalar = np.ndim(hmjd_utc) == 0
+    arr = np.atleast_1d(np.asarray(hmjd_utc, dtype=np.float64))
+    if arr.size == 0 or not (math.isfinite(ra_deg) and math.isfinite(dec_deg)):
+        return float("nan") if was_scalar else np.full_like(arr, np.nan)
+    ok = np.isfinite(arr)
+    out = np.full(arr.shape, np.nan, dtype=np.float64)
+    if not np.any(ok):
+        return float("nan") if was_scalar else out
+    sc = SkyCoord(ra=float(ra_deg) * u.deg, dec=float(dec_deg) * u.deg, frame="icrs")
+    tm_approx = Time(arr[ok], format="mjd", scale="utc", location=PALOMAR_LOC)
+    ltt_helio0 = tm_approx.light_travel_time(sc, kind="heliocentric").to_value(u.day)
+    tm_obs0 = Time(arr[ok] - ltt_helio0, format="mjd", scale="utc", location=PALOMAR_LOC)
+    ltt_helio1 = tm_obs0.light_travel_time(sc, kind="heliocentric").to_value(u.day)
+    tm_obs = Time(arr[ok] - ltt_helio1, format="mjd", scale="utc", location=PALOMAR_LOC)
+    ltt_bary = tm_obs.light_travel_time(sc, kind="barycentric").to_value(u.day)
+    out[ok] = tm_obs.tdb.jd + ltt_bary
+    return float(out[0]) if was_scalar else out
 
 # SI physical constants for Kepler + Peters (1964) GW merger timescale.
 _G_SI = 6.67430e-11

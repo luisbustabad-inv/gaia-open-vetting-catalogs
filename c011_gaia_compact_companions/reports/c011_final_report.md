@@ -1,4 +1,4 @@
-# Color #11 — Complete ZTF DR & Multi-Survey Audit of Gaia DR3 Compact Companion Candidates (`I/358/vcc`, v1.0)
+# Color #11 — Complete ZTF DR & Multi-Survey Audit of Gaia DR3 Compact Companion Candidates (`I/358/vcc`, v1.1)
 
 **Author:** Bustabad Alonso, Luis (`ORCID: 0009-0007-7015-0353`)  
 **Repository:** `gaia-open-vetting-catalogs` (`c011_gaia_compact_companions/`)  
@@ -23,6 +23,15 @@ Blind validation against independent AAVSO VSX contaminants (`EW/EA/EB`, pulsato
 ### Physical Degeneracy Caveat (Photometry vs. RV Spectroscopy)
 In the blind VSX confusion matrix, **`304`** independent `EW/EA/EB` binaries still pass the pure-Fourier `CLEAN_ELLIPSOIDAL` filter because **low-inclination contact binaries (`EW`)** produce smooth, nearly sinusoidal, achromatic double-humped light curves indistinguishable from tidal ellipsoidal binaries from photometry alone. Therefore, `STRONG_COMPACT_COMPANION_CANDIDATE` should be treated as a **clean photometric shortlist for radial-velocity (RV) spectroscopic follow-up**, not proof of a dark compact object.
 
+### Post-Blind External RV Benchmark: Nagarajan et al. (2023, `arXiv:2304.07324v3`)
+Cross-matching the 14 spectroscopic RV follow-up targets from Nagarajan et al. (2023) **post-blind** (zero label leakage into `blind_bucket` or `final_bucket`; raw table bundled in `data/raw/nagarajan2023_rv_14.csv`):
+- **Diverted from Bucket 1 before RV follow-up:** **`13/14`** (`7` `LIKELY_ECLIPSING_BINARY_EW_EA_EB` + `6` `FALSE_POSITIVE_FLAT_BLEND_OR_ARTIFACT`).
+- **Sole Bucket-1 survivor:** `4305376170746099584` (`P_orb = 0.409171 d`, `K ~ 17±9 km/s`, `ORDINARY_BINARY_LOW_K_CONTAMINANT_CONTROL`), illustrating why RV spectroscopy remains mandatory even after clean photometric filtering.
+- **Notable unlisted `NOT_IN_VSX` candidate:** `2058218735682780800` (`P_orb = 0.432282 d`, `G = 17.73`, `Mratio_min = 0.78`, `R² = 0.49`, `STRONG_COMPACT_COMPANION_CANDIDATE`).
+
+### Timing Provenance Note (Trap #21)
+Raw ZTF DR light curves are fetched via SNAD API (`"mjd"` = mid-exposure `HMJD_UTC`, not Palomar topocentric `MJD_UTC`). Color #11 does **not** publish `BJD_TDB` eclipse ephemerides; its 4-harmonic Fourier fitting and 6-year phase-stability diagnostics are relative to `P_orb` (`<= 0.0057 d` annual Roemer modulation is negligible compared to orbital stability gates).
+
 ---
 
 ## Resumen en Español
@@ -31,7 +40,7 @@ El catálogo oficial **`vari_compact_companion`** de Gaia DR3 reúne **`6,306`**
 
 Aquí auditamos **el 100% de las `3,178` visibles desde ZTF** con **4 armónicos de Fourier**, **estabilidad en 6 años**, **razón cromática `zg/zr`**, **máscara de alias diurnos/racionales** (incl. `10/3 c/d`), vecinos **`≤ 30″`**, **AllWISE**, **GALEX AIS** y **AAVSO VSX** — separando **`177` candidatas elipsoidales limpias** listas para seguimiento de velocidad radial (rechazando el **`1330/1657 (80.27%)`** de los contaminantes conocidos de VSX en prueba ciega).
 
-*Nota de transparencia:* `rv_amplitude_robust` de Gaia DR3 es `0/3,178` porque solo se publica para estrellas más brillantes (`G_RVS <= 12.0`); las capas opcionales de NOIRLab TAP (`DESI DR1`, `LS DR10`) no estuvieron accesibles durante la ingesta `v1.0` (`noirlab_available: false`) y quedan como `NaN`. Asimismo, **`304`** binarias `EW/EA/EB` de baja inclinación pasan el filtro puramente fotométrico por degeneración física con ondas sinusoidales elipsoidales.
+*Nota de transparencia (`v1.1`):* `rv_amplitude_robust` de Gaia DR3 es `0/3,178` porque solo se publica para estrellas más brillantes (`G_RVS <= 12.0`); las capas opcionales de NOIRLab TAP (`DESI DR1`, `LS DR10`) no estuvieron accesibles durante la ingesta (`noirlab_available: false`) y quedan como `NaN`. Asimismo, **`304`** binarias `EW/EA/EB` de baja inclinación pasan el filtro puramente fotométrico por degeneración física. En el benchmark externo post-ciego de **Nagarajan et al. (2023, `arXiv:2304.07324v3`)**, **`13/14`** objetivos ordinarios se desviaron antes de la espectroscopía RV (solo sobrevive ``4305376170746099584``, de baja amplitud `K ~ 17±9 km/s`), y se destaca la candidata no listada `2058218735682780800` (`P = 0.432282 d`, `NOT_IN_VSX`).
 
 ---
 

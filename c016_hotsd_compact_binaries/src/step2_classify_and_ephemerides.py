@@ -50,6 +50,7 @@ from hotsd_math import (
     compute_bls_permutation_fap,
     compute_sdb_wd_physics,
     fit_two_harmonic_orbit,
+    hmjd_utc_to_bjd_tdb,
     is_culpan_sdb_wd,
     is_orbital_alias,
     is_pn_central_star,
@@ -93,15 +94,12 @@ def _clean_s(val: Any) -> str:
     return "" if s.lower() == "nan" else s
 
 
-def _mjd_to_bjd_tdb(mjd_utc: float, ra_deg: float, dec_deg: float) -> float:
-    """Convert a Palomar mid-exposure MJD (UTC) timestamp to exact BJD_TDB."""
-    if not (math.isfinite(mjd_utc) and math.isfinite(ra_deg) and math.isfinite(dec_deg)):
+def _mjd_to_bjd_tdb(hmjd_utc: float, ra_deg: float, dec_deg: float) -> float:
+    """Convert SNAD ZTF mid-exposure HMJD_UTC to exact BJD_TDB (Trap #21 fix)."""
+    if not (math.isfinite(hmjd_utc) and math.isfinite(ra_deg) and math.isfinite(dec_deg)):
         return float("nan")
     try:
-        tm = Time(float(mjd_utc), format="mjd", scale="utc", location=PALOMAR_LOC)
-        sc = SkyCoord(ra=float(ra_deg) * u.deg, dec=float(dec_deg) * u.deg, frame="icrs")
-        ltt = tm.light_travel_time(sc, kind="barycentric")
-        return float((tm.tdb + ltt).jd)
+        return float(hmjd_utc_to_bjd_tdb(hmjd_utc, ra_deg, dec_deg))
     except Exception:
         return float("nan")
 
@@ -206,7 +204,8 @@ def main() -> None:
 
     fb_l, bc_l, rsn_l = [], [], []
     p_best_l, t0_mjd_l, t0_bjd_l, dphi_l = [], [], [], []
-    a_rsun_l, k1_l, tau_gw_l, lisa_l, hubble_l = [], [], [], [], []
+    a_rsun_l, k1_l, tau_gw_l, tau_gw_hyp_l, lisa_l, hubble_l = [], [], [], [], [], []
+    m1_ass_l, m2_ass_l, gw_reg_l = [], [], []
     alias_res_l, bls_sub_k_l, bls_perm_l = [], [], []
     spec_comp_l, spec_rec_l, comp_note_l = [], [], []
     phase1_sync_updates: list[tuple[int, dict[str, Any]]] = []
@@ -487,12 +486,32 @@ def main() -> None:
             phys = compute_sdb_wd_physics(p_use, m1_msun=0.47, m2_msun=m2_def, incl_deg=60.0)
             a_rsun_l.append(phys["a_rsun"])
             k1_l.append(phys["k1_pred_kms"])
-            # v1.1 fix: compute Peters (1964) GW merger timescale & LISA f_GW ONLY for BUCKET_ULTRACOMPACT_SDB_WD!
+            # v1.1 fix: separate Roche-filling mass-transferring sdB+WD (e.g. ZTF J2130+4420) from detached Peters GW mergers!
+            nm_u = _clean_s(r.get("name")).upper()
+            vn_u = _clean_s(r.get("vsx_name")).upper()
+            vt_u_row = _clean_s(r.get("vsx_type")).upper()
+            is_mt_roche = (
+                "J2130+4420" in nm_u or "J2130+4420" in vn_u or "ZTF J2130" in nm_u
+                or any(tok in vt_u_row for tok in ("IBWD", "AM", "CV", "UG"))
+                or str(r.get("source_id")) == "1972540736885478144"
+            )
+            m1_ass_l.append(0.47)
+            m2_ass_l.append(m2_def)
             if fb == BUCKET_ULTRACOMPACT_SDB_WD:
-                tau_gw_l.append(phys["tau_gw_myr"])
-                lisa_l.append(phys["lisa_fgw_mhz"])
-                hubble_l.append(phys["merges_within_hubble"])
+                tau_gw_hyp_l.append(phys["tau_gw_myr"])
+                if is_mt_roche:
+                    gw_reg_l.append("MASS_TRANSFER_ROCHE_FILLING")
+                    tau_gw_l.append(float("nan"))
+                    lisa_l.append(phys["lisa_fgw_mhz"])
+                    hubble_l.append(False)
+                else:
+                    gw_reg_l.append("DETACHED_POINT_MASS_GW_HYPOTHESIS")
+                    tau_gw_l.append(phys["tau_gw_myr"])
+                    lisa_l.append(phys["lisa_fgw_mhz"])
+                    hubble_l.append(phys["merges_within_hubble"])
             else:
+                gw_reg_l.append("NOT_APPLICABLE")
+                tau_gw_hyp_l.append(float("nan"))
                 tau_gw_l.append(float("nan"))
                 lisa_l.append(float("nan"))
                 hubble_l.append(False)
@@ -501,6 +520,10 @@ def main() -> None:
             dphi_l.append(float("nan"))
             a_rsun_l.append(float("nan"))
             k1_l.append(float("nan"))
+            m1_ass_l.append(float("nan"))
+            m2_ass_l.append(float("nan"))
+            gw_reg_l.append("NOT_APPLICABLE")
+            tau_gw_hyp_l.append(float("nan"))
             tau_gw_l.append(float("nan"))
             lisa_l.append(float("nan"))
             hubble_l.append(False)
@@ -528,11 +551,31 @@ def main() -> None:
     df["split_dphi_cycles"] = dphi_l
     df["a_rsun_est"] = a_rsun_l
     df["k1_pred_kms"] = k1_l
+    df["m1_assumed_msun"] = m1_ass_l
+    df["m2_assumed_msun"] = m2_ass_l
+    df["gw_evolution_regime"] = gw_reg_l
+    df["tau_gw_detached_hyp_myr"] = tau_gw_hyp_l
     df["tau_gw_myr"] = tau_gw_l
     df["lisa_fgw_mhz"] = lisa_l
     df["merges_within_hubble"] = hubble_l
+    df["ztf_time_origin"] = "SNAD_HMJD_UTC_MID"
 
     df.to_csv(MASTER_CSV, index=False)
+
+    # Export v1.0 -> v1.1 transition ledger if baseline exists.
+    base_v10_p = PROC_DIR / "c016_v1_0_baseline_labels.csv"
+    if base_v10_p.exists():
+        dv10 = pd.read_csv(base_v10_p, dtype={"source_id": str}, keep_default_na=False).rename(
+            columns={"final_bucket": "v1_0_bucket", "blind_class": "v1_0_class", "decision_reason": "v1_0_reason", "best_period_d": "v1_0_period_d", "tau_gw_myr": "v1_0_tau_gw_myr"}
+        )
+        dtr = dv10.merge(
+            df[["source_id", "final_bucket", "blind_class", "decision_reason", "best_period_d", "tau_gw_myr", "gw_evolution_regime"]].rename(
+                columns={"final_bucket": "v1_1_bucket", "blind_class": "v1_1_class", "decision_reason": "v1_1_reason", "best_period_d": "v1_1_period_d", "tau_gw_myr": "v1_1_tau_gw_myr"}
+            ),
+            on="source_id", how="inner",
+        )
+        dtr = dtr[(dtr["v1_0_bucket"] != dtr["v1_1_bucket"]) | (dtr["v1_0_class"] != dtr["v1_1_class"]) | (dtr["gw_evolution_regime"] == "MASS_TRANSFER_ROCHE_FILLING")].reset_index(drop=True)
+        dtr.to_csv(PROC_DIR / "c016_v1_0_to_v1_1_transitions.csv", index=False)
 
     # Spectroscopist "tap-in" follow-up targets: clean discoveries absent from independent VSX!
     clean_bins = df[df["final_bucket"].isin([BUCKET_ULTRACOMPACT_SDB_WD, BUCKET_HW_VIR_OR_REFLECTION, BUCKET_SDBV_PULSATOR_OR_ROT])].copy()
@@ -599,6 +642,8 @@ def main() -> None:
             "puls_amp_mag": round(_to_f(r.get("puls_amp_mag")), 4) if math.isfinite(_to_f(r.get("puls_amp_mag"))) else None,
             "puls_lono_log10_fap": round(_to_f(r.get("puls_lono_log10_fap")), 1) if math.isfinite(_to_f(r.get("puls_lono_log10_fap"))) else None,
             "k1_pred_kms": round(_to_f(r.get("k1_pred_kms")), 1) if math.isfinite(_to_f(r.get("k1_pred_kms"))) else None,
+            "gw_evolution_regime": _clean_s(r.get("gw_evolution_regime")),
+            "tau_gw_detached_hyp_myr": round(_to_f(r.get("tau_gw_detached_hyp_myr")), 2) if math.isfinite(_to_f(r.get("tau_gw_detached_hyp_myr"))) else None,
             "tau_gw_myr": round(_to_f(r.get("tau_gw_myr")), 1) if math.isfinite(_to_f(r.get("tau_gw_myr"))) else None,
             "lisa_fgw_mhz": round(_to_f(r.get("lisa_fgw_mhz")), 3) if math.isfinite(_to_f(r.get("lisa_fgw_mhz"))) else None,
             "vsx_provenance": _clean_s(r.get("vsx_provenance")),
@@ -667,6 +712,7 @@ def main() -> None:
         "n_tap_in_sdbv_or_rot": int((tap_in["final_bucket"] == BUCKET_SDBV_PULSATOR_OR_ROT).sum()),
         "n_hubble_mergers_all": int((df["merges_within_hubble"].astype(str).str.lower().isin(["true", "1", "1.0"]) & (df["final_bucket"] == BUCKET_ULTRACOMPACT_SDB_WD)).sum()),
         "n_hubble_mergers_unlisted": int((tap_in["merges_within_hubble"].astype(str).str.lower().isin(["true", "1", "1.0"]) & (tap_in["final_bucket"] == BUCKET_ULTRACOMPACT_SDB_WD)).sum()),
+        "n_mass_transfer_roche_ultracompact": int((df["gw_evolution_regime"] == "MASS_TRANSFER_ROCHE_FILLING").sum()),
         "blind_benchmark": {
             "culpan_sdb_wd_n": int(len(sdb_wd)),
             "culpan_sdb_wd_binary_recovered": int(is_bin_b.loc[sdb_wd.index].sum()) if len(sdb_wd) else 0,

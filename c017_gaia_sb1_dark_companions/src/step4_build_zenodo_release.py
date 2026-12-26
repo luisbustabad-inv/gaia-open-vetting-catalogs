@@ -1,4 +1,4 @@
-"""Step 4 (Color #17): Build SHA-256 verified Zenodo release ZIP and metadata JSON.
+"""Step 4 (Color #17): Build SHA-256 verified Zenodo release ZIP and metadata JSON (v1.1).
 
 Author: Bustabad Alonso, Luis (ORCID: 0009-0007-7015-0353)
 """
@@ -12,7 +12,7 @@ from pathlib import Path
 
 C17_DIR = Path(__file__).resolve().parents[1]
 REL_DIR = C17_DIR / "zenodo_release"
-ZIP_NAME = "gaia_dr3_sb1_dark_companions_v1.0.zip"
+ZIP_NAME = "gaia_dr3_sb1_dark_companions_v1.1.zip"
 
 
 def _sha256_file(path: Path) -> str:
@@ -34,15 +34,17 @@ def _md5_file(path: Path) -> str:
 
 
 def main() -> None:
-    """Assemble ``gaia_dr3_sb1_dark_companions_v1.0.zip`` with manifest and metadata."""
+    """Assemble ``gaia_dr3_sb1_dark_companions_v1.1.zip`` with manifest and metadata."""
     REL_DIR.mkdir(parents=True, exist_ok=True)
+    for stale in REL_DIR.glob("*_v1.0.*"):
+        stale.unlink()
     p1 = json.loads((C17_DIR / "data" / "processed" / "phase1_summary.json").read_text(encoding="utf-8"))
     p2 = json.loads((C17_DIR / "reports" / "c017_phase2_summary.json").read_text(encoding="utf-8"))
     bc = p2["final_bucket_counts"]
     bb = p2["blind_benchmark"]
 
     rel_readme = [
-        "# Multi-Survey & Unclipped ZTF DR Audit of High-Mass-Function Gaia DR3 SB1/SB1C Orbits (v1.0)",
+        "# Multi-Survey & Unclipped ZTF DR Audit of High-Mass-Function Gaia DR3 SB1/SB1C Orbits (v1.1)",
         "",
         f"Audits all **{p2['n_total']:,}** ZTF-visible (`dec > -28 deg`, `f(M) >= {p1['fm_min_msun']:.2f} Msun`) Gaia DR3 `SB1`/`SB1C` spectroscopic orbits (`I/357/tbosb1` + `tbosb1c`) across Gaia DR3 `<=30\"` GAVO neighbors (`{p1['n_halo_contaminated']:,}` blends/halos, `0` self-matches), ESA Gaia DR3 `astrophysical_parameters` + Harvard VizieR `I/355/paramp` (`{p1['n_paramp_exact_matched']:,}` exact matches), J2000 AAVSO VSX (`VSX_GAIA_AUTO` excluded from ground truth), and unclipped dual-band ZTF DR (`{p1.get('n_ztf_cached_files', p1['n_ztf_with_points']):,}` cached files, `{p1['n_ztf_with_points']:,}` non-empty curves, `{p1['n_ztf_download_errors']}` download errors).",
         "",
@@ -65,10 +67,10 @@ def main() -> None:
 
     meta = {
         "metadata": {
-            "title": f"Complete Multi-Survey & ZTF DR Audit of {p2['n_total']:,} High-f(M) Gaia DR3 SB1/SB1C Orbits: Dormant BH/NS/WD Candidates & Mimic Rejection (v1.0)",
+            "title": f"Complete Multi-Survey & ZTF DR Audit of {p2['n_total']:,} High-f(M) Gaia DR3 SB1/SB1C Orbits: Dormant BH/NS/WD Candidates & Mimic Rejection (v1.1)",
             "upload_type": "dataset",
-            "version": "1.0",
-            "publication_date": "2026-12-24",
+            "version": "1.1",
+            "publication_date": "2026-12-26",
             "description": (
                 f"Reproducible, unit-tested open-data catalog auditing all {p2['n_total']:,} ZTF-visible (dec > -28 deg) "
                 f"Gaia DR3 SB1/SB1C spectroscopic orbits with mass function f(M) >= {p1['fm_min_msun']:.2f} Msun "
@@ -87,7 +89,9 @@ def main() -> None:
                 f"{bc.get('LOW_ZTF_COVERAGE_OR_SATURATED_BRIGHT_SB1', 0):,} saturated/low-ZTF bright stars. "
                 f"Blind VSX benchmark: {bb.get('indep_vsx_ea_excluded_from_remnant', 0)}/{bb.get('indep_vsx_ea_n', 0)} detached EA eclipsers, "
                 f"{bb.get('indep_vsx_ecl_excluded_from_remnant', 0)}/{bb.get('indep_vsx_ecl_n', 0)} EA/EB/EW/E eclipsers, "
-                f"and {bb.get('indep_vsx_puls_excluded_from_remnant', 0)}/{bb.get('indep_vsx_puls_n', 0)} pulsators excluded from remnant bucket."
+                f"and {bb.get('indep_vsx_puls_excluded_from_remnant', 0)}/{bb.get('indep_vsx_puls_n', 0)} pulsators excluded from remnant bucket. "
+                "v1.1 fixes Trap #21 (SNAD HMJD_UTC -> BJD_TDB without double Roemer shift), exports c017_all_13_remnant_candidates.csv, "
+                "and adds rvs860_contrast_status, is_indep_vsx_flagged, and lit_spec_note (incl. LAMOST J030719.47+523014.2 Be*)."
             ),
             "creators": [{"name": "Bustabad Alonso, Luis", "orcid": "0009-0007-7015-0353"}],
             "access_right": "open",
@@ -112,8 +116,8 @@ def main() -> None:
             ],
         }
     }
-    meta_path = REL_DIR / "zenodo_metadata_v1.0.json"
-    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    meta_path = REL_DIR / "zenodo_metadata_v1.1.json"
+    meta_path.write_text(json.dumps(meta, indent=2, allow_nan=False), encoding="utf-8")
 
     files_to_pack = [
         C17_DIR / "README.md",
@@ -121,6 +125,7 @@ def main() -> None:
         C17_DIR / "data" / "processed" / "c017_phase1_metrics.csv",
         C17_DIR / "data" / "processed" / "color17_sb1_master.csv",
         C17_DIR / "data" / "processed" / "c017_dark_remnant_tap_in_targets.csv",
+        C17_DIR / "data" / "processed" / "c017_all_13_remnant_candidates.csv",
         C17_DIR / "reports" / "c017_phase2_summary.json",
         C17_DIR / "reports" / "c017_final_report.md",
         C17_DIR / "figures" / "fig1_sb1_5bucket_and_rvs_traps.png",

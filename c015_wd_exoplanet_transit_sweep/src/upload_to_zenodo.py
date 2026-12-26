@@ -1,8 +1,6 @@
-"""Upload Color #15 Zenodo release ZIP as a draft using env-only ``ZENODO_TOKEN``.
+"""Upload Color #15 v1.1 Zenodo release ZIP as a draft using env-only ``ZENODO_TOKEN``.
 
-Includes exponential backoff retries and idempotent ``--new-version`` draft detection so
-that client-side read timeouts during ``/actions/newversion`` never leave duplicate or
-broken drafts.
+Includes exponential backoff retries and idempotent ``--new-version`` draft detection.
 
 Author: Bustabad Alonso, Luis (ORCID: 0009-0007-7015-0353)
 """
@@ -13,15 +11,15 @@ import argparse
 import hashlib
 import json
 import os
+from pathlib import Path
 import sys
 import time
-from pathlib import Path
 from typing import Any
 
 import requests
 
-C15_DIR = Path(__file__).resolve().parents[1]
-REL_DIR = C15_DIR / "zenodo_release"
+CAT_DIR = Path(__file__).resolve().parents[1]
+REL_DIR = CAT_DIR / "zenodo_release"
 ZIP_PATH = REL_DIR / "gaia_dr3_200pc_wd_exoplanet_longp_v1.1.zip"
 META_PATH = REL_DIR / "zenodo_metadata_v1.1.json"
 API_BASE = "https://zenodo.org/api/deposit/depositions"
@@ -33,7 +31,7 @@ def _req(
     headers: dict[str, str],
     *,
     timeout: int = 240,
-    max_attempts: int = 6,
+    max_attempts: int = 8,
     **kwargs: Any,
 ) -> requests.Response:
     """Execute HTTP request with exponential backoff on transient 429/5xx/timeouts."""
@@ -59,25 +57,20 @@ def _find_existing_draft(rec_obj: dict[str, Any], headers: dict[str, str]) -> di
     if draft_url:
         try:
             rd = requests.get(draft_url, headers=headers, timeout=60)
-            if rd.status_code == 200:
-                d_obj = rd.json()
-                if d_obj.get("submitted") is False:
-                    return d_obj
+            if rd.status_code == 200 and rd.json().get("submitted") is False:
+                return rd.json()
         except Exception:
             pass
-
     conceptrecid = str(rec_obj.get("conceptrecid", "") or "").strip()
     if conceptrecid:
         try:
             rl = requests.get(f"{API_BASE}?status=draft&size=50", headers=headers, timeout=60)
-            if rl.status_code == 200:
-                items = rl.json()
-                if isinstance(items, list):
-                    for item in items:
-                        if item.get("submitted") is False and str(item.get("conceptrecid", "")).strip() == conceptrecid:
-                            rd2 = _req("GET", f"{API_BASE}/{item['id']}", headers=headers, timeout=120)
-                            if rd2.status_code == 200:
-                                return rd2.json()
+            if rl.status_code == 200 and isinstance(rl.json(), list):
+                for item in rl.json():
+                    if item.get("submitted") is False and str(item.get("conceptrecid", "")).strip() == conceptrecid:
+                        rd2 = _req("GET", f"{API_BASE}/{item['id']}", headers=headers, timeout=120)
+                        if rd2.status_code == 200:
+                            return rd2.json()
         except Exception:
             pass
     return None
@@ -90,12 +83,10 @@ def _resolve_new_version_draft(pub_id: str | int, headers: dict[str, str]) -> di
     rec = r0.json()
     if rec.get("submitted") is False:
         return rec
-
     existing = _find_existing_draft(rec, headers)
     if existing is not None:
         print(f"  Borrador v1.1 previo detectado en Zenodo (ID={existing['id']}); reutilizándolo...", flush=True)
         return existing
-
     last_exc: Exception | None = None
     for attempt in range(1, 5):
         try:
@@ -170,7 +161,6 @@ def main() -> None:
 
     dep_id = dep["id"]
     print(f"Borrador activo: ID={dep_id}", flush=True)
-    print("Actualizando metadatos del borrador...", flush=True)
     rm = _req("PUT", f"{API_BASE}/{dep_id}", headers=headers, json=meta_obj, timeout=120)
     rm.raise_for_status()
     doi = rm.json().get("metadata", {}).get("prereserve_doi", {}).get("doi", f"10.5281/zenodo.{dep_id}")
@@ -179,9 +169,8 @@ def main() -> None:
     dep_live = _req("GET", f"{API_BASE}/{dep_id}", headers=headers, timeout=120).json()
     for fobj in dep_live.get("files", []):
         fid = fobj.get("id")
-        fname = fobj.get("filename")
         if fid:
-            print(f"  Limpiando archivo previo {fname} ({fid})...", flush=True)
+            print(f"  Limpiando archivo previo {fobj.get('filename')} ({fid})...", flush=True)
             rd = _req("DELETE", f"{API_BASE}/{dep_id}/files/{fid}", headers=headers, timeout=120)
             if rd.status_code not in (200, 204, 404):
                 rd.raise_for_status()

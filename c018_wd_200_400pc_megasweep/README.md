@@ -1,4 +1,4 @@
-# Color #18 — Unified 4-Engine `2 min – 30 d` Mega-Sweep of 200–400 pc Gaia DR3 White Dwarfs (`v1.0`)
+# Color #18 — Unified 4-Engine `2 min – 30 d` Mega-Sweep of 200–400 pc Gaia DR3 White Dwarfs (`v1.1`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353)) · **GitHub:** [@luisbustabad-inv](https://github.com/luisbustabad-inv)  
 **License:** **CC-BY 4.0** (data tables, reports, figures) · **MIT** (code, tests)
@@ -23,7 +23,7 @@ A reproducible, unit-tested, **4-engine homoscedastic `2.0 min – 30.0 d` ZTF D
 | Bucket | Count | % | Key Sub-classes |
 |---|---:|---:|---|
 | **`SUBDAY_ECLIPSER_OR_LISA_COMPACT_WD`** | **106** | 0.18% | `58` strong, `34` cand, `11` eclipsing CV/WD, `3` ellipsoidal `DOUBLE_2X`; **`41` non-eruptive w/ hypothetical `WD+WD` `t_GW < 13.8 Gyr`** (`7` known `EA/WD`, `6` known `CV`, `28` unlisted; upper bound pending IR/spectra) |
-| **`LONGP_EXOPLANET_TRANSIT_OR_DEBRIS_DIPPER`** | **8** | 0.01% | `2` Trap #18 low-FAP `1.025–30 d` transits (`0/200` null hits) + `6` coherent multi-exposure debris dippers |
+| **`LONGP_EXOPLANET_TRANSIT_OR_DEBRIS_DIPPER`** | **8** | 0.01% | `2` Trap #18 low-FAP `1.025–30 d` transits (`3,000`-trial `p = 0.0157 / 0.0177`) + `6` coherent multi-exposure debris dippers |
 | **`PULSATOR_MAGNETIC_ROTATOR_OR_ERUPTIVE_CV`** | **164** | 0.28% | `4` ZZ Ceti/strip (`1` `DBV_CAND_NO_SPEC` pending spectra), `1` ambiguous `~30 min` pulsator/rapid binary (`4512557005011225472`), `10` ultra-rapid off-strip rotators/AM CVn, `76` sub-day rotators, `18` long-P magnetic rotators, `55` eruptive CVs |
 | **`FALSE_POSITIVE_ALIAS_HALO_OR_ARTIFACT`** | **9,003** | 15.49% | `2,440` Gaia `<=30"` blends/halos, `8` non-WD spec/lum, **`165` Trap #17 inverted-box/dither dropouts**, **`12` Trap #18 chance dip alignments**, `49` Trap #14+#15 lunar aliases, `12` OOB beats, `15` subharmonics, `195` flat-core, `13` OID offsets, `6,094` scatter/low-LONO |
 | **`QUIET_OR_LOW_ZTF_COVERAGE_WD`** | **48,828** | 84.03% | `45,521` quiet (`≥ 40` epochs) + `3,307` low ZTF coverage (`< 40` epochs) |
@@ -42,7 +42,7 @@ A reproducible, unit-tested, **4-engine homoscedastic `2.0 min – 30.0 d` ZTF D
 - **Disintegrating-planetesimal debris dippers:** blindly recovers van Roestel et al.'s `DA` white dwarf **`2645314612950022400` (`ZTF22aanygxe` / `WDJ232724.85+001942.47`)** in Bucket 1 (`sub_lono = 37.9`, `51` `5σ` dip nights, `0` 4-min dropouts, `7` 30-min confirmations) and isolates **`6` unlisted cousins** led by SDSS `DA` **`1397068581247122176` (`WDJ155135.76+451058.08`, `17` `5σ` dip nights, `9` intra-night multi-exposure confirmations, `0` 4-min dropouts)**.
 - **Spectroscopically confirmed / Warwick cross-checks:** `1313013249470212352` (`WDJ165427.30+311224.41`, confirmed `DA`, blind ZZ Ceti at `581.10 s`, `log₁₀FAP_LONO = -26.2`, unlisted in VSX); `4569543730600175744` (`WDJ173021.14+235540.33`, DESI/Warwick `WD+MS` candidate recovered with `4.84 h` eclipses, `LONO = 42.5`, unlisted in VSX).
 - **Pending spectroscopic confirmation & neutral label caveats:** `1637431649964103040` (`484.38 s`, `DBV_CAND_NO_SPEC`) lacks an SDSS spectrum (if `DA`, off-strip rapid rotator/binary); `4512557005011225472` (`1780.7 s`, `0.138 mag`, `12,785 K`) is neutrally labeled `BLIND_ULTRASHORT_PULSATOR_OR_RAPID_BINARY` because `P_orb < 60 min` ellipsoidal binaries overlap the `> 48 c/d` pulsation band.
-- **Trap #18 (`1.025–30 d` sparse dip-pair null test):** `12/14` prior periodic candidates failed the 200-trial geometric permutation test (`p_chance = 0.105–0.960`, median `0.515`) and were demoted to `BLIND_FP_CHANCE_DIP_ALIGNMENT` (retiring earlier `Gold`/`Silver` labels). Surviving low-FAP candidates: `4609266096415573120` (`4.2413 d`, `0/200`) and `4502791280167836416` (`10.5041 d`, `0/200`).
+- **Trap #18 (`1.025–30 d` sparse dip-pair null test) & `v1.1` hardening:** `12/14` prior periodic candidates failed the geometric permutation test (`p_chance = 0.105–0.960`, median `0.515`) and were demoted to `BLIND_FP_CHANCE_DIP_ALIGNMENT` (retiring earlier `Gold`/`Silver` labels). Surviving `BLIND_MOD_FAP_LONGP_TRANSIT_CAND` candidates refined with **3,000 permutation trials**: `4609266096415573120` (`4.2413 d`, `53/3000`, `p = 0.0177`) and `4502791280167836416` (`10.5041 d`, `47/3000`, `p = 0.0157`). `v1.1` also unifies the CODATA Peters (1964) GW prefactor (`47108.6358 Myr`), exports `sub_bls_n_flat_core`, `sub_bls_had_flat_core`, `m1/m2_assumed_msun`, and `gw_evolution_regime`, converts SNAD `HMJD_UTC → BJD_TDB` via `hmjd_utc_to_bjd_tdb` (**Trap #21**), and passes exact `58,109/58,109` CSV round-trip verification (`0` mismatches).
 
 ---
 
@@ -69,7 +69,7 @@ df = pd.read_csv(
 - Machine-readable summaries: [`data/processed/phase1_summary.json`](data/processed/phase1_summary.json), [`reports/c018_phase2_summary.json`](reports/c018_phase2_summary.json)
 - Clean & triggered tables (committed): `data/processed/c018_clean_discoveries_master.csv`, `data/processed/c018_all_triggered_alerts_vetted.csv` (full 58,109-row table `c018_full_58k_wd400_master.csv` is gitignored and archived in the Zenodo `.zip`)
 - Figures: [`fig1`](figures/fig1_wd400_5bucket_and_16traps.png), [`fig2`](figures/fig2_period_depth_and_lisa_gw.png), [`fig3`](figures/fig3_top_discoveries_phase_showcase.png), [`fig4`](figures/fig4_wd_cmd_strips_and_lunar_forensics.png)
-- Offline unit tests (`37` tests): `pytest c018_wd_200_400pc_megasweep/tests -q`
+- Offline unit tests (`40` tests): `pytest c018_wd_200_400pc_megasweep/tests -q`
 
 ---
 

@@ -812,6 +812,8 @@ def vet_candidate_lightcurve(
         "best_tr_n_dip5_near": 0,
         "best_tr_perm_fap": float("nan"),
         "best_tr_perm_hits_200": -1,
+        "best_tr_perm_trials": 0,
+        "best_tr_perm_hits": -1,
         "had_flat_core_contradiction": False,
         "had_transit_alias": False,
         "subday_beats_longp": False,
@@ -974,14 +976,26 @@ def vet_candidate_lightcurve(
     if best_vals is not None:
         out.update(best_vals)
         # Trap #18 exact geometric permutation null test on surviving transit/dipper models.
+        # Adaptive Trap #18 permutation null: 200 screening trials, refined to 3,000 when p <= 0.15!
+        n_tr_p = 200
         pfap, phits = compute_longp_permutation_fap(
             t, y, dy, sigma_hom,
             best_vals["best_tr_dur_min"] / 1440.0,
             best_vals["best_tr_n_real_dip_nights"],
-            n_trials=200, seed=42, p_min=1.025, p_max=30.0,
+            n_trials=n_tr_p, seed=42, p_min=1.025, p_max=30.0,
         )
+        if math.isfinite(pfap) and pfap <= 0.15:
+            n_tr_p = 3000
+            pfap, phits = compute_longp_permutation_fap(
+                t, y, dy, sigma_hom,
+                best_vals["best_tr_dur_min"] / 1440.0,
+                best_vals["best_tr_n_real_dip_nights"],
+                n_trials=n_tr_p, seed=42, p_min=1.025, p_max=30.0,
+            )
         out["best_tr_perm_fap"] = float(pfap)
         out["best_tr_perm_hits_200"] = int(phits)
+        out["best_tr_perm_trials"] = int(n_tr_p)
+        out["best_tr_perm_hits"] = int(phits)
         # Direct sub-day (0.12 - 1.00 d) subharmonic check via Dip-Pair BLS (apples-to-apples LONO).
         if best_vals["best_tr_lono"] >= 10.5 and best_vals["best_tr_n_real_dip_nights"] >= 3:
             sub_periods = _build_dip_pair_periods(

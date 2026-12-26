@@ -1,0 +1,29 @@
+{
+  "catalog": "c012_wd_ultrashort_bls_sweep",
+  "version": "1.1",
+  "n_total_searched": 48487,
+  "n_origin_c008_100pc": 10012,
+  "n_origin_c009_100_200pc": 38475,
+  "c008_v1_0_strict_adql_rule": "parallax >= 10.0 AND (parallax - 3*parallax_error) >= 10.0 AND parallax_over_error >= 10.0 AND phot_bp_mean_flux_over_error >= 10.0 AND phot_rp_mean_flux_over_error >= 10.0 AND bp_rp BETWEEN -0.6 AND 2.0 AND (phot_g_mean_mag + 5*LOG10(parallax) - 10.0) > (3.5*bp_rp + 9.0)",
+  "n_w11_total": 11391,
+  "n_w11_fail_c008_v1_0_strict_adql": 355,
+  "n_c012_fail_c008_v1_0_strict_adql": 265,
+  "notable_cases": {
+    "ZTFJ0301+5739": {
+      "source_id": "461065632581058816",
+      "bls_period_d": 0.06270851,
+      "bls_snr": 82.12,
+      "bls_sde": 7.315,
+      "sde_gate": 8.5,
+      "note": "Exact period recovered at high SNR and LONO=83.68; missed solely by SDE >= 8.5 gate."
+    },
+    "SDSS_J142430.40+440559.2": {
+      "source_id": "1492836834300292992",
+      "note": "2x orbital-period degeneracy watch for double-wave/ellipsoidal interpretation."
+    },
+    "WDJ084055.72+130329.58": {
+      "note": "Borderline half-series stability watch."
+    },
+    "step6_vsx_6wds_dossier_timing": "Uses official full-precision IRSA ZTF DR (Palomar topocentric MJD_UTC -> BJD_TDB), NOT SNAD HMJD_UTC (unaffected by Trap #21)."
+  }
+}

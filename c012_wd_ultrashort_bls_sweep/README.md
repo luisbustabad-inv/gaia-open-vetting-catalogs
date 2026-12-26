@@ -1,4 +1,4 @@
-# Color #12 — Blind Sub-Day & Ultra-Short WD Eclipse, Transit & Pulsator Sweep (`v1.0`)
+# Color #12 — Blind Sub-Day & Ultra-Short WD Eclipse, Transit & Pulsator Sweep (`v1.1`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))  
 **Licenses:** Code (`src/`, `tests/`) under **MIT** · Catalogs, report & figures under **CC-BY 4.0**

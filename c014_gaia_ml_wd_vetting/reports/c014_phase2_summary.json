@@ -39,6 +39,36 @@
     "guidry21_puls_pct": 86.15,
     "guidry21_var_recovered": 64,
     "guidry21_var_pct": 98.46,
+    "guidry21_by_subtype": {
+      "CV": {
+        "BLIND_OFFSTRIP_VAR_UNRESOLVED": 1,
+        "BLIND_ORBITAL_ECL_ROT_OR_CV": 2,
+        "BLIND_STRIP_MULTIMODE_PULSATOR": 1
+      },
+      "TR": {
+        "BLIND_OFFSTRIP_VAR_UNRESOLVED": 1
+      },
+      "V": {
+        "BLIND_FLAT_NON_VARIABLE": 1,
+        "BLIND_ORBITAL_ECL_ROT_OR_CV": 1,
+        "BLIND_STRIP_MULTIMODE_PULSATOR": 19
+      },
+      "ZZ": {
+        "BLIND_COHERENT_PULSATOR": 6,
+        "BLIND_OFFSTRIP_VAR_UNRESOLVED": 1,
+        "BLIND_STRIP_MULTIMODE_PULSATOR": 17
+      },
+      "cCV": {
+        "BLIND_ORBITAL_ECL_ROT_OR_CV": 1
+      },
+      "cTR": {
+        "BLIND_ORBITAL_ECL_ROT_OR_CV": 1
+      },
+      "cZZ": {
+        "BLIND_COHERENT_PULSATOR": 3,
+        "BLIND_STRIP_MULTIMODE_PULSATOR": 10
+      }
+    },
     "indep_zz_n": 54,
     "indep_zz_puls_recovered": 37,
     "indep_zz_puls_pct": 68.52,

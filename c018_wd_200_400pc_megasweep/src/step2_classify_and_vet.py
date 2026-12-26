@@ -41,6 +41,7 @@ from wd400_mega_math import (
     classify_wd_instability_strip,
     compute_gw_merger_myr,
     compute_longp_permutation_fap,
+    hmjd_utc_to_bjd_tdb,
     propagate_ra_dec,
     resolve_bls_submultiple_period,
     sanitize_json,
@@ -79,14 +80,12 @@ def _clean_s(val: Any) -> str:
     return "" if s.lower() == "nan" else s
 
 
-def _mjd_to_bjd_tdb(mjd_utc: float, ra_deg: float, dec_deg: float) -> float:
-    """Convert Palomar mid-exposure MJD (UTC) to exact BJD_TDB."""
-    if not (math.isfinite(mjd_utc) and math.isfinite(ra_deg) and math.isfinite(dec_deg)):
+def _mjd_to_bjd_tdb(hmjd_utc: float, ra_deg: float, dec_deg: float) -> float:
+    """Convert SNAD ZTF mid-exposure HMJD_UTC to exact BJD_TDB (Trap #21 fix)."""
+    if not (math.isfinite(hmjd_utc) and math.isfinite(ra_deg) and math.isfinite(dec_deg)):
         return float("nan")
     try:
-        tm = Time(float(mjd_utc), format="mjd", scale="utc", location=PALOMAR_LOC)
-        sc = SkyCoord(ra=float(ra_deg) * u.deg, dec=float(dec_deg) * u.deg, frame="icrs")
-        return float((tm.tdb + tm.light_travel_time(sc, kind="barycentric")).jd)
+        return float(hmjd_utc_to_bjd_tdb(hmjd_utc, ra_deg, dec_deg))
     except Exception:
         return float("nan")
 
@@ -164,12 +163,13 @@ def main() -> None:
         keep_default_na=False, na_values=SAFE_NA_VALUES,
     )
 
-    mg_abs_l, dist_l, strip_l, m1_l, tgw_l = [], [], [], [], []
+    mg_abs_l, dist_l, strip_l, m1_l, m2_ass_l, gw_reg_l, tgw_l = [], [], [], [], [], [], []
     fb_l, bc_l, rsn_l, best_p_l, t0_bjd_l = [], [], [], [], []
     c4_l, c30_l = [], []
-    divk_l, perm_fap_l, perm_hits_l = [], [], []
+    divk_l, perm_stat_l, perm_trials_l, perm_fap_l, perm_hits_l = [], [], [], [], []
     upd_sub_p_l, upd_sub_t0_l, upd_sub_dur_l, upd_sub_dep_l = [], [], [], []
     upd_sub_nin_l, upd_sub_nig_l, upd_sub_nir_l, upd_sub_nng_l, upd_sub_lono_l = [], [], [], [], []
+    upd_sub_nfl_l, upd_sub_had_fl_l = [], []
     upd_orb_p_l, upd_is2x_l = [], []
     n_sub_resolved = 0
 
@@ -235,15 +235,18 @@ def main() -> None:
                         "sub_bls_period_d": pk, "sub_bls_t0_mjd": t0k, "sub_bls_dur_min": durk * 1440.0,
                         "sub_bls_depth_mag": depk, "sub_bls_n_in": nink, "sub_bls_n_in_g": nigk,
                         "sub_bls_n_in_r": nirk, "sub_bls_n_nights": nngk, "sub_bls_n_flat_core": nflk,
+                        "sub_bls_had_flat_core": bool(nflk > 0),
                         "sub_bls_snr_lono": slk,
                     })
                     fb, bc, rsn = classify_wd400_candidate({
                         **r_mut, "instability_strip": strip, "dip5_contra_4m": c4_v, "dip5_confirm_30m": c30_v,
                     })
 
-        # Finding #3 (Trap #18): permutation null test on sparse 1.025-30 d periodic dip-pair candidates!
+        # Finding #3 (Trap #18): 3,000-trial permutation null test on sparse 1.025-30 d periodic dip-pair candidates!
+        perm_stat = "NOT_TRIGGERED"
+        perm_trials = 0
         perm_fap = float("nan")
-        perm_hits = 0
+        perm_hits = -1
         if bc in ("BLIND_LOW_FAP_LONGP_TRANSIT_OR_ECLIPSER", "BLIND_MOD_FAP_LONGP_TRANSIT_CAND"):
             if loaded_full is None:
                 loaded_full = _load_aligned_ztf_full(r_mut)
@@ -253,31 +256,41 @@ def main() -> None:
                 dur_l = max(_to_f(r_mut.get("long_bls_dur_min")) / 1440.0, 0.004)
                 n_ng_l = int(_to_f(r_mut.get("long_bls_n_nights"))) if math.isfinite(_to_f(r_mut.get("long_bls_n_nights"))) else 3
                 s_lono_l = _to_f(r_mut.get("long_bls_snr_lono"))
+                perm_trials = 3000
                 perm_fap, perm_hits = compute_longp_permutation_fap(
-                    tt, yy, ee, ig, ir, sig_h, dur_l, n_ng_l, s_lono_l, n_trials=200, seed=42
+                    tt, yy, ee, ig, ir, sig_h, dur_l, n_ng_l, s_lono_l, n_trials=perm_trials, seed=42
                 )
+                perm_stat = "EVALUATED" if perm_hits >= 0 else "SKIPPED_LT3_NIGHTS"
                 r_mut["long_bls_perm_fap"] = perm_fap
                 fb, bc, rsn = classify_wd400_candidate({
                     **r_mut, "instability_strip": strip, "dip5_contra_4m": c4_v, "dip5_confirm_30m": c30_v,
                 })
+            else:
+                perm_stat = "SKIPPED_NO_ZTF_CACHE"
 
         # Finding #2: compute hypothetical WD+WD Peters (1964) t_GW ONLY for non-eruptive detached compact WDs!
         best_p = float("nan")
         t0_mjd = float("nan")
         tgw = float("nan")
+        m2_ass = float("nan")
+        gw_reg = "NOT_APPLICABLE"
         if bc in ("BLIND_STRONG_SUBDAY_ECLIPSER", "BLIND_CAND_SUBDAY_ECLIPSER"):
             best_p = _to_f(r_mut.get("sub_bls_period_d"))
             t0_mjd = _to_f(r_mut.get("sub_bls_t0_mjd"))
-            tgw = compute_gw_merger_myr(best_p, m1_eff, 0.50)
+            m2_ass = 0.50
+            gw_reg = "DETACHED_POINT_MASS_GW_HYPOTHESIS"
+            tgw = compute_gw_merger_myr(best_p, m1_eff, m2_ass)
         elif bc == "BLIND_ECLIPSING_CV_OR_WD_BINARY":
             best_p = _to_f(r_mut.get("sub_bls_period_d"))
             t0_mjd = _to_f(r_mut.get("sub_bls_t0_mjd"))
-            # Mass transfer dominates in CVs (M2 ~ 0.1 Msun); leave DWD GW merger time NaN!
+            gw_reg = "MASS_TRANSFER_ROCHE_FILLING"
             tgw = float("nan")
         elif bc == "BLIND_ULTRACOMPACT_ELLIPSOIDAL_DOUBLE_WD":
             best_p = _to_f(r_mut.get("orb_period_d"))
             t0_mjd = _to_f(r_mut.get("harm_t0_min_mjd"))
-            tgw = compute_gw_merger_myr(best_p, m1_eff, 0.50)
+            m2_ass = 0.50
+            gw_reg = "DETACHED_POINT_MASS_GW_HYPOTHESIS"
+            tgw = compute_gw_merger_myr(best_p, m1_eff, m2_ass)
         elif bc in ("BLIND_LOW_FAP_LONGP_TRANSIT_OR_ECLIPSER", "BLIND_MOD_FAP_LONGP_TRANSIT_CAND"):
             best_p = _to_f(r_mut.get("long_bls_period_d"))
             t0_mjd = _to_f(r_mut.get("long_bls_t0_mjd"))
@@ -293,6 +306,8 @@ def main() -> None:
         mg_abs_l.append(mg_abs)
         strip_l.append(strip)
         m1_l.append(m1_eff)
+        m2_ass_l.append(m2_ass)
+        gw_reg_l.append(gw_reg)
         tgw_l.append(tgw)
         fb_l.append(fb)
         bc_l.append(bc)
@@ -302,6 +317,8 @@ def main() -> None:
         c4_l.append(c4_v)
         c30_l.append(c30_v)
         divk_l.append(div_k)
+        perm_stat_l.append(perm_stat)
+        perm_trials_l.append(perm_trials)
         perm_fap_l.append(perm_fap)
         perm_hits_l.append(perm_hits)
         upd_sub_p_l.append(_to_f(r_mut.get("sub_bls_period_d")))
@@ -313,6 +330,8 @@ def main() -> None:
         upd_sub_nir_l.append(int(_to_f(r_mut.get("sub_bls_n_in_r"))) if math.isfinite(_to_f(r_mut.get("sub_bls_n_in_r"))) else 0)
         upd_sub_nng_l.append(int(_to_f(r_mut.get("sub_bls_n_nights"))) if math.isfinite(_to_f(r_mut.get("sub_bls_n_nights"))) else 0)
         upd_sub_lono_l.append(_to_f(r_mut.get("sub_bls_snr_lono")))
+        upd_sub_nfl_l.append(int(_to_f(r_mut.get("sub_bls_n_flat_core"))) if math.isfinite(_to_f(r_mut.get("sub_bls_n_flat_core"))) else 0)
+        upd_sub_had_fl_l.append(bool(str(r_mut.get("sub_bls_had_flat_core", "")).strip().lower() in ("true", "1", "1.0")))
         upd_orb_p_l.append(_to_f(r_mut.get("orb_period_d")))
         upd_is2x_l.append(bool(str(r_mut.get("is_ellipsoidal_2x", "")).strip().lower() in ("true", "1", "1.0")))
 
@@ -321,6 +340,9 @@ def main() -> None:
         "mg_abs": mg_abs_l,
         "instability_strip": strip_l,
         "m1_est_msun": m1_l,
+        "m1_assumed_msun": m1_l,
+        "m2_assumed_msun": m2_ass_l,
+        "gw_evolution_regime": gw_reg_l,
         "t_gw_dwd_hyp_myr": tgw_l,
         "t_gw_merger_myr": tgw_l,
         "dip5_contra_4m": c4_l,
@@ -333,10 +355,14 @@ def main() -> None:
         "sub_bls_n_in_g": upd_sub_nig_l,
         "sub_bls_n_in_r": upd_sub_nir_l,
         "sub_bls_n_nights": upd_sub_nng_l,
+        "sub_bls_n_flat_core": upd_sub_nfl_l,
+        "sub_bls_had_flat_core": upd_sub_had_fl_l,
         "sub_bls_snr_lono": upd_sub_lono_l,
         "sub_bls_divisor_k": divk_l,
         "orb_period_d": upd_orb_p_l,
         "is_ellipsoidal_2x": upd_is2x_l,
+        "long_bls_perm_status": perm_stat_l,
+        "long_bls_perm_trials": perm_trials_l,
         "long_bls_perm_fap": perm_fap_l,
         "long_bls_perm_hits": perm_hits_l,
         "final_bucket": fb_l,
@@ -344,6 +370,7 @@ def main() -> None:
         "decision_reason": rsn_l,
         "best_period_d": best_p_l,
         "t0_bjd_tdb": t0_bjd_l,
+        "ztf_time_origin": ["SNAD_HMJD_UTC_MID"] * len(df),
     })
     overlap = [c for c in extra.columns if c in df.columns]
     base_df = df.drop(columns=overlap).reset_index(drop=True) if overlap else df.reset_index(drop=True)
@@ -393,7 +420,10 @@ def main() -> None:
             "sub_bls_snr_lono": _rn("sub_bls_snr_lono", 1),
             "long_bls_depth_mag": _rn("long_bls_depth_mag", 3),
             "long_bls_snr_lono": _rn("long_bls_snr_lono", 1),
-            "long_bls_perm_fap": _rn("long_bls_perm_fap", 3),
+            "long_bls_perm_status": _clean_s(r.get("long_bls_perm_status")),
+            "long_bls_perm_trials": int(_to_f(r.get("long_bls_perm_trials"))) if math.isfinite(_to_f(r.get("long_bls_perm_trials"))) else 0,
+            "long_bls_perm_hits": int(_to_f(r.get("long_bls_perm_hits"))) if math.isfinite(_to_f(r.get("long_bls_perm_hits"))) else -1,
+            "long_bls_perm_fap": _rn("long_bls_perm_fap", 4),
             "sub_bls_divisor_k": int(_to_f(r.get("sub_bls_divisor_k"))) if math.isfinite(_to_f(r.get("sub_bls_divisor_k"))) else 1,
             "t_gw_dwd_hyp_myr": _rn("t_gw_dwd_hyp_myr", 1),
             "t_gw_merger_myr": _rn("t_gw_merger_myr", 1),

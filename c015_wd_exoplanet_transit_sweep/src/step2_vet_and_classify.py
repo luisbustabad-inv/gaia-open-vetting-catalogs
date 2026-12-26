@@ -569,8 +569,44 @@ def main() -> None:
                 c89_reason_map[s] = rsn
     df_out["c89_final_reason"] = df_out["source_id"].astype(str).map(lambda s: c89_reason_map.get(s, ""))
 
-    # Drop local filesystem path column before writing public CSVs.
+    # Provenance: flag the 265 c008_100pc WDs outside c008 v1.0's strict 3.5*(BP-RP)+9.0 ADQL cut.
+    w11_path = REPO_ROOT / "c008_100pc_wd_eclipse_sweep" / "data" / "processed" / "wd_100pc_sample_11391.csv"
+    c8_strict_fail: set[str] = set()
+    if w11_path.exists():
+        dw11 = pd.read_csv(w11_path, dtype={"source_id": str}, keep_default_na=False, na_values=SAFE_NA_VALUES)
+        plx_w = pd.to_numeric(dw11["parallax"], errors="coerce")
+        mg_w = pd.to_numeric(dw11["phot_g_mean_mag"], errors="coerce") + 5.0 * np.log10(np.where(plx_w > 0, plx_w, 1.0)) - 10.0
+        bprp_w = pd.to_numeric(dw11["bp_rp"], errors="coerce")
+        ok_adql = (
+            (plx_w >= 10.0)
+            & ((plx_w - 3.0 * pd.to_numeric(dw11["parallax_error"], errors="coerce")) >= 10.0)
+            & (pd.to_numeric(dw11["parallax_over_error"], errors="coerce") >= 10.0)
+            & (pd.to_numeric(dw11["phot_bp_mean_flux_over_error"], errors="coerce") >= 10.0)
+            & (pd.to_numeric(dw11["phot_rp_mean_flux_over_error"], errors="coerce") >= 10.0)
+            & (bprp_w >= -0.6) & (bprp_w <= 2.0)
+            & (mg_w > (3.5 * bprp_w + 9.0))
+        )
+        c8_strict_fail = set(dw11.loc[~ok_adql, "source_id"].astype(str).tolist())
+    df_out["passes_c008_v1_0_strict_adql"] = ~df_out["source_id"].astype(str).isin(c8_strict_fail)
+
     df_out.to_csv(MASTER_CSV, index=False)
+
+    # Export v1.0 -> v1.1 label transition ledger if baseline CSV exists.
+    base_v10_p = PROC_DIR / "c015_v1_0_baseline_labels.csv"
+    trans_csv_p = PROC_DIR / "c015_v1_0_to_v1_1_transitions.csv"
+    if base_v10_p.exists():
+        dv10 = pd.read_csv(base_v10_p, dtype={"source_id": str}, keep_default_na=False).rename(
+            columns={"final_bucket": "v1_0_bucket", "blind_class": "v1_0_class", "decision_reason": "v1_0_reason"}
+        )
+        dtr = dv10.merge(
+            df_out[["source_id", "final_bucket", "blind_class", "decision_reason", "best_tr_perm_fap", "best_tr_perm_trials"]].rename(
+                columns={"final_bucket": "v1_1_bucket", "blind_class": "v1_1_class", "decision_reason": "v1_1_reason"}
+            ),
+            on="source_id",
+            how="inner",
+        )
+        dtr = dtr[(dtr["v1_0_bucket"] != dtr["v1_1_bucket"]) | (dtr["v1_0_class"] != dtr["v1_1_class"])].reset_index(drop=True)
+        dtr.to_csv(trans_csv_p, index=False)
 
     clean_buckets = [
         BUCKET_STRONG_TRANSIT_OR_ECLIPSER,
@@ -668,7 +704,9 @@ def main() -> None:
                 "n_real_dip": int(r["best_tr_n_real_dip"]),
                 "n_nights": int(r["best_tr_n_real_dip_nights"]),
                 "snr_lono": round(float(r["best_tr_lono"]), 1),
-                "perm_fap": round(float(r["best_tr_perm_fap"]), 3) if pd.notna(pd.to_numeric(r.get("best_tr_perm_fap"), errors="coerce")) else None,
+                "perm_fap": round(float(r["best_tr_perm_fap"]), 4) if pd.notna(pd.to_numeric(r.get("best_tr_perm_fap"), errors="coerce")) else None,
+                "perm_trials": int(r["best_tr_perm_trials"]) if pd.notna(pd.to_numeric(r.get("best_tr_perm_trials"), errors="coerce")) else 0,
+                "perm_hits": int(r["best_tr_perm_hits"]) if pd.notna(pd.to_numeric(r.get("best_tr_perm_hits"), errors="coerce")) else None,
                 "perm_hits_200": int(r["best_tr_perm_hits_200"]) if pd.notna(pd.to_numeric(r.get("best_tr_perm_hits_200"), errors="coerce")) else None,
                 "near_dip4_frac": round(float(r["best_tr_near_dip4_frac"]), 2),
                 "n_dip5_near": int(r["best_tr_n_dip5_near"]),
@@ -731,8 +769,11 @@ def main() -> None:
         "n_flat_core_vetoed_total": int(df_out["had_flat_core_contradiction"].astype(str).str.lower().isin(["true", "1", "1.0"]).sum()),
         "n_subday_subharmonic_vetoed": int((df_out["blind_class"] == "BLIND_FP_SUBDAY_SUBHARMONIC").sum()),
         "n_ls_diurnal_beat_impostors_killed": int(df_out["decision_reason"].astype(str).str.contains("LS_DIURNAL_BEAT_TRUE_P", na=False).sum()),
+        "n_c008_query_sensitive_triggered": int((~df_out["passes_c008_v1_0_strict_adql"]).sum()),
+        "n_c008_query_sensitive_clean": int((~clean_df["source_id"].astype(str).isin(c8_strict_fail)).eq(False).sum()),
         "n_trap18_tested": int(len(tested_pfaps)),
         "n_trap18_rejected": int((df_out["blind_class"] == "BLIND_FP_CHANCE_DIP_ALIGNMENT").sum()),
+        "n_trap18_refined_3000": int((pd.to_numeric(df_out["best_tr_perm_trials"], errors="coerce") >= 3000).sum()),
         "trap18_median_perm_fap": round(float(np.median(tested_pfaps)), 3) if tested_pfaps else None,
         "n_weak_rotators_demoted_lono_gt_m15": int((df_out["blind_class"] == "BLIND_FP_WEAK_LS_LONO").sum()),
         "n_092_096_surviving_transits": n_092_096_tr,

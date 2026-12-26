@@ -334,6 +334,35 @@ def main() -> None:
     master["final_bucket"] = final_list
     master["decision_reason"] = reason_list
 
+    # Post-blind external RV benchmark: Nagarajan et al. (2023, arXiv:2304.07324v3) 14 VCC targets.
+    # Strictly post-blind: never alters blind_bucket or final_bucket.
+    n23_path = RAW_DIR / "nagarajan2023_rv_14.csv"
+    n23_summary: dict[str, Any] = {"n_catalog": 0, "n_matched": 0, "bucket_counts": {}, "survivor_source_ids": []}
+    if n23_path.exists():
+        n23_df = pd.read_csv(n23_path, dtype={"source_id": str})
+        n23_df["source_id_int"] = pd.Series([int(str(s).strip()) for s in n23_df["source_id"]], dtype="int64")
+        n23_map = n23_df.set_index("source_id_int")
+        master["nagarajan23_match"] = master["source_id"].isin(n23_map.index)
+        master["n23_period_d"] = master["source_id"].map(n23_map["n23_period_d"])
+        master["n23_qmin"] = master["source_id"].map(n23_map["n23_qmin"])
+        master["n23_k_kms_note"] = master["source_id"].map(n23_map["n23_k_kms_note"]).fillna("")
+        master["nagarajan23_verdict"] = master["source_id"].map(n23_map["n23_verdict"]).fillna("")
+        n23_sub = master[master["nagarajan23_match"]]
+        n23_surv = n23_sub[n23_sub["final_bucket"] == BUCKET_STRONG_COMPACT]["source_id"].astype(str).tolist()
+        n23_summary = {
+            "n_catalog": int(len(n23_df)),
+            "n_matched": int(len(n23_sub)),
+            "n_diverted_from_strong": int(len(n23_sub) - len(n23_surv)),
+            "bucket_counts": {str(k): int(v) for k, v in n23_sub["final_bucket"].value_counts().items()},
+            "survivor_source_ids": n23_surv,
+        }
+    else:
+        master["nagarajan23_match"] = False
+        master["n23_period_d"] = np.nan
+        master["n23_qmin"] = np.nan
+        master["n23_k_kms_note"] = ""
+        master["nagarajan23_verdict"] = ""
+
     master.to_csv(PROC_DIR / "c011_master.csv", index=False)
 
     strong = master[master["final_bucket"] == BUCKET_STRONG_COMPACT].copy()
@@ -361,6 +390,7 @@ def main() -> None:
         "n_strong_not_in_vsx": int((strong["vsx_provenance"] == "NOT_IN_VSX").sum()),
         "n_strong_vsx_gaia_auto": int((strong["vsx_provenance"] == "VSX_GAIA_AUTO").sum()),
         "n_strong_vsx_absent": int((strong["vsx_provenance"] != "VSX_INDEP").sum()),
+        "nagarajan23_benchmark": n23_summary,
     }
     (REP_DIR / "c011_phase2_summary.json").write_text(
         json.dumps(_sanitize_for_json(summary), indent=2, allow_nan=False), encoding="utf-8"

@@ -1,4 +1,4 @@
-# Color #13 — Complete All-Sky Multi-Survey Audit of Gaia DR3 ML R Coronae Borealis (`RCB`) Candidates (`v1.0`)
+# Color #13 — Complete All-Sky Multi-Survey Audit of Gaia DR3 ML R Coronae Borealis (`RCB`) Candidates (`v1.1`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))
 
@@ -18,10 +18,23 @@
 | `DUSTFREE_BLENDED_OR_OPTICAL_ARTIFACT` | **5** | 3.3% |
 
 ## Blind Physics-Only Benchmark (Zero VSX / Tisserand Labels)
-- **Clean independent VSX `RCB` recovery (excl. `HH Per`):** **`86/98 (87.76%)`** (`86/99`, `86.87%` incl. `HH Per`)
+- **Independent VSX `RCB` recovery (all `99`):** **`86/99 (86.87%)`** | **excl. `HH Per` (`98`):** **`86/98 (87.76%)`**
 - **Confirmed non-LPV impostors rejected (`SN II`, `SN Ib`, `N`, `NA`, `NA:`, `YSO`, `SR|YSO`, `ROT`, `GCAS:`, `*`):** **`12/12 (100.00%)`**
 - **Mira / SR / LPV contaminants rejected (`neo_ls_r2 >= 0.82` / mild dust / low range):** **`8/13 (61.54%)`**
 - **Combined non-RCB rejection:** **`20/25 (80.00%)`**
+- **`DYPer / RVB` ambiguous cousins (excluded from binary impostor headline):** `4/9` RCB-like vs. `5/9` diverted — spectroscopy required to separate cool carbon cousins from true RCBs.
+
+## Unvetted Strong RCB Candidates by ZTF Coverage (`8` total: `3` with ZTF, `5` no-ZTF southern/outside footprint)
+| Gaia DR3 `source_id` | Region | `Dec` | `n_ztf_tot` (`zg`/`zr`) | `has_ztf_coverage` | `W1-W2` | `dW1` | VSX Provenance |
+|---|---|---:|---:|---|---:|---:|---|
+| `4103018546131501184` | `GALACTIC` | -15.60° | 338 (338/0) | Yes | 1.03 | 1.26 | `VSX_INDEPENDENT` |
+| `5283115923663063808` | `LMC` | -67.67° | 0 (0/0) | No | 0.73 | 0.79 | `VSX_GAIA_AUTO` |
+| `5962697118452441088` | `GALACTIC` | -36.68° | 0 (0/0) | No | 1.62 | 1.49 | `VSX_GAIA_AUTO` |
+| `2083760150252527104` | `GALACTIC` | +47.46° | 1038 (41/997) | Yes | 0.47 | 1.13 | `VSX_INDEPENDENT` |
+| `5958492040579687168` | `GALACTIC` | -43.49° | 0 (0/0) | No | 1.78 | 0.98 | `VSX_GAIA_AUTO` |
+| `4110411314342811776` | `GALACTIC` | -24.79° | 578 (179/399) | Yes | 0.79 | 1.04 | `VSX_INDEPENDENT` |
+| `5845550927709092352` | `GALACTIC` | -67.62° | 0 (0/0) | No | 1.08 | 0.71 | `VSX_GAIA_AUTO` |
+| `5963691390536273536` | `GALACTIC` | -45.03° | 0 (0/0) | No | 0.73 | 0.71 | `VSX_INDEPENDENT` |
 
 ## Complete Audit of All 11 `VSX_GAIA_AUTO` Auto-Copies
 Breakdown: `{'CANDIDATE_DUSTY_DYPER_OR_RVB_NEEDING_SPECTRA': 5, 'CONFIRMED_OR_STRONG_RCB': 4, 'DUSTFREE_BLENDED_OR_OPTICAL_ARTIFACT': 2}`

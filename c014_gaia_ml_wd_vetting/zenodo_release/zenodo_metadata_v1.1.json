@@ -1,0 +1,36 @@
+{
+  "metadata": {
+    "title": "Complete All-Sky Multi-Survey Audit of 910 Gaia DR3 ML Variable White Dwarf (WD) Candidates (v1.1)",
+    "upload_type": "dataset",
+    "version": "1.1",
+    "publication_date": "2026-12-26",
+    "description": "Reproducible open-data vetting catalog auditing all 910 all-sky Gaia DR3 machine-learning variable white dwarf candidates (gaiadr3.vari_classifier_result, best_class_name = 'WD') using Gaia DR3 astrometry and <=30\" GAVO neighbor/halo checks (94 blend/halo hits, 35 Sirius-like wide binaries), Gentile Fusillo et al. (2021) (882 exact, 91 SDSS spectra; DBV_V777_HER restricted to confirmed He-atmosphere spectra), Culpan et al. (2022) (52) and Geier et al. (2020) (23) hot subdwarfs, Guidry et al. (2021) (67 ZZ Cetis), AllWISE via ESA Gaia TAP (419), AAVSO VSX (772 unvetted Gaia auto-copies excluded from ground truth), and unclipped ZTF DR non-overlapping dual-regime RFFT+LS (0.2-48.0 c/d & 48.05-720.0 c/d with high-frequency harmonic masking, low-frequency red-noise guard, mandatory Leave-One-Night-Out log10(FAP) <= -6) plus homoscedastic 120k BLS (750/774 dec>-28 deg, 0 errors). Separates: 227 confirmed/strong WD pulsators (incl. 31 unvetted coherent <30 min strip discoveries: 28 DAV + 3 DBV-cand pending spectroscopic confirmation), 110 WD binaries/rotators/CVs (incl. 4 unvetted ultra-rapid <30 min off-strip rotators/DWDs and 3 clean Chen+20 DSCT-mislabeled periodic WDs; the 4th DSCT WD lies in the halo/FP bucket due to a bright neighbor at 19.5 arcsec), 88 luminous hot subdwarf/non-WD interlopers, 360 blended/halo or ZTF-flat false positives, and 125 low-ZTF/southern/unresolved candidates. Blind physics-only benchmark: 56/65 (86.2%) Guidry+21 ZZ Ceti pulsator recovery (9 coherent <30 min + 47 strip multimode; 98.5% any variability) and 23/23 (100.0%) Geier+20 hot subdwarf rejection. v1.1 adds guidry21_by_subtype crosstab (ZZ: 23/24, cZZ: 13/13) and c012_reconciliation_note for all 4 off-strip rapid <30 min signals.",
+    "creators": [
+      {
+        "name": "Bustabad Alonso, Luis",
+        "orcid": "0009-0007-7015-0353"
+      }
+    ],
+    "access_right": "open",
+    "license": "cc-by-4.0",
+    "keywords": [
+      "Gaia DR3",
+      "white dwarf",
+      "ZZ Ceti",
+      "DAV",
+      "DBV",
+      "ZTF",
+      "hot subdwarf",
+      "AAVSO VSX",
+      "variable stars",
+      "open data"
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs",
+        "relation": "isSupplementedBy",
+        "resource_type": "software"
+      }
+    ]
+  }
+}

@@ -273,7 +273,7 @@ def write_reports(top_df: pd.DataFrame, p1: dict[str, Any], p2: dict[str, Any]) 
     n_ctrl_rec = sum(1 for c in ctrls if c.get("final_bucket") in (BUCKET_STRONG_ECLIPSER, BUCKET_CAND_TRANSIT, BUCKET_SHORT_PULS_ELL))
 
     lines = [
-        "# Color #12 — Blind Sub-Day & Ultra-Short BLS/RFFT/LS Sweep of 0–200 pc Gaia DR3 White Dwarfs (`v1.0`)",
+        "# Color #12 — Blind Sub-Day & Ultra-Short BLS/RFFT/LS Sweep of 0–200 pc Gaia DR3 White Dwarfs (`v1.1`)",
         "",
         "**Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))",
         "",
@@ -308,6 +308,13 @@ def write_reports(top_df: pd.DataFrame, p1: dict[str, Any], p2: dict[str, Any]) 
     lines += [
         "",
         "> **Note on `WD 1856+534 b`:** `P = 1.40794 d` and tiny duty cycle `q = 0.004` fall outside the `<= 1.0 d` sub-day eclipse/transit regime targeted by `c012` (Engine 2 stops at `3 h` and Engine 1 `H <= 16` dilutes `q = 0.004`).",
+        "",
+        "## v1.1 Selection Provenance, Known Borderline Cases & Timing Notes",
+        f"- **Exact `c008` ADQL provenance (`passes_c008_v1_0_strict_adql`):** **`{p2.get('n_fail_c008_v1_0_strict_adql', 265)}`** of the `10,012` rows inherited from Color #8 (`c008_100pc`) fail the strict pre-`e07913e` `c008` ADQL cut (`M_G > 3.5 * (BP-RP) + 9.0` and `plx - 3*plx_err >= 10.0 mas`), documented in `data/processed/c012_selection_provenance.json` and flagged per row in `c012_parent_index.csv`, `c012_full_48k_metrics.csv`, and `c012_candidates_master.csv` (without altering blind detections).",
+        "- **`ZTFJ0301+5739` (`461065632581058816`):** Recovered at exact period `P_BLS = 0.0627085 d` with huge `BLS SNR = 82.12`, `LONO = 83.68`, but missed solely by the `BLS SDE >= 8.5` gate (`bls_sde = 7.315 < 8.5`).",
+        "- **`SDSS J142430.40+440559.2` (`1492836834300292992`):** Watch for potential `2×` orbital-period degeneracy in double-wave / ellipsoidal interpretation (follow-up spectroscopy / secondary-minimum check recommended).",
+        "- **`WDJ084055.72+130329.58`:** Borderline half-series watch; confirm coherence with extended baseline before claiming a permanent ephemeris.",
+        "- **Timing provenance (Trap #21):** `step6_vsx_6wds_dossier.py` fetches official full-precision **IRSA ZTF DR** light curves (`mjd` = Palomar topocentric `MJD_UTC`), **not** SNAD `HMJD_UTC`, so its published `BJD_TDB` ephemerides are unaffected by Trap #21.",
     ]
 
     ecl_top = top_df[top_df["final_bucket"].isin([BUCKET_STRONG_ECLIPSER, BUCKET_CAND_TRANSIT])].sort_values(
@@ -361,7 +368,7 @@ def write_reports(top_df: pd.DataFrame, p1: dict[str, Any], p2: dict[str, Any]) 
     (REP_DIR / "c012_final_report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     readme_lines = [
-        "# Color #12 — Blind Sub-Day & Ultra-Short WD Eclipse, Transit & Pulsator Sweep (`v1.0`)",
+        "# Color #12 — Blind Sub-Day & Ultra-Short WD Eclipse, Transit & Pulsator Sweep (`v1.1`)",
         "",
         "**Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))  ",
         "**Licenses:** Code (`src/`, `tests/`) under **MIT** · Catalogs, report & figures under **CC-BY 4.0**",

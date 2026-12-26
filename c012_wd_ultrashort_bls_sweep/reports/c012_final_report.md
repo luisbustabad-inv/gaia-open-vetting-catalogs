@@ -1,4 +1,4 @@
-# Color #12 — Blind Sub-Day & Ultra-Short BLS/RFFT/LS Sweep of 0–200 pc Gaia DR3 White Dwarfs (`v1.0`)
+# Color #12 — Blind Sub-Day & Ultra-Short BLS/RFFT/LS Sweep of 0–200 pc Gaia DR3 White Dwarfs (`v1.1`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))
 
@@ -33,6 +33,13 @@
 | NZ Boo | `1289860214647954816` | 0.058900 | 0.058909 | Yes | 140 | 113 | 749.3 | 752.0 | `CONFIRMED_OR_STRONG_ULTRASHORT_ECLIPSER` |
 
 > **Note on `WD 1856+534 b`:** `P = 1.40794 d` and tiny duty cycle `q = 0.004` fall outside the `<= 1.0 d` sub-day eclipse/transit regime targeted by `c012` (Engine 2 stops at `3 h` and Engine 1 `H <= 16` dilutes `q = 0.004`).
+
+## v1.1 Selection Provenance, Known Borderline Cases & Timing Notes
+- **Exact `c008` ADQL provenance (`passes_c008_v1_0_strict_adql`):** **`265`** of the `10,012` rows inherited from Color #8 (`c008_100pc`) fail the strict pre-`e07913e` `c008` ADQL cut (`M_G > 3.5 * (BP-RP) + 9.0` and `plx - 3*plx_err >= 10.0 mas`), documented in `data/processed/c012_selection_provenance.json` and flagged per row in `c012_parent_index.csv`, `c012_full_48k_metrics.csv`, and `c012_candidates_master.csv` (without altering blind detections).
+- **`ZTFJ0301+5739` (`461065632581058816`):** Recovered at exact period `P_BLS = 0.0627085 d` with huge `BLS SNR = 82.12`, `LONO = 83.68`, but missed solely by the `BLS SDE >= 8.5` gate (`bls_sde = 7.315 < 8.5`).
+- **`SDSS J142430.40+440559.2` (`1492836834300292992`):** Watch for potential `2×` orbital-period degeneracy in double-wave / ellipsoidal interpretation (follow-up spectroscopy / secondary-minimum check recommended).
+- **`WDJ084055.72+130329.58`:** Borderline half-series watch; confirm coherence with extended baseline before claiming a permanent ephemeris.
+- **Timing provenance (Trap #21):** `step6_vsx_6wds_dossier.py` fetches official full-precision **IRSA ZTF DR** light curves (`mjd` = Palomar topocentric `MJD_UTC`), **not** SNAD `HMJD_UTC`, so its published `BJD_TDB` ephemerides are unaffected by Trap #21.
 
 ## Top 15 Clean Sub-Day Eclipsers / Transits (`P <= 1.0 d`, `n_in >= 4`, Dual-Band)
 | Gaia DR3 `source_id` | Bucket | `P_BLS` (min) | `n_in` | Nights | `BLS SNR` | `SDE` | `LONO` | `VSX` |

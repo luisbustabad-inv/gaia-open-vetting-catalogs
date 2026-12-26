@@ -1,4 +1,4 @@
-# Complete All-Sky Multi-Survey Audit of Gaia DR3 ML Variable White Dwarf Candidates (v1.0)
+# Complete All-Sky Multi-Survey Audit of Gaia DR3 ML Variable White Dwarf Candidates (v1.1)
 
 Audits all **910** all-sky `gaiadr3.vari_classifier_result` (`best_class_name = 'WD'`) candidates across Gaia DR3 (`+ <=30"` neighbors), Gentile Fusillo+21 (`maincat` + `sdssspec`), Culpan+22 & Geier+20 hot subdwarfs, Guidry+21 ZZ Cetis, AllWISE (ESA Gaia TAP), AAVSO VSX, and unclipped ZTF DR (`dec > -28°`, non-overlapping `0.2–48 c/d` & `48.05–720 c/d` `RFFT+LS` with high-frequency harmonic mask, red-noise guard, mandatory `LONO <= -6`, and homoscedastic `120k BLS`, `0` errors).
 

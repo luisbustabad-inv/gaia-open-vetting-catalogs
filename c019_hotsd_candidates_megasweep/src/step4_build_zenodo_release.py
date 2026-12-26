@@ -147,6 +147,7 @@ def main() -> None:
         C19_DIR / "data" / "processed" / "c019_ultracompact_gw_candidates.csv",
         C19_DIR / "data" / "processed" / "c019_rv_telescope_targets.csv",
         C19_DIR / "reports" / "c019_phase2_summary.json",
+        C19_DIR / "reports" / "c019_all_26955_decisions_ledger.csv",
         C19_DIR / "reports" / "c019_final_report.md",
         C19_DIR / "figures" / "fig1_hotsd_cand_5bucket_and_traps.png",
         C19_DIR / "figures" / "fig2_period_amp_and_ultracompact_gw.png",

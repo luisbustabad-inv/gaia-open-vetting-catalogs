@@ -1,4 +1,4 @@
-"""Step 4 (Color #14): Build SHA-256 verified Zenodo release ZIP and metadata JSON.
+"""Step 4 (Color #14): Build SHA-256 verified Zenodo release ZIP and metadata JSON (v1.1).
 
 Author: Bustabad Alonso, Luis (ORCID: 0009-0007-7015-0353)
 """
@@ -12,7 +12,7 @@ from pathlib import Path
 
 C14_DIR = Path(__file__).resolve().parents[1]
 REL_DIR = C14_DIR / "zenodo_release"
-ZIP_NAME = "gaia_dr3_allsky_ml_wd_vetting_v1.0.zip"
+ZIP_NAME = "gaia_dr3_allsky_ml_wd_vetting_v1.1.zip"
 
 
 def _sha256_file(path: Path) -> str:
@@ -34,8 +34,10 @@ def _md5_file(path: Path) -> str:
 
 
 def main() -> None:
-    """Assemble ``gaia_dr3_allsky_ml_wd_vetting_v1.0.zip`` with manifest and metadata."""
+    """Assemble ``gaia_dr3_allsky_ml_wd_vetting_v1.1.zip`` with manifest and metadata."""
     REL_DIR.mkdir(parents=True, exist_ok=True)
+    for stale in REL_DIR.glob("*_v1.0.*"):
+        stale.unlink()
     p1 = json.loads((C14_DIR / "data" / "processed" / "phase1_summary.json").read_text(encoding="utf-8"))
     p2 = json.loads((C14_DIR / "reports" / "c014_phase2_summary.json").read_text(encoding="utf-8"))
     fc = p1["fetch_coverage"]
@@ -44,7 +46,7 @@ def main() -> None:
     uv = p2["unvetted_discoveries"]
 
     rel_readme = [
-        "# Complete All-Sky Multi-Survey Audit of Gaia DR3 ML Variable White Dwarf Candidates (v1.0)",
+        "# Complete All-Sky Multi-Survey Audit of Gaia DR3 ML Variable White Dwarf Candidates (v1.1)",
         "",
         f"Audits all **{p2['n_total']}** all-sky `gaiadr3.vari_classifier_result` (`best_class_name = 'WD'`) candidates across Gaia DR3 (`+ <=30\"` neighbors), Gentile Fusillo+21 (`maincat` + `sdssspec`), Culpan+22 & Geier+20 hot subdwarfs, Guidry+21 ZZ Cetis, AllWISE (ESA Gaia TAP), AAVSO VSX, and unclipped ZTF DR (`dec > -28°`, non-overlapping `0.2–48 c/d` & `48.05–720 c/d` `RFFT+LS` with high-frequency harmonic mask, red-noise guard, mandatory `LONO <= -6`, and homoscedastic `120k BLS`, `0` errors).",
         "",
@@ -67,10 +69,10 @@ def main() -> None:
 
     meta = {
         "metadata": {
-            "title": "Complete All-Sky Multi-Survey Audit of 910 Gaia DR3 ML Variable White Dwarf (WD) Candidates (v1.0)",
+            "title": "Complete All-Sky Multi-Survey Audit of 910 Gaia DR3 ML Variable White Dwarf (WD) Candidates (v1.1)",
             "upload_type": "dataset",
-            "version": "1.0",
-            "publication_date": "2026-12-24",
+            "version": "1.1",
+            "publication_date": "2026-12-26",
             "description": (
                 f"Reproducible open-data vetting catalog auditing all {p2['n_total']} all-sky Gaia DR3 machine-learning "
                 f"variable white dwarf candidates (gaiadr3.vari_classifier_result, best_class_name = 'WD') using Gaia DR3 "
@@ -90,7 +92,8 @@ def main() -> None:
                 f"{bc.get('LOW_ZTF_SOUTHERN_OR_UNRESOLVED_WD_CANDIDATE', 0)} low-ZTF/southern/unresolved candidates. "
                 f"Blind physics-only benchmark: {bb['guidry21_puls_recovered']}/{bb['guidry21_n']} ({bb['guidry21_puls_pct']:.1f}%) Guidry+21 ZZ Ceti pulsator recovery "
                 f"({bb['guidry21_coherent_recovered']} coherent <30 min + {bb['guidry21_strip_multimode_recovered']} strip multimode; {bb['guidry21_var_pct']:.1f}% any variability) and "
-                f"{bb['geier20_hotsd_rejected']}/{bb['geier20_hotsd_n']} ({bb['geier20_hotsd_pct']:.1f}%) Geier+20 hot subdwarf rejection."
+                f"{bb['geier20_hotsd_rejected']}/{bb['geier20_hotsd_n']} ({bb['geier20_hotsd_pct']:.1f}%) Geier+20 hot subdwarf rejection. "
+                "v1.1 adds guidry21_by_subtype crosstab (ZZ: 23/24, cZZ: 13/13) and c012_reconciliation_note for all 4 off-strip rapid <30 min signals."
             ),
             "creators": [
                 {
@@ -121,8 +124,8 @@ def main() -> None:
             ],
         }
     }
-    meta_path = REL_DIR / "zenodo_metadata_v1.0.json"
-    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    meta_path = REL_DIR / "zenodo_metadata_v1.1.json"
+    meta_path.write_text(json.dumps(meta, indent=2, allow_nan=False), encoding="utf-8")
 
     files_to_pack = [
         C14_DIR / "README.md",

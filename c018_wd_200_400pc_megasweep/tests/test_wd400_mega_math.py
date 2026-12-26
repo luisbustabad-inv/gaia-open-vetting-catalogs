@@ -33,6 +33,7 @@ from wd400_mega_math import (
     compute_longp_permutation_fap,
     compute_trimmed_chi2_red,
     fit_two_harmonic_orbit,
+    hmjd_utc_to_bjd_tdb,
     is_extended_long_period_alias,
     is_highfreq_puls_alias,
     is_subday_or_orbital_alias,
@@ -462,3 +463,42 @@ def test_high_amp_hot_edge_zz_ceti_neutral_label() -> None:
     assert classify_wd400_candidate(r)[:2] == (
         BUCKET_PULSATOR_ROTATOR_OR_CV, "BLIND_ULTRASHORT_PULSATOR_OR_RAPID_BINARY"
     )
+
+
+def test_trap18_nd4_lt3_uses_n_nights_obs_and_skipped_is_nan() -> None:
+    rng = np.random.default_rng(1819)
+    t = 58300.0 + np.sort(rng.uniform(0.0, 200.0, size=60))
+    y = rng.normal(0.0, 0.02, size=len(t))
+    y[[5, 22]] = 0.55  # only 2 dip4 nights, n_nights_obs=3
+    dy = np.full(len(t), 0.02)
+    is_g = (np.arange(len(t)) % 2) == 0
+    fap, hits = compute_longp_permutation_fap(t, y, dy, is_g, ~is_g, 0.02, 0.015, 3, 14.0, n_trials=40, seed=42)
+    assert math.isfinite(fap) and hits >= 0
+    fap_s, hits_s = compute_longp_permutation_fap(t, y, dy, is_g, ~is_g, 0.02, 0.015, 2, 14.0, n_trials=40, seed=42)
+    assert math.isnan(fap_s) and hits_s == -1
+
+
+def test_hmjd_utc_to_bjd_tdb_exactness_c018() -> None:
+    from astropy.coordinates import EarthLocation, SkyCoord
+    from astropy.time import Time
+    import astropy.units as u
+    ra, dec, mjd_obs = 180.0, 25.0, 59123.4
+    loc = EarthLocation.of_site("Palomar")
+    sc = SkyCoord(ra=ra * u.deg, dec=dec * u.deg, frame="icrs")
+    tm = Time(mjd_obs, format="mjd", scale="utc", location=loc)
+    bjd_true = float((tm.tdb + tm.light_travel_time(sc, kind="barycentric")).jd)
+    hmjd_snad = mjd_obs + float(tm.light_travel_time(sc, kind="heliocentric").to_value(u.day))
+    assert abs(hmjd_utc_to_bjd_tdb(hmjd_snad, ra, dec) - bjd_true) * 86400.0 < 0.01
+
+
+def test_c018_master_roundtrip_and_gw_codata() -> None:
+    t1 = compute_gw_merger_myr(1.0, 1.0, 1.0)
+    assert abs(t1 - 59353.1619) < 0.1
+    master = Path(__file__).resolve().parents[1] / "data" / "processed" / "c018_full_58k_wd400_master.csv"
+    if not master.exists():
+        return
+    df = pd.read_csv(master, dtype={"source_id": str}, keep_default_na=False, na_values=SAFE_NA_VALUES)
+    row = df[df["source_id"] == "4303727384333935360"]
+    assert len(row) == 1
+    assert int(row["sub_bls_n_flat_core"].iloc[0]) > 0
+    assert classify_wd400_candidate(row.iloc[0].to_dict())[1] == row["blind_class"].iloc[0]

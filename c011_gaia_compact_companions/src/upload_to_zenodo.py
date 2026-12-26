@@ -1,6 +1,6 @@
-"""Upload Color #11 Zenodo v1.0 release archive using a temporary ZENODO_TOKEN.
+"""Upload Color #11 v1.1 Zenodo release ZIP as a draft using env-only ``ZENODO_TOKEN``.
 
-Never stores credentials on disk. Reads ``ZENODO_TOKEN`` from the environment only.
+Includes exponential backoff retries and idempotent ``--new-version`` draft detection.
 
 Author: Bustabad Alonso, Luis (ORCID: 0009-0007-7015-0353)
 """
@@ -12,102 +12,181 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import sys
 import time
+from typing import Any
 
 import requests
 
-C11_DIR = Path(__file__).resolve().parents[1]
-REL_DIR = C11_DIR / "zenodo_release"
-ZIP_PATH = REL_DIR / "gaia_dr3_compact_companion_vetting_v1.0.zip"
-META_PATH = REL_DIR / "zenodo_metadata_v1.0.json"
+CAT_DIR = Path(__file__).resolve().parents[1]
+REL_DIR = CAT_DIR / "zenodo_release"
+ZIP_PATH = REL_DIR / "gaia_dr3_compact_companion_vetting_v1.1.zip"
+META_PATH = REL_DIR / "zenodo_metadata_v1.1.json"
 API_BASE = "https://zenodo.org/api/deposit/depositions"
 
 
-def md5_file(path: Path) -> str:
-    """Compute streaming MD5 hex digest of a local file."""
-    h = hashlib.md5()
-    with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def _request_with_retry(method: str, url: str, retries: int = 6, **kwargs: object) -> requests.Response:
-    """Execute an HTTP request with exponential backoff for transient Zenodo errors."""
-    last_err: Exception | None = None
-    for attempt in range(1, retries + 1):
+def _req(
+    method: str,
+    url: str,
+    headers: dict[str, str],
+    *,
+    timeout: int = 240,
+    max_attempts: int = 8,
+    **kwargs: Any,
+) -> requests.Response:
+    """Execute HTTP request with exponential backoff on transient 429/5xx/timeouts."""
+    last_exc: Exception | None = None
+    for attempt in range(1, max_attempts + 1):
         try:
-            resp = requests.request(method, url, timeout=120, **kwargs)
-            if resp.status_code >= 500 or resp.status_code == 429:
-                raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:200]}")
-            return resp
+            r = requests.request(method, url, headers=headers, timeout=timeout, **kwargs)
+            if r.status_code in (429, 500, 502, 503, 504):
+                raise RuntimeError(f"HTTP {r.status_code}: {r.text[:300]}")
+            return r
         except Exception as exc:
-            last_err = exc
-            if attempt == retries:
-                break
-            wait = 2 ** (attempt + 1)
-            print(f"Attempt {attempt}/{retries} failed ({type(exc).__name__}: {exc}); retrying in {wait}s...")
-            time.sleep(wait)
-    raise RuntimeError(f"Zenodo request failed after {retries} attempts: {last_err}") from last_err
+            last_exc = exc
+            if attempt < max_attempts:
+                wait_s = min(60, 2 ** (attempt + 1))
+                print(f"Attempt {attempt}/{max_attempts} failed ({exc}); retrying in {wait_s}s...", flush=True)
+                time.sleep(wait_s)
+    raise RuntimeError(f"Zenodo request {method} {url} failed after {max_attempts} attempts: {last_exc}") from last_exc
+
+
+def _find_existing_draft(rec_obj: dict[str, Any], headers: dict[str, str]) -> dict[str, Any] | None:
+    """Check whether Zenodo already holds an unpublished draft for ``rec_obj``'s concept."""
+    draft_url = str(rec_obj.get("links", {}).get("latest_draft", "") or "").strip()
+    if draft_url:
+        try:
+            rd = requests.get(draft_url, headers=headers, timeout=60)
+            if rd.status_code == 200 and rd.json().get("submitted") is False:
+                return rd.json()
+        except Exception:
+            pass
+    conceptrecid = str(rec_obj.get("conceptrecid", "") or "").strip()
+    if conceptrecid:
+        try:
+            rl = requests.get(f"{API_BASE}?status=draft&size=50", headers=headers, timeout=60)
+            if rl.status_code == 200 and isinstance(rl.json(), list):
+                for item in rl.json():
+                    if item.get("submitted") is False and str(item.get("conceptrecid", "")).strip() == conceptrecid:
+                        rd2 = _req("GET", f"{API_BASE}/{item['id']}", headers=headers, timeout=120)
+                        if rd2.status_code == 200:
+                            return rd2.json()
+        except Exception:
+            pass
+    return None
+
+
+def _resolve_new_version_draft(pub_id: str | int, headers: dict[str, str]) -> dict[str, Any]:
+    """Create or safely resume an unpublished ``newversion`` draft for ``pub_id``."""
+    r0 = _req("GET", f"{API_BASE}/{pub_id}", headers=headers, timeout=120)
+    r0.raise_for_status()
+    rec = r0.json()
+    if rec.get("submitted") is False:
+        return rec
+    existing = _find_existing_draft(rec, headers)
+    if existing is not None:
+        print(f"  Borrador v1.1 previo detectado en Zenodo (ID={existing['id']}); reutilizándolo...", flush=True)
+        return existing
+    last_exc: Exception | None = None
+    for attempt in range(1, 5):
+        try:
+            rv = requests.post(f"{API_BASE}/{pub_id}/actions/newversion", headers=headers, timeout=240)
+            if rv.status_code in (200, 201):
+                body = rv.json()
+                if body.get("submitted") is False:
+                    return body
+                draft_url = str(body.get("links", {}).get("latest_draft", "") or "").strip()
+                if draft_url:
+                    rd = _req("GET", draft_url, headers=headers, timeout=120)
+                    rd.raise_for_status()
+                    return rd.json()
+                raise RuntimeError(f"newversion returned HTTP {rv.status_code} without latest_draft link.")
+            if rv.status_code in (400, 403, 429, 500, 502, 503, 504):
+                raise RuntimeError(f"HTTP {rv.status_code}: {rv.text[:300]}")
+            rv.raise_for_status()
+        except Exception as exc:
+            last_exc = exc
+            wait_s = 4 * attempt
+            print(f"  newversion attempt {attempt}/4 failed ({exc}); checking for created draft in {wait_s}s...", flush=True)
+            time.sleep(wait_s)
+            try:
+                rec2 = _req("GET", f"{API_BASE}/{pub_id}", headers=headers, timeout=120).json()
+                existing2 = _find_existing_draft(rec2, headers)
+                if existing2 is not None:
+                    print(f"  Borrador v1.1 detectado tras timeout (ID={existing2['id']}); reutilizándolo...", flush=True)
+                    return existing2
+            except Exception:
+                pass
+    raise RuntimeError(f"Could not create/locate newversion draft for {pub_id}: {last_exc}") from last_exc
 
 
 def main() -> None:
-    """Create or update a Zenodo draft deposit for Color #11 without publishing."""
-    parser = argparse.ArgumentParser(description="Upload Color #11 v1.0 release ZIP to Zenodo.")
+    """Create/update a Zenodo draft (or new version of a published record) and upload the release ZIP."""
+    parser = argparse.ArgumentParser(description="Upload Color #11 v1.1 package to Zenodo as a draft.")
     group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--new-draft", action="store_true", help="Create a new Zenodo draft.")
+    group.add_argument("--new-draft", action="store_true", help="Create a brand-new Zenodo draft.")
     group.add_argument("--draft-id", type=int, help="Update an existing Zenodo draft ID.")
+    group.add_argument("--new-version", type=int, help="Create/resume a new v1.1 draft version of a published record ID.")
     args = parser.parse_args()
 
     token = os.environ.get("ZENODO_TOKEN", "").strip()
     if not token:
-        raise RuntimeError("Missing ZENODO_TOKEN environment variable.")
+        print("ERROR: Set ZENODO_TOKEN environment variable before running.", file=sys.stderr)
+        sys.exit(1)
     if not ZIP_PATH.exists():
-        raise FileNotFoundError(f"Missing release ZIP: {ZIP_PATH.name}")
+        print(f"ERROR: Missing release archive {ZIP_PATH}", file=sys.stderr)
+        sys.exit(1)
 
-    local_md5 = md5_file(ZIP_PATH)
-    size_mb = ZIP_PATH.stat().st_size / (1024 * 1024)
+    zip_bytes = ZIP_PATH.read_bytes()
+    local_md5 = hashlib.md5(zip_bytes).hexdigest()
     meta_bytes = META_PATH.read_bytes()
     meta_obj = json.loads(meta_bytes.decode("utf-8"))
-    print(f"Archivo local verificado: {ZIP_PATH.name} ({size_mb:.2f} MB, md5={local_md5})")
-    print(f"Metadatos JSON válidos ({len(meta_bytes)} bytes) desde {META_PATH.name}.")
+    print(f"Archivo local verificado: {ZIP_PATH.name} ({len(zip_bytes) / (1024*1024):.2f} MB, md5={local_md5})", flush=True)
+    print(f"Metadatos JSON válidos ({len(meta_bytes)} bytes) desde {META_PATH.name}.", flush=True)
 
     headers = {"Authorization": f"Bearer {token}"}
     if args.new_draft:
-        print("Creando borrador nuevo en Zenodo...")
-        r = _request_with_retry("POST", API_BASE, headers=headers, json={})
+        print("Creando borrador nuevo en Zenodo...", flush=True)
+        r = _req("POST", API_BASE, headers=headers, json={}, timeout=120)
         r.raise_for_status()
         dep = r.json()
-        draft_id = int(dep["id"])
+    elif args.new_version:
+        print(f"Creando/recuperando nueva versión (v1.1) a partir de la publicación {args.new_version}...", flush=True)
+        dep = _resolve_new_version_draft(args.new_version, headers)
     else:
-        draft_id = args.draft_id
-        print(f"Obteniendo borrador existente {draft_id}...")
-        r = _request_with_retry("GET", f"{API_BASE}/{draft_id}", headers=headers)
+        print(f"Obteniendo borrador existente {args.draft_id}...", flush=True)
+        r = _req("GET", f"{API_BASE}/{args.draft_id}", headers=headers, timeout=120)
         r.raise_for_status()
         dep = r.json()
 
-    print(f"Borrador activo: ID={draft_id}")
-    print("Actualizando metadatos del borrador...")
-    rm = _request_with_retry("PUT", f"{API_BASE}/{draft_id}", headers=headers, json=meta_obj)
+    dep_id = dep["id"]
+    print(f"Borrador activo: ID={dep_id}", flush=True)
+    rm = _req("PUT", f"{API_BASE}/{dep_id}", headers=headers, json=meta_obj, timeout=120)
     rm.raise_for_status()
-    doi_res = rm.json().get("metadata", {}).get("prereserve_doi", {}).get("doi", f"10.5281/zenodo.{draft_id}")
-    print(f"Metadatos guardados OK (DOI reservado: {doi_res}).")
+    doi = rm.json().get("metadata", {}).get("prereserve_doi", {}).get("doi", f"10.5281/zenodo.{dep_id}")
+    print(f"Metadatos guardados OK (DOI reservado: {doi}).", flush=True)
 
-    bucket_url = dep["links"]["bucket"]
-    for existing in dep.get("files", []):
-        if existing.get("filename") == ZIP_PATH.name:
-            _request_with_retry("DELETE", f"{API_BASE}/{draft_id}/files/{existing['id']}", headers=headers)
+    dep_live = _req("GET", f"{API_BASE}/{dep_id}", headers=headers, timeout=120).json()
+    for fobj in dep_live.get("files", []):
+        fid = fobj.get("id")
+        if fid:
+            print(f"  Limpiando archivo previo {fobj.get('filename')} ({fid})...", flush=True)
+            rd = _req("DELETE", f"{API_BASE}/{dep_id}/files/{fid}", headers=headers, timeout=120)
+            if rd.status_code not in (200, 204, 404):
+                rd.raise_for_status()
 
-    print(f"Subiendo {ZIP_PATH.name} al bucket de Zenodo...")
-    ru = _request_with_retry("PUT", f"{bucket_url}/{ZIP_PATH.name}", headers=headers, data=ZIP_PATH.read_bytes())
-    ru.raise_for_status()
-    remote_checksum = ru.json().get("checksum", "").replace("md5:", "")
-    if remote_checksum != local_md5:
-        raise RuntimeError(f"Checksum mismatch! local={local_md5} != remote={remote_checksum}")
-    print(f"Subida verificada OK (md5={local_md5}).")
+    bucket_url = dep_live["links"]["bucket"]
+    print(f"Subiendo {ZIP_PATH.name} al bucket de Zenodo...", flush=True)
+    ru = _req("PUT", f"{bucket_url}/{ZIP_PATH.name}", headers=headers, data=zip_bytes, timeout=300)
+    if ru.status_code not in (200, 201):
+        raise RuntimeError(f"HTTP {ru.status_code}: {ru.text[:300]}")
+    remote_cs = str(ru.json().get("checksum", "")).replace("md5:", "")
+    if remote_cs != local_md5:
+        raise RuntimeError(f"Checksum mismatch! local={local_md5} != remote={remote_cs}")
+    print(f"Subida verificada OK (md5={local_md5}).", flush=True)
     print("\nBorrador guardado correctamente (SIN publicar aún):")
-    print(f"  DOI reservado: {doi_res}")
-    print(f"  Revisa y pulsa Publish aquí: https://zenodo.org/uploads/{draft_id}")
+    print(f"  DOI reservado: {doi}")
+    print(f"  Revisa y pulsa Publish aquí: https://zenodo.org/uploads/{dep_id}")
 
 
 if __name__ == "__main__":

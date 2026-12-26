@@ -1,4 +1,4 @@
-# Color #17 — Multi-Survey & ZTF DR Audit of High-`f(M)` Gaia DR3 `SB1`/`SB1C` Orbits (`v1.0`)
+# Color #17 — Multi-Survey & ZTF DR Audit of High-`f(M)` Gaia DR3 `SB1`/`SB1C` Orbits (`v1.1`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))
 
@@ -40,7 +40,8 @@ Reproducible, unit-tested open-data vetting catalog auditing **all `7,458` ZTF-v
 ## Honest Literature Cross-Check (Web Audit; SIMBAD Unavailable)
 
 - **Active `OSU_BHBinaries` targets audited under RVS `860 nm` vs. bolometric:** `461251282546634496` (`L₂/L₁_bol = 0.61 → F₂/F₁_860nm = 0.091`) and `527155253604491392` (`1.41 → 0.466`) are properly demoted to `BLIND_LUMINOUS_GIANT_CAN_HIDE_MS_COMPANION` (a hot B/A companion hides far better at `860 nm` behind a cool supergiant, though both remain valuable RV follow-up targets).
-- **Known follow-up targets confirming high-res spectra are still mandatory even at `F₂/F₁_860nm ≥ 1`:** `4341334461557059328` (PEPSI/MagE follow-up classified as SB2 despite `F₂/F₁_860nm = 23.98`, no FLAME), `1919455592216723072` (SB2 in Gaia compact-object follow-up, `1.16`), `1342147666203453312` (`TOI-2121`, `1.60`), and `440218930776209664` (LAMOST OBA emission-line SB1, `1.21`).
+- **Known follow-up targets confirming high-res spectra are still mandatory even at `F₂/F₁_860nm ≥ 1`:** `4341334461557059328` (PEPSI/MagE follow-up classified as SB2 despite `F₂/F₁_860nm = 23.98`, no FLAME, `RUWE = 5.58`), `1919455592216723072` (SB2 in Gaia compact-object follow-up, `1.16`), `1342147666203453312` (`TOI-2121`, `1.60`), and `440218930776209664` (`LAMOST J030719.47+523014.2`, `Be*` emission-line OBA SB1, `1.21`).
+- **`v1.1` additions (complete 13-row table & Trap #21 timing):** [`data/processed/c017_all_13_remnant_candidates.csv`](data/processed/c017_all_13_remnant_candidates.csv) bundles all 13 Bucket-1 candidates (incl. the 3 `VSX_INDEPENDENT` entries `2929565719083290240`, `505438245385791744`, `3331748140308820352`, plus `1957170078000152064` with `F₂/F₁_860 = 5.98`, `RUWE = 1.43`) with explicit `rvs860_contrast_status`, `is_indep_vsx_flagged`, and `lit_spec_note`. All `t0_min_bjd_tdb` epochs convert SNAD mid-exposure **`HMJD_UTC`** directly to `BJD_TDB` (`ztf_time_origin = 'SNAD_HMJD_UTC_MID'`, Trap #21).
 - **FLAME-verified unlisted MS-host massive-WD/NS candidates (zero prior web/VSX entries found):**
   - `3023937527944768128` — `P = 637.03 d`, `f(M) = 0.52 M☉`, `M₁ = 0.84 M☉`, `M₂,min = 1.36 M☉`, `F₂/F₁_860nm = 3.88` (`L₂/L₁_bol = 4.82`).
   - `2087564116881310720` — `P = 189.64 d`, `f(M) = 0.39 M☉`, `M₁ = 0.91 M☉`, `M₂,min = 1.21 M☉`, `F₂/F₁_860nm = 1.35` (`L₂/L₁_bol = 1.58`).
@@ -66,9 +67,10 @@ df = pd.read_csv(
 
 - Final report: [`reports/c017_final_report.md`](reports/c017_final_report.md)
 - Master catalog (`N = 7,458`): [`data/processed/color17_sb1_master.csv`](data/processed/color17_sb1_master.csv)
+- All Bucket-1 candidates (`N = 13`): [`data/processed/c017_all_13_remnant_candidates.csv`](data/processed/c017_all_13_remnant_candidates.csv)
 - Unlisted follow-up targets (`N = 10`): [`data/processed/c017_dark_remnant_tap_in_targets.csv`](data/processed/c017_dark_remnant_tap_in_targets.csv)
 - Figures: [`fig1`](figures/fig1_sb1_5bucket_and_rvs_traps.png), [`fig2`](figures/fig2_mass_function_vs_m2min_and_cmd.png), [`fig3`](figures/fig3_top_dark_remnants_and_eclipsing_triples.png), [`fig4`](figures/fig4_eccentricity_period_and_vsx_benchmark.png)
-- Offline unit tests (**25 tests**): `pytest -q c017_gaia_sb1_dark_companions/tests`
+- Offline unit tests (**26 tests**): `pytest -q c017_gaia_sb1_dark_companions/tests`
 
 ## Licensing
 

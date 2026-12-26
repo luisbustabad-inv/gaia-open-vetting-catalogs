@@ -36,6 +36,7 @@ from sb1_dark_math import (
     classify_sb1_candidate,
     compare_gaia_and_ztf_periods,
     estimate_primary_parameters,
+    hmjd_utc_to_bjd_tdb,
     sanitize_json,
 )
 
@@ -46,9 +47,21 @@ REP_DIR = C017_ROOT / "reports"
 METRICS_CSV = PROC_DIR / "c017_phase1_metrics.csv"
 MASTER_CSV = PROC_DIR / "color17_sb1_master.csv"
 TAP_IN_CSV = PROC_DIR / "c017_dark_remnant_tap_in_targets.csv"
+ALL_13_CSV = PROC_DIR / "c017_all_13_remnant_candidates.csv"
 SUMMARY_JSON = REP_DIR / "c017_phase2_summary.json"
 
 PALOMAR_LOC = EarthLocation.of_site("Palomar")
+
+_LIT_SPEC_NOTES = {
+    "440218930776209664": "LAMOST J030719.47+523014.2: Be* emission-line star (OBA SB1; web/LAMOST audit)",
+    "4341334461557059328": "PEPSI/MagE follow-up classified as SB2; no FLAME; high RUWE=5.58",
+    "1919455592216723072": "SB2 in Gaia compact-object follow-up; F2/F1_860=1.16",
+    "1342147666203453312": "TOI-2121; high RUWE=10.69; F2/F1_860=1.60",
+    "1957170078000152064": "FLAME-vetted MS host; F2/F1_860=5.98; RUWE=1.43; VSX_GAIA_AUTO ROT",
+    "2929565719083290240": "VSX_INDEPENDENT EB (ASASSN-V J070822.95-195357.0); F2/F1_860=0.53 (EB/ELL degeneracy)",
+    "505438245385791744": "VSX_INDEPENDENT EB: (ZTF J020343.85+581058.0); NO_FLAME_UNCONSTRAINED",
+    "3331748140308820352": "VSX_INDEPENDENT L (ASASSN-V J062052.69+121507.8); NO_FLAME_UNCONSTRAINED",
+}
 
 
 def _to_f(val: Any) -> float:
@@ -70,16 +83,9 @@ def _clean_s(val: Any) -> str:
     return "" if s.lower() == "nan" else s
 
 
-def _mjd_to_bjd_tdb(mjd_utc: float, ra_deg: float, dec_deg: float) -> float:
-    """Convert Palomar mid-exposure MJD (UTC) to exact BJD_TDB."""
-    if not (math.isfinite(mjd_utc) and math.isfinite(ra_deg) and math.isfinite(dec_deg)):
-        return float("nan")
-    try:
-        tm = Time(float(mjd_utc), format="mjd", scale="utc", location=PALOMAR_LOC)
-        sc = SkyCoord(ra=float(ra_deg) * u.deg, dec=float(dec_deg) * u.deg, frame="icrs")
-        return float((tm.tdb + tm.light_travel_time(sc, kind="barycentric")).jd)
-    except Exception:
-        return float("nan")
+def _mjd_to_bjd_tdb(hmjd_utc: float, ra_deg: float, dec_deg: float) -> float:
+    """Convert SNAD mid-exposure HMJD_UTC to exact BJD_TDB (Trap #21)."""
+    return float(hmjd_utc_to_bjd_tdb(hmjd_utc, ra_deg, dec_deg))
 
 
 def main() -> None:
@@ -129,6 +135,23 @@ def main() -> None:
         "decision_reason": rsn_l,
         "period_match_gaia_ztf": pm_l,
         "t0_min_bjd_tdb": bjd_l,
+        "ztf_time_origin": ["SNAD_HMJD_UTC_MID"] * len(fb_l),
+        "rvs860_contrast_status": [
+            "NO_FLAME_UNCONSTRAINED"
+            if not bool(p.get("has_flame_params"))
+            else (
+                "STRICT_SINGLE_MS_RULED_OUT_860NM"
+                if bool(p.get("single_ms_ruled_out_rvs860"))
+                else (
+                    "FLAME_PASS_BORDERLINE_860NM"
+                    if math.isfinite(_to_f(p.get("f2_ms_over_f1_rvs860"))) and _to_f(p.get("f2_ms_over_f1_rvs860")) >= 0.50
+                    else "GLARE_COMPANION_POSSIBLE_860NM"
+                )
+            )
+            for p in phys_rows
+        ],
+        "is_indep_vsx_flagged": [str(v).strip() == "VSX_INDEPENDENT" for v in df["vsx_provenance"].tolist()],
+        "lit_spec_note": [_LIT_SPEC_NOTES.get(str(s).strip(), "") for s in df["source_id"].tolist()],
     })
     overlap = [c for c in list(df_phys.columns) + list(extra_df.columns) if c in df.columns]
     base_df = df.drop(columns=overlap).reset_index(drop=True) if overlap else df.reset_index(drop=True)
@@ -138,16 +161,17 @@ def main() -> None:
 
     # Top spectroscopist "tap-in" dark-remnant candidates absent from independent VSX BH/EB/pulsator entries.
     remnants = df[df["final_bucket"] == BUCKET_DORMANT_REMNANT].copy()
-    tap_in = remnants[remnants["vsx_provenance"].astype(str) != "VSX_INDEPENDENT"].copy()
     tier_ord = {
         "BLIND_DORMANT_BH_OR_NS_DETACHED": 0,
         "BLIND_ELLIPSOIDAL_COMPACT_REMNANT": 1,
         "BLIND_DORMANT_MASSIVE_WD_OR_NS_MS_HOST": 2,
         "BLIND_DORMANT_BH_OR_NS_NO_FLAME_UNCONSTRAINED": 3,
     }
-    tap_in["_tr"] = tap_in["blind_class"].map(tier_ord).fillna(9)
-    tap_in["_m2lo"] = pd.to_numeric(tap_in["m2_min_1sig_lo_msun"], errors="coerce").fillna(0.0)
-    tap_in = tap_in.sort_values(["_tr", "_m2lo"], ascending=[True, False]).drop(columns=["_tr", "_m2lo"])
+    remnants["_tr"] = remnants["blind_class"].map(tier_ord).fillna(9)
+    remnants["_m2lo"] = pd.to_numeric(remnants["m2_min_1sig_lo_msun"], errors="coerce").fillna(0.0)
+    all_13 = remnants.sort_values(["_tr", "_m2lo"], ascending=[True, False]).drop(columns=["_tr", "_m2lo"])
+    all_13.to_csv(ALL_13_CSV, index=False)
+    tap_in = all_13[all_13["vsx_provenance"].astype(str) != "VSX_INDEPENDENT"].copy()
     tap_in.to_csv(TAP_IN_CSV, index=False)
 
     # Blind independent VSX benchmarks (clean, unsaturated G>=12.6, n_ztf>=30).

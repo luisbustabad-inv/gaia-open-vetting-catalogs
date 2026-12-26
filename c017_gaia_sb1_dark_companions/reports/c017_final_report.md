@@ -1,4 +1,4 @@
-# Color #17 — Multi-Survey & ZTF DR Audit of High-`f(M)` Gaia DR3 `SB1`/`SB1C` Orbits (`v1.0`)
+# Color #17 — Multi-Survey & ZTF DR Audit of High-`f(M)` Gaia DR3 `SB1`/`SB1C` Orbits (`v1.1`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))
 
@@ -26,7 +26,8 @@
 
 ## Honest Literature Cross-Check (Web Audit; SIMBAD Currently Unavailable)
 - **Active `OSU_BHBinaries` targets audited under RVS `860 nm` vs. bolometric:** `461251282546634496` (`L₂/L₁_bol = 0.61` → **`F₂/F₁_860nm = 0.091`**) and `527155253604491392` (`L₂/L₁_bol = 1.41` → **`F₂/F₁_860nm = 0.466`**) are now properly demoted to `BLIND_LUMINOUS_GIANT_CAN_HIDE_MS_COMPANION` because a hot B/A companion is far fainter than the cool supergiant at Gaia RVS `860 nm` (though they remain valid spectroscopic follow-up targets).
-- **Known follow-up targets confirming high-res spectra are still mandatory even at `F₂/F₁_860nm ≥ 1`:** `4341334461557059328` (PEPSI/MagE follow-up classified as SB2 despite `F₂/F₁_860nm = 23.98`, no FLAME), `1919455592216723072` (SB2 in Gaia compact-object follow-up, `F₂/F₁_860nm = 1.16`), `1342147666203453312` (`TOI-2121`, `F₂/F₁_860nm = 1.60`), and `440218930776209664` (LAMOST OBA emission-line SB1, `F₂/F₁_860nm = 1.21`).
+- **Known follow-up targets confirming high-res spectra are still mandatory even at `F₂/F₁_860nm ≥ 1`:** `4341334461557059328` (PEPSI/MagE follow-up classified as SB2 despite `F₂/F₁_860nm = 23.98`, no FLAME, `RUWE = 5.58`), `1919455592216723072` (SB2 in Gaia compact-object follow-up, `F₂/F₁_860nm = 1.16`), `1342147666203453312` (`TOI-2121`, `F₂/F₁_860nm = 1.60`), and `440218930776209664` (`LAMOST J030719.47+523014.2`, `Be*` emission-line OBA SB1, `F₂/F₁_860nm = 1.21`).
+- **Complete 13-row Bucket-1 table & Trap #21 timing:** `data/processed/c017_all_13_remnant_candidates.csv` bundles all 13 Bucket-1 candidates (incl. the 3 `VSX_INDEPENDENT` entries `2929565719083290240`, `505438245385791744`, `3331748140308820352`, plus `1957170078000152064` with `F₂/F₁_860 = 5.98`, `RUWE = 1.43`) with explicit `rvs860_contrast_status`, `is_indep_vsx_flagged`, and `lit_spec_note`. All `t0_min_bjd_tdb` epochs now convert SNAD mid-exposure **`HMJD_UTC`** (not Palomar topocentric `MJD_UTC`) directly to `BJD_TDB` (`ztf_time_origin = 'SNAD_HMJD_UTC_MID'`, Trap #21).
 - **FLAME-verified unlisted MS-host massive-WD/NS candidates (zero prior web/VSX entries at time of audit):** `3023937527944768128` (`P = 637.03 d`, `f(M) = 0.52 M☉`, `M₁ = 0.84 M☉`, `M₂,min = 1.36 M☉`, `F₂/F₁_860nm = 3.88`) and `2087564116881310720` (`P = 189.64 d`, `f(M) = 0.39 M☉`, `M₁ = 0.91 M☉`, `M₂,min = 1.21 M☉`, `F₂/F₁_860nm = 1.35`).
 - **No-FLAME `BC_G`-approximated giants (`BLIND_DORMANT_BH_OR_NS_NO_FLAME_UNCONSTRAINED`, pending extinction/`log g`/spectra):** `3331748140308820352` (`ASASSN-V J062052.69+121507.8`, `L₁ = 74.5 L☉`, `F₂/F₁_860nm = 0.71`), `2208323856913151360` (`P = 84.99 d`, `L₁ = 34.7 L☉`, `F₂/F₁_860nm = 0.79`), `505438245385791744` (`EB:`), and `2197954362764248192` (`P = 17.51 d`, `F₂/F₁_860nm = 0.58`).
 

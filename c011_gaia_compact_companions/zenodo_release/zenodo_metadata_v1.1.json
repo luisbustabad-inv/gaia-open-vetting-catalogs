@@ -1,0 +1,63 @@
+{
+  "metadata": {
+    "title": "Complete ZTF DR & Multi-Survey Audit of 3,178 Gaia DR3 Compact Companion Candidates (I/358/vcc, v1.1)",
+    "upload_type": "dataset",
+    "version": "1.1",
+    "publication_date": "2026-12-26",
+    "description": "English: Reproducible, unit-tested open-data vetting catalog auditing 100% of ZTF-visible (dec > -28 deg, 13.0 <= G <= 20.5) Gaia DR3 vari_compact_companion candidates (I/358/vcc, Gomel et al. 2023; N=3,178 of 6,306 all-sky) using unclipped dual-band ZTF DR light curves, 4-harmonic Fourier fitting (incl. active DOUBLE_2X recovery), 6-year epoch amplitude/phase stability, zg/zr chromatic ratio, diurnal/rational alias masking (incl. 10/3 c/d), <=30\" Gaia DR3 halo vetting, AllWISE, GALEX AIS, AAVSO VSX. 5-bucket counts: 177 strong clean ellipsoidal, 1,144 likely EW/EA/EB eclipsers, 141 likely pulsators/rotators, 1,583 false positives/blends/aliases/artifacts, and 133 insufficient/unresolved. Blind VSX contaminant rejection: 80.27%. Transparency notes: Gaia DR3 rv_amplitude_robust is 0/3,178 (published only for G_RVS <= 12.0, brighter than ZTF's G >= 13.0 sample); optional NOIRLab TAP layers (DESI DR1: 0, LS DR10: 0) were unavailable during ingestion and remain NaN. 304 independent EW/EA/EB binaries pass the pure-Fourier filter due to physical degeneracy with low-inclination contact binaries; RV spectroscopy is required to confirm dark companions. v1.1 adds the post-blind Nagarajan et al. (2023, arXiv:2304.07324v3) 14-target RV benchmark (13/14 diverted from Bucket 1), highlights unlisted candidate 2058218735682780800 (P=0.432282 d), and bundles MANIFEST_SHA256.txt inside the ZIP. Español: Auditoría abierta, reproducible y con pruebas unitarias del 100% de las 3,178 candidatas a compañera compacta oscura de Gaia DR3 visibles en ZTF DR.",
+    "creators": [
+      {
+        "name": "Bustabad Alonso, Luis",
+        "orcid": "0009-0007-7015-0353"
+      }
+    ],
+    "access_right": "open",
+    "license": "cc-by-4.0",
+    "keywords": [
+      "compact objects",
+      "ellipsoidal variables",
+      "black hole candidates",
+      "neutron star candidates",
+      "white dwarfs",
+      "Gaia DR3",
+      "ZTF",
+      "eclipsing binaries",
+      "data vetting",
+      "anti-artifact vetting",
+      "open data",
+      "AAVSO VSX"
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "10.1051/0004-6361/202243940",
+        "relation": "isDerivedFrom",
+        "resource_type": "publication-article",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.1088/1538-3873/aaecbe",
+        "relation": "isDerivedFrom",
+        "resource_type": "publication-article",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25329698",
+        "relation": "isSupplementTo",
+        "resource_type": "dataset",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25522086",
+        "relation": "isSupplementTo",
+        "resource_type": "dataset",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25522091",
+        "relation": "isSupplementTo",
+        "resource_type": "dataset",
+        "scheme": "doi"
+      }
+    ]
+  }
+}

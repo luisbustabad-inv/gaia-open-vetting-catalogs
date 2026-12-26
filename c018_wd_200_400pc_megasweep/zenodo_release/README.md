@@ -1,4 +1,4 @@
-# Unified 4-Engine 2 min–30 d Mega-Sweep of 200–400 pc Gaia DR3 White Dwarfs (v1.0)
+# Unified 4-Engine 2 min–30 d Mega-Sweep of 200–400 pc Gaia DR3 White Dwarfs (v1.1)
 
 Audits all **58,109** strictly disjoint `200–400 pc` Gentile Fusillo+21 white dwarfs (`dec > -28 deg`, `P_WD >= 0.75`, `13 <= G <= 20`, `Plx/e_Plx >= 5`) using four homoscedastic ZTF DR engines (`2.0 min – 30.0 d`, `6.74 h`, `0` download errors) with all 17 empirical cross-survey trap defenses.
 

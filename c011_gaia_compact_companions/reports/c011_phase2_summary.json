@@ -89,5 +89,18 @@
   "n_strong_with_rvs": 0,
   "n_strong_not_in_vsx": 1,
   "n_strong_vsx_gaia_auto": 167,
-  "n_strong_vsx_absent": 168
+  "n_strong_vsx_absent": 168,
+  "nagarajan23_benchmark": {
+    "n_catalog": 14,
+    "n_matched": 14,
+    "n_diverted_from_strong": 13,
+    "bucket_counts": {
+      "LIKELY_ECLIPSING_BINARY_EW_EA_EB": 7,
+      "FALSE_POSITIVE_FLAT_BLEND_OR_ARTIFACT": 6,
+      "STRONG_COMPACT_COMPANION_CANDIDATE": 1
+    },
+    "survivor_source_ids": [
+      "4305376170746099584"
+    ]
+  }
 }

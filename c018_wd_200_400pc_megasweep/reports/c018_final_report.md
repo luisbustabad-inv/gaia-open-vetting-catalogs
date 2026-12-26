@@ -1,4 +1,4 @@
-# Color #18 — Unified 4-Engine `2 min – 30 d` Mega-Sweep of 200–400 pc Gaia DR3 White Dwarfs (`v1.0`)
+# Color #18 — Unified 4-Engine `2 min – 30 d` Mega-Sweep of 200–400 pc Gaia DR3 White Dwarfs (`v1.1`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))
 
@@ -26,33 +26,33 @@
 ## Top Sub-Day Compact & LISA WD Candidates
 | Gaia DR3 `source_id` | Class | `G` | `d` (pc) | `P` (min) | `Depth` | `LONO` | `t_GW` (Myr) | VSX |
 |---|---|---:|---:|---:|---:|---:|---:|---|
-| `6916720061963174016` | `STRONG_SUBDAY_ECLIPSER` | 18.26 | 274.1 | 38.96 | 0.20 | 21.1 | 24.6 | ASASSN-13cg |
-| `390419089917348736` | `CAND_SUBDAY_ECLIPSER` | 19.31 | 322.8 | 41.51 | 0.38 | 13.9 | 11.4 | — |
-| `1744272633648135296` | `STRONG_SUBDAY_ECLIPSER` | 19.05 | 297.9 | 42.33 | 0.51 | 26.3 | 14.3 | — |
-| `3797554252844162688` | `STRONG_SUBDAY_ECLIPSER` | 18.98 | 340.5 | 44.71 | 0.83 | 19.3 | 16.1 | — |
+| `6916720061963174016` | `STRONG_SUBDAY_ECLIPSER` | 18.26 | 274.1 | 38.96 | 0.20 | 21.1 | 24.1 | ASASSN-13cg |
+| `390419089917348736` | `CAND_SUBDAY_ECLIPSER` | 19.31 | 322.8 | 41.51 | 0.38 | 13.9 | 11.2 | — |
+| `1744272633648135296` | `STRONG_SUBDAY_ECLIPSER` | 19.05 | 297.9 | 42.33 | 0.51 | 26.3 | 14.1 | — |
+| `3797554252844162688` | `STRONG_SUBDAY_ECLIPSER` | 18.98 | 340.5 | 44.71 | 0.83 | 19.3 | 15.8 | — |
 | `210670585410906368` | `ECLIPSING_CV_OR_WD_BINARY` | 19.63 | 338.1 | 46.85 | 0.57 | 46.7 | — | TCP J05390410+4748030 |
-| `1629388752470472704` | `STRONG_SUBDAY_ECLIPSER` | 18.29 | 257.1 | 49.71 | 1.22 | 270.0 | 37.9 | ASASSN-14cn |
-| `99768791751203712` | `STRONG_SUBDAY_ECLIPSER` | 19.72 | 340.0 | 53.34 | 0.93 | 25.6 | 20.1 | ZTFJ 022008.6+214155.8 |
+| `1629388752470472704` | `STRONG_SUBDAY_ECLIPSER` | 18.29 | 257.1 | 49.71 | 1.22 | 270.0 | 37.2 | ASASSN-14cn |
+| `99768791751203712` | `STRONG_SUBDAY_ECLIPSER` | 19.72 | 340.0 | 53.34 | 0.93 | 25.6 | 19.7 | ZTFJ 022008.6+214155.8 |
 | `783403374820430720` | `ECLIPSING_CV_OR_WD_BINARY` | 18.16 | 374.7 | 61.77 | 0.51 | 32.2 | — | — |
 | `1593140224924964864` | `ECLIPSING_CV_OR_WD_BINARY` | 18.15 | 212.1 | 66.61 | 1.43 | 494.3 | — | OV Boo |
 | `1176468611268115200` | `ECLIPSING_CV_OR_WD_BINARY` | 18.55 | 233.3 | 78.11 | 1.76 | 198.7 | — | SDSS J143317.78+101123.3 |
 | `1206052590817661696` | `ECLIPSING_CV_OR_WD_BINARY` | 19.12 | 309.7 | 78.39 | 1.18 | 75.9 | — | MGAB-V1135 |
-| `2698490156365025536` | `STRONG_SUBDAY_ECLIPSER` | 19.00 | 269.3 | 78.76 | 1.77 | 66.1 | 70.6 | SDSS J214140.43+050730.0 |
-| `1398189185457847680` | `ULTRACOMPACT_ELLIPSOIDAL_DOUBLE_WD` | 19.20 | 311.9 | 81.25 | 0.15 | 6.3 | 114.8 | SDSS J154459.80+464835.4 |
-| `1178961307207633920` | `STRONG_SUBDAY_ECLIPSER` | 19.71 | 263.4 | 82.88 | 0.68 | 24.6 | 109.7 | — |
-| `3218565547214437632` | `ULTRACOMPACT_ELLIPSOIDAL_DOUBLE_WD` | 17.82 | 297.4 | 86.08 | 0.22 | 12.0 | 182.9 | PNV J05580574-0011155 |
+| `2698490156365025536` | `STRONG_SUBDAY_ECLIPSER` | 19.00 | 269.3 | 78.76 | 1.77 | 66.1 | 69.4 | SDSS J214140.43+050730.0 |
+| `1398189185457847680` | `ULTRACOMPACT_ELLIPSOIDAL_DOUBLE_WD` | 19.20 | 311.9 | 81.25 | 0.15 | 6.3 | 112.8 | SDSS J154459.80+464835.4 |
+| `1178961307207633920` | `STRONG_SUBDAY_ECLIPSER` | 19.71 | 263.4 | 82.88 | 0.68 | 24.6 | 107.8 | — |
+| `3218565547214437632` | `ULTRACOMPACT_ELLIPSOIDAL_DOUBLE_WD` | 17.82 | 297.4 | 86.08 | 0.22 | 12.0 | 179.8 | PNV J05580574-0011155 |
 | `4433651721269127552` | `ECLIPSING_CV_OR_WD_BINARY` | 18.80 | 237.4 | 86.32 | 1.43 | 240.5 | — | PNV J16271698+0405590 |
-| `1450496114687715968` | `CAND_SUBDAY_ECLIPSER` | 17.58 | 222.6 | 105.50 | 0.16 | 27.7 | 208.9 | — |
-| `4032767376599796992` | `ULTRACOMPACT_ELLIPSOIDAL_DOUBLE_WD` | 19.91 | 240.5 | 109.05 | 0.27 | 58.3 | 162.1 | — |
-| `3739708911747317248` | `STRONG_SUBDAY_ECLIPSER` | 17.36 | 210.6 | 116.59 | 1.14 | 153.6 | 351.4 | CSS06653 |
-| `3195473019892503552` | `STRONG_SUBDAY_ECLIPSER` | 17.43 | 245.9 | 116.80 | 2.05 | 241.0 | 524.5 | MGAB-V3778 |
+| `1450496114687715968` | `CAND_SUBDAY_ECLIPSER` | 17.58 | 222.6 | 105.50 | 0.16 | 27.7 | 205.4 | — |
+| `4032767376599796992` | `ULTRACOMPACT_ELLIPSOIDAL_DOUBLE_WD` | 19.91 | 240.5 | 109.05 | 0.27 | 58.3 | 159.3 | — |
+| `3739708911747317248` | `STRONG_SUBDAY_ECLIPSER` | 17.36 | 210.6 | 116.59 | 1.14 | 153.6 | 345.4 | CSS06653 |
+| `3195473019892503552` | `STRONG_SUBDAY_ECLIPSER` | 17.43 | 245.9 | 116.80 | 2.05 | 241.0 | 515.6 | MGAB-V3778 |
 
 ## Top Long-Period (`1.025–30 d`) Low-FAP Transit & Eclipser Candidates (Trap #18 Vetted)
-> **Trap #18 note:** `12/14` prior sparse `1.025–30 d` periodic candidates failed the 200-trial geometric permutation null test (`p_chance = 0.105–0.960`, median `0.515`) and were demoted to `BLIND_FP_CHANCE_DIP_ALIGNMENT` (retiring the earlier `Gold`/`Silver` labels). Only the `2` candidates below survived `p_chance <= 0.05` (both have `n_dip4_nights = 2` with a 3rd sub-`4σ` transit epoch; independent follow-up is still required).
+> **Trap #18 note (v1.1, 3,000-trial null):** `12/14` prior sparse `1.025–30 d` periodic candidates failed the 3,000-trial geometric permutation null test (`p_chance > 0.05`) and were demoted to `BLIND_FP_CHANCE_DIP_ALIGNMENT` (retiring the earlier `Gold`/`Silver` labels). Eliminating the `n_d4_nights < 3` early-exit bug (`k_dip = max(n_d4_nights, n_nights_obs)`, never returning `0.0` for skipped tests), both surviving candidates sit in `BLIND_MOD_FAP_LONGP_TRANSIT_CAND` (`1% < p_chance <= 5%`; independent follow-up is required). All `t0_bjd_tdb` ephemerides use exact `HMJD_UTC -> BJD_TDB` conversion (**Trap #21**), Peters (1964) `t_GW` uses unified CODATA SI constants (`47,108.64 Myr` prefactor), and `sub_bls_n_flat_core` / `sub_bls_had_flat_core` are exported on `P/k` rows for `58,109/58,109` exact round-trip reproducibility.
 | Gaia DR3 `source_id` | Class | `G` | `d` (pc) | `P` (d) | `Depth` | `LONO` | `p_chance` | VSX |
 |---|---|---:|---:|---:|---:|---:|---:|---|
-| `4502791280167836416` | `LOW_FAP_LONGP_TRANSIT_OR_ECLIPSER` | 17.81 | 243.9 | 10.50412 | 0.26 | 16.5 | 0.000 | — |
-| `4609266096415573120` | `LOW_FAP_LONGP_TRANSIT_OR_ECLIPSER` | 18.57 | 360.3 | 4.24130 | 0.28 | 14.6 | 0.000 | — |
+| `4502791280167836416` | `MOD_FAP_LONGP_TRANSIT_CAND` | 17.81 | 243.9 | 10.50412 | 0.26 | 16.5 | 0.016 | — |
+| `4609266096415573120` | `MOD_FAP_LONGP_TRANSIT_CAND` | 18.57 | 360.3 | 4.24130 | 0.28 | 14.6 | 0.018 | — |
 
 ## Top Ultra-Short Pulsators & Rapid Rotators (`< 30 min`)
 | Gaia DR3 `source_id` | Class | Strip | `G` | `d` (pc) | `P` (s) | `log10(FAP_LONO)` | VSX |

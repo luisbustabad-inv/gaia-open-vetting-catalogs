@@ -1,4 +1,4 @@
-"""Step 4 (Color #13): Build SHA-256 verified Zenodo release ZIP and metadata JSON.
+"""Step 4 (Color #13): Build SHA-256 verified Zenodo release ZIP and metadata JSON (v1.1).
 
 Author: Bustabad Alonso, Luis (ORCID: 0009-0007-7015-0353)
 """
@@ -12,7 +12,7 @@ from pathlib import Path
 
 C13_DIR = Path(__file__).resolve().parents[1]
 REL_DIR = C13_DIR / "zenodo_release"
-ZIP_NAME = "gaia_dr3_allsky_rcb_vetting_v1.0.zip"
+ZIP_NAME = "gaia_dr3_allsky_rcb_vetting_v1.1.zip"
 
 
 def _sha256_file(path: Path) -> str:
@@ -34,8 +34,10 @@ def _md5_file(path: Path) -> str:
 
 
 def main() -> None:
-    """Assemble ``gaia_dr3_allsky_rcb_vetting_v1.0.zip`` with manifest and metadata."""
+    """Assemble ``gaia_dr3_allsky_rcb_vetting_v1.1.zip`` with manifest and metadata."""
     REL_DIR.mkdir(parents=True, exist_ok=True)
+    for stale in REL_DIR.glob("*_v1.0.*"):
+        stale.unlink()
     p1 = json.loads((C13_DIR / "data" / "processed" / "phase1_summary.json").read_text(encoding="utf-8"))
     p2 = json.loads((C13_DIR / "reports" / "c013_phase2_summary.json").read_text(encoding="utf-8"))
     fc = p1["fetch_coverage"]
@@ -43,7 +45,7 @@ def main() -> None:
     bb = p2["blind_benchmark"]
 
     rel_readme = [
-        "# Complete All-Sky Multi-Survey Audit of Gaia DR3 ML R Coronae Borealis Candidates (v1.0)",
+        "# Complete All-Sky Multi-Survey Audit of Gaia DR3 ML R Coronae Borealis Candidates (v1.1)",
         "",
         f"Audits all **{p2['n_total']}** all-sky `gaiadr3.vari_classifier_result` (`best_class_name = 'RCB'`) candidates across Gaia DR3 (+ `<=30\"` neighbors), AllWISE + 2MASS (Harvard VizieR `II/328/allwise`), 10.5-year NEOWISE-R (`sep <= 3.0\"` per exposure, W2 upper-limit safe, sub-Nyquist LS on `[366, 1000] d`), unclipped ZTF DR (`dec > -28°`, diurnal alias-masked LS), Tisserand et al. (2020, 2022), and Harvard VizieR AAVSO VSX.",
         "",
@@ -66,10 +68,10 @@ def main() -> None:
 
     meta = {
         "metadata": {
-            "title": "Complete All-Sky Multi-Survey Audit of 153 Gaia DR3 ML R Coronae Borealis (RCB) Candidates (v1.0)",
+            "title": "Complete All-Sky Multi-Survey Audit of 153 Gaia DR3 ML R Coronae Borealis (RCB) Candidates (v1.1)",
             "upload_type": "dataset",
-            "version": "1.0",
-            "publication_date": "2026-12-23",
+            "version": "1.1",
+            "publication_date": "2026-12-26",
             "description": (
                 f"Reproducible open-data vetting catalog auditing all {p2['n_total']} all-sky Gaia DR3 machine-learning "
                 f"R Coronae Borealis (RCB) candidates (gaiadr3.vari_classifier_result; {p2['sky_regions'].get('GALACTIC', 0)} Galactic, "
@@ -82,8 +84,12 @@ def main() -> None:
                 f"{bc.get('PERIODIC_LPV_MIRA_OR_SR_CONTAMINANT', 0)} periodic Mira/SR/LPV contaminants, "
                 f"{bc.get('TRANSIENT_SN_NOVA_OR_YSO_INTERLOPER', 0)} transient SN/Nova/YSO interlopers (incl. SN 2016bkv, SN Ib, V2944 Oph, V2949 Oph, and V5667/V5933 Sgr rescued from the pandas 'NA'->NaN trap), "
                 f"and {bc.get('DUSTFREE_BLENDED_OR_OPTICAL_ARTIFACT', 0)} dust-free/optical-only impostors. "
-                f"Blind physics-only benchmark: {bb['indep_rcb_clean_recovered']}/{bb['indep_rcb_clean_n']} ({bb['indep_rcb_clean_pct']:.1f}%) clean RCB recovery "
-                f"and {bb['impostors_non_lpv_rejected']}/{bb['impostors_non_lpv_n']} ({bb['impostors_non_lpv_pct']:.1f}%) non-LPV impostor rejection."
+                f"Blind physics-only benchmark: {bb['indep_rcb_all_recovered']}/{bb['indep_rcb_all_n']} ({bb['indep_rcb_all_pct']:.1f}%) all indep. RCB recovery "
+                f"({bb['indep_rcb_clean_recovered']}/{bb['indep_rcb_clean_n']}, {bb['indep_rcb_clean_pct']:.1f}% excl. HH Per), "
+                f"{bb['impostors_non_lpv_rejected']}/{bb['impostors_non_lpv_n']} ({bb['impostors_non_lpv_pct']:.1f}%) non-LPV impostor rejection, "
+                f"and {bb['miras_lpv_rejected']}/{bb['miras_lpv_n']} ({bb['miras_lpv_pct']:.1f}%) Mira/SR/LPV rejection. "
+                f"v1.1 adds explicit has_ztf_coverage split among the {p2.get('n_unvetted_strong_rcb_discoveries', 0)} unvetted strong RCB candidates "
+                f"({p2.get('n_unvetted_strong_with_ztf', 0)} with ZTF coverage, {p2.get('n_unvetted_strong_no_ztf', 0)} southern/no-ZTF) and reports DYPer/RVB cousins separately."
             ),
             "creators": [
                 {
@@ -114,8 +120,8 @@ def main() -> None:
             ],
         }
     }
-    meta_path = REL_DIR / "zenodo_metadata_v1.0.json"
-    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    meta_path = REL_DIR / "zenodo_metadata_v1.1.json"
+    meta_path.write_text(json.dumps(meta, indent=2, allow_nan=False), encoding="utf-8")
 
     files_to_pack = [
         C13_DIR / "README.md",

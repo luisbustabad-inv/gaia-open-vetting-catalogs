@@ -101,7 +101,8 @@ def main() -> None:
                 f"Reproducible, unit-tested open-data vetting catalog auditing all {p2['n_candidate_rows']:,} candidate rows "
                 f"({p2['n_unique_hosts']:,} unique hosts; {p2['n_multi_entry_hosts']} dual-entry hosts) in "
                 f"gaiadr4.gaia_exoplanet_candidates (containing 100% of gaiadr4.vari_planetary_transit, 1,007 rows) "
-                f"using exact Gaia DR4 ref_epoch=2017.5 astrometry, TCB->BJD_TDB & MJD_UTC->BJD_TDB alignment, "
+                f"using exact Gaia DR4 ref_epoch=2017.5 astrometry, TCB->BJD_TDB & SNAD HMJD_UTC->BJD_TDB alignment (Trap #21), "
+                f"NASA Exoplanet Archive toi/pscomppars disposition cross-match (separating confirmed KP/CP/pscomppars from TESS PC and FP), "
                 f"official Gaia DR3 FLAME/GSP-Phot stellar radii ({p1.get('n_flame_or_gspphot_radii', 0):,} + {p1.get('n_cmd_est_radii', 0):,} CMD fallback), "
                 f"IRSA <=30\" neighbor cones (0 self-matches), J2000 Harvard VizieR AAVSO VSX ('NA' preserved; "
                 f"VSX_GAIA_AUTO excluded from ground truth), and unclipped dual-band SNAD ZTF DR "
@@ -165,6 +166,7 @@ def main() -> None:
         C20_DIR / "data" / "processed" / "c020_validated_exoplanets_master.csv",
         C20_DIR / "data" / "processed" / "c020_eb_triples_and_rejected_master.csv",
         C20_DIR / "reports" / "c020_phase2_summary.json",
+        C20_DIR / "reports" / "c020_all_9595_decisions_ledger.csv",
         C20_DIR / "reports" / "c020_final_report.md",
         C20_DIR / "figures" / "fig1_dr4_exo_5bucket_and_trap19.png",
         C20_DIR / "figures" / "fig2_ztf_vs_gaia_transit_depths_and_masses.png",

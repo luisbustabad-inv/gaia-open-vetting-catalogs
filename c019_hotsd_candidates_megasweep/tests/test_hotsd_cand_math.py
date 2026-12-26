@@ -418,6 +418,18 @@ def test_sanitize_json_strict_rfc8259():
     assert json.loads(txt) == {"a": None, "b": None, "c": 1.25, "d": 7, "e": True, "f": [None, 2]}
 
 
+def test_hmjd_utc_to_bjd_tdb_exactness():
+    from astropy.coordinates import EarthLocation, SkyCoord
+    from astropy.time import Time
+    import astropy.units as u
+    ra, dec, mjd_obs = 140.0, 28.0, 59100.25
+    loc = EarthLocation.from_geodetic(lon=hm.PALOMAR_LON_DEG * u.deg, lat=hm.PALOMAR_LAT_DEG * u.deg, height=hm.PALOMAR_HEIGHT_M * u.m)
+    sc = SkyCoord(ra=ra * u.deg, dec=dec * u.deg, frame="icrs")
+    tm = Time(mjd_obs, format="mjd", scale="utc", location=loc)
+    hmjd_snad = mjd_obs + float(tm.light_travel_time(sc, kind="heliocentric").to_value(u.day))
+    assert abs(hm.hmjd_utc_to_bjd_tdb(hmjd_snad, ra, dec) - hm.mjd_to_bjd_tdb(mjd_obs, ra, dec)) * 86400.0 < 0.01
+
+
 def test_roche_2x_removed_symmetric_ultrashort_stays_1x():
     """Symmetric 10.34-min AM CVn / ES Cet analog must NOT be blindly doubled to 20.67 min."""
     rng = np.random.default_rng(77)

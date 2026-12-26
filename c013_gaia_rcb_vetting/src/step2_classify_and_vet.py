@@ -76,6 +76,8 @@ def main() -> None:
     df["final_bucket"] = final_buckets
     df["blind_class"] = blind_classes
     df["decision_reason"] = reasons
+    n_ztf_tot = pd.to_numeric(df["n_ztf_tot"], errors="coerce").fillna(0)
+    df["has_ztf_coverage"] = n_ztf_tot >= 20
 
     # Recompute clean ground-truth group strictly excluding VSX_GAIA_AUTO.
     gt_groups: list[str] = []
@@ -114,6 +116,12 @@ def main() -> None:
     unvetted_strong = df[
         ((df["vsx_provenance"] != "VSX_INDEPENDENT") | (df["vsx_type"].fillna("").str.upper() == "VAR"))
         & (df["final_bucket"] == BUCKET_CONFIRMED_STRONG_RCB)
+    ].copy()
+    unvetted_with_ztf = unvetted_strong[unvetted_strong["has_ztf_coverage"]].copy()
+    unvetted_no_ztf = unvetted_strong[~unvetted_strong["has_ztf_coverage"]].copy()
+    unvetted_dualband_ztf = unvetted_strong[
+        (pd.to_numeric(unvetted_strong["n_ztf_g"], errors="coerce").fillna(0) >= 1)
+        & (pd.to_numeric(unvetted_strong["n_ztf_r"], errors="coerce").fillna(0) >= 1)
     ].copy()
 
     # Exact NA classical novae count preserved.
@@ -182,6 +190,11 @@ def main() -> None:
         },
         "n_unvetted_strong_rcb_discoveries": int(len(unvetted_strong)),
         "unvetted_strong_rcb_ids": unvetted_strong["source_id"].astype(str).tolist(),
+        "n_unvetted_strong_with_ztf": int(len(unvetted_with_ztf)),
+        "n_unvetted_strong_no_ztf": int(len(unvetted_no_ztf)),
+        "n_unvetted_strong_dualband_ztf": int(len(unvetted_dualband_ztf)),
+        "unvetted_strong_with_ztf_ids": unvetted_with_ztf["source_id"].astype(str).tolist(),
+        "unvetted_strong_no_ztf_ids": unvetted_no_ztf["source_id"].astype(str).tolist(),
         "n_gaia_nbr_6arcsec_blends": int((pd.to_numeric(df["n_gaia_nbr_6arcsec"], errors="coerce").fillna(0) > 0).sum()),
         "n_tisserand2020_matches": int(df["t2020_match"].map(_is_true_bool).sum()),
         "n_tisserand2022_matches": int(df["t2022_match"].map(_is_true_bool).sum()),

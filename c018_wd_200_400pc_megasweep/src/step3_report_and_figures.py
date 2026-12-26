@@ -359,7 +359,7 @@ def write_report(p1: dict[str, Any], p2: dict[str, Any]) -> None:
     n_tot = p2["n_total"]
 
     lines = [
-        "# Color #18 — Unified 4-Engine `2 min – 30 d` Mega-Sweep of 200–400 pc Gaia DR3 White Dwarfs (`v1.0`)",
+        "# Color #18 — Unified 4-Engine `2 min – 30 d` Mega-Sweep of 200–400 pc Gaia DR3 White Dwarfs (`v1.1`)",
         "",
         "**Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))",
         "",
@@ -410,7 +410,7 @@ def write_report(p1: dict[str, Any], p2: dict[str, Any]) -> None:
     lines.extend([
         "",
         "## Top Long-Period (`1.025–30 d`) Low-FAP Transit & Eclipser Candidates (Trap #18 Vetted)",
-        "> **Trap #18 note:** `12/14` prior sparse `1.025–30 d` periodic candidates failed the 200-trial geometric permutation null test (`p_chance = 0.105–0.960`, median `0.515`) and were demoted to `BLIND_FP_CHANCE_DIP_ALIGNMENT` (retiring the earlier `Gold`/`Silver` labels). Only the `2` candidates below survived `p_chance <= 0.05` (both have `n_dip4_nights = 2` with a 3rd sub-`4σ` transit epoch; independent follow-up is still required).",
+        "> **Trap #18 note (v1.1, 3,000-trial null):** `12/14` prior sparse `1.025–30 d` periodic candidates failed the 3,000-trial geometric permutation null test (`p_chance > 0.05`) and were demoted to `BLIND_FP_CHANCE_DIP_ALIGNMENT` (retiring the earlier `Gold`/`Silver` labels). Eliminating the `n_d4_nights < 3` early-exit bug (`k_dip = max(n_d4_nights, n_nights_obs)`, never returning `0.0` for skipped tests), both surviving candidates sit in `BLIND_MOD_FAP_LONGP_TRANSIT_CAND` (`1% < p_chance <= 5%`; independent follow-up is required). All `t0_bjd_tdb` ephemerides use exact `HMJD_UTC -> BJD_TDB` conversion (**Trap #21**), Peters (1964) `t_GW` uses unified CODATA SI constants (`47,108.64 Myr` prefactor), and `sub_bls_n_flat_core` / `sub_bls_had_flat_core` are exported on `P/k` rows for `58,109/58,109` exact round-trip reproducibility.",
         "| Gaia DR3 `source_id` | Class | `G` | `d` (pc) | `P` (d) | `Depth` | `LONO` | `p_chance` | VSX |",
         "|---|---|---:|---:|---:|---:|---:|---:|---|",
     ])

@@ -33,7 +33,7 @@ from dr4_exo_math import (
     BUCKET_UNRESOLVED_CAND,
     BUCKET_VALIDATED_EXOPLANET,
     SAFE_NA_VALUES,
-    mjd_to_bjd_tdb,
+    hmjd_utc_to_bjd_tdb,
 )
 
 C20_ROOT = Path(__file__).resolve().parents[1]
@@ -96,7 +96,7 @@ def _load_ztf_bjd(sid: str, ra_deg: float, dec_deg: float) -> tuple[np.ndarray, 
         rp.append(np.full(len(mj), fc == "zr", dtype=bool))
     if not tp:
         return np.array([]), np.array([]), np.array([], dtype=bool), np.array([], dtype=bool)
-    t_bjd = mjd_to_bjd_tdb(np.concatenate(tp), ra_deg, dec_deg)
+    t_bjd = hmjd_utc_to_bjd_tdb(np.concatenate(tp), ra_deg, dec_deg)
     return t_bjd, np.concatenate(yp), np.concatenate(gp), np.concatenate(rp)
 
 
@@ -447,7 +447,7 @@ def write_docs(p1: dict[str, Any], p2: dict[str, Any]) -> None:
         "",
         "## Overview",
         f"- **First Gaia DR4 catalog in the series:** Audits all **`{n_rows:,}`** candidate rows (**`{n_hosts:,}`** unique hosts; **`{p2['n_multi_entry_hosts']}`** dual-entry hosts) from `gaiadr4.gaia_exoplanet_candidates` (`8,225` `Gaia-ASOI-*`, `1,309` `Gaia-TROI-*`, `61` `Gaia-RVOI-*`), which contains **`100%`** of `gaiadr4.vari_planetary_transit` (`1,007` rows). Nine DR3-origin `source_id`s absent from `gaiadr4.gaia_source` were rescued from `gaiadr3.gaia_source`.",
-        f"- **Exact Gaia DR4 epoch & time-scale alignment:** Uses **`ref_epoch = 2017.5`** (`MJD = 57936.375`), converts `transit_depth` from **`mmag`**, transforms `transit_reference_time` from **`BJD_TCB - 2455197.5`** to **`BJD_TDB`**, and transforms Palomar ZTF mid-exposure `MJD_UTC` to **`BJD_TDB`**.",
+        f"- **Exact Gaia DR4 epoch & time-scale alignment:** Uses **`ref_epoch = 2017.5`** (`MJD = 57936.375`), converts `transit_depth` from **`mmag`**, transforms `transit_reference_time` from **`BJD_TCB - 2455197.5`** to **`BJD_TDB`**, and transforms SNAD ZTF mid-exposure **`HMJD_UTC`** (`HJD_UTC - 2400000.5`) to **`BJD_TDB`** via `hmjd_utc_to_bjd_tdb` (**Trap #21** fix — eliminating up to `±8.3 min` double-Roemer shift).",
         f"- **Zero-error cross-survey coverage:** IRSA `gaia_dr3_source <= 30\"` cones (**`{p1['n_halo_contaminated']}`** blends/halos, `min_sep = {p1['min_neighbor_sep_arcsec']:.3f}\"`, `0` self-matches); IRSA `gaia_dr3_astrophys_param` stellar radii (**`{p1.get('n_flame_or_gspphot_radii', 0):,}`** FLAME/GSP-Phot + **`{p1.get('n_cmd_est_radii', 0):,}`** CMD fallback); Harvard VizieR `B/vsx/vsx` (`J2000`, `NA` preserved, `VSX_GAIA_AUTO` excluded from ground truth); unclipped dual-band SNAD ZTF DR (**`{p1['n_ztf_downloaded']:,}`** curves, **`{p2['n_ztf_ge40_unique_hosts']:,}`** unique hosts with `>=40` epochs, **`{p1['n_ztf_download_errors']}`** download errors, `115.25 min` on 28 workers).",
         "- **Robust median transit auditing & `SAT_DEEP_EB` removal:** Uses **always-median** depth estimation (never switching to `mean` on small samples or BLS boxes), **night-aware correlated-noise + empirical MAD error bars** for odd/even and `zg`/`zr` chromaticity tests (`>= 3` points on `>= 2` distinct nights per arm), **median + multi-night (`>= 2`) + Leave-One-Night-Out** 36-phase secondary-eclipse scanning, and **complete removal of `SAT_DEEP_EB` at `G < 12.6`** (where ZTF saturation dropouts previously misflagged `WASP-157`, `WASP-163`, `TOI-3682`, and `TOI-5194`).",
         f"- **Astrometric orbit separation (zero `ASOI`/`RVOI` in Bucket 1):** ZTF photometric quietness does *not* validate an astrometric/RV orbit. All ZTF-quiet `ASOI`/`RVOI` candidates reside in Bucket 2 (`{BUCKET_UNRESOLVED_CAND}`), explicitly stratified by the IAU `13 M_Jup` deuterium-burning limit and solution quality: **`{n_quiet_pl}`** well-constrained `m2_upper <= 13 M_Jup` planetary-mass candidates and **`{n_quiet_bd}`** `13–84 M_Jup` brown-dwarf / super-Jupiter candidates.",
@@ -489,7 +489,7 @@ def write_docs(p1: dict[str, Any], p2: dict[str, Any]) -> None:
     rep.extend([
         "",
         "## Double-Blind Benchmark & `Gaia-1..14` Confirmed Controls",
-        f"- **Known non-`REJECTED` `Gaia-TROI` ZTF-detected specificity (`dec > -28°`, `G >= 12.6`, `n_ZTF >= 40`, clean halo):** **`{bb['known_troi_ztf_confirmed']}/{bb['known_troi_ztf_measurable']}` (`{bb['known_troi_non_eb_specificity_pct']}%`)** retained without false EB veto (only **`{bb['known_troi_flagged_eb']}`** EB-flagged, down from `11` before the always-median + night-aware error + `SAT_DEEP_EB` removal fix! Total ZTF-window known TROIs = `{bb['known_troi_total']}`, `{bb['known_troi_non_rejected']}` non-`REJECTED`, most below ZTF's `~10–15 mmag` floor).",
+        f"- **Double-blind & NASA Exoplanet Archive (`toi` + `pscomppars` `<= 4\"`) benchmark:** Confirmed exoplanet controls (`pscomppars` / `KP` / `CP`, excluding TESS `FP` such as `Gaia-TROI-00543` = `TOI-4000.01`): **`{bb.get('nasa_confirmed_non_eb', bb['known_troi_ztf_confirmed'])}/{bb.get('nasa_confirmed_measurable', bb['known_troi_ztf_measurable'])}`** non-EB; unconfirmed TESS `PC`/`APC` candidates: **`{bb.get('nasa_pc_non_eb', 0)}/{bb.get('nasa_pc_measurable', 0)}`** non-EB; `Gaia-TROI` with external `TOI`/planet period-ratio mismatches (`0.5×`, `0.11×`, `0.67×`): **`{p2.get('n_ext_period_ratio_mismatch', 0)}`** flagged explicitly in `ext_period_ratio_gaia`! All `known_system` non-`REJECTED` ZTF-detected TROIs: **`{bb['known_troi_ztf_confirmed']}/{bb['known_troi_ztf_measurable']}` (`{bb['known_troi_non_eb_specificity_pct']}%`)** retained without false EB veto.",
         f"- **Independent VSX `EA/EB/EW/E` eclipsers:** **`{bb['vsx_indep_eclipsers_caught_eb_or_rej']}/{bb['vsx_indep_eclipsers_total']}` (`{bb['vsx_indep_eclipsers_caught_pct']}%`, Wilson 95% CI: `{w_ci[0]:.1f}%–{w_ci[1]:.1f}%`)** caught as EB/blend/rejected. *Sample-size caveat:* `N = 10` ZTF-measurable VSX EBs is a small sample (the uncaught systems are bright `Kepler` shallow/grazing EBs whose Gaia `P_tr` is missing or below ZTF's floor); as a larger negative control, **`{bb['dr4_vari_eb_allsky_unique_hosts']}/{bb['dr4_vari_eb_allsky_unique_hosts']}` (`100%`)** of all-sky `gaiadr4.vari_eclipsing_binary` overlaps are caught.",
         "",
         "| Confirmed ID | Candidate ID | Gaia `source_id` | `G` | `dec` | `d_Gaia` (mmag) | `d_ZTF` (mmag) | `LONO` | Comments | Blind Class |",
@@ -547,7 +547,7 @@ def write_docs(p1: dict[str, Any], p2: dict[str, Any]) -> None:
         "",
         "**Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353)) · **GitHub:** [@luisbustabad-inv](https://github.com/luisbustabad-inv)",
         "",
-        f"First **Gaia DR4** catalog in the open-vetting series. Audits all **`{n_rows:,}`** candidate rows (**`{n_hosts:,}`** unique hosts) from `gaiadr4.gaia_exoplanet_candidates` (`100%` superset of `gaiadr4.vari_planetary_transit`, `1,007` rows) with exact `ref_epoch = 2017.5`, `mmag` conversion, `TCB -> BJD_TDB` & `MJD_UTC -> BJD_TDB` alignment, official Gaia DR3 FLAME/GSP-Phot stellar radii (`{p1.get('n_flame_or_gspphot_radii', 0):,}` + `{p1.get('n_cmd_est_radii', 0):,}` CMD fallback), IRSA `<=30\"` Gaia cones (`min_sep = {p1['min_neighbor_sep_arcsec']:.3f}\"`, `0` self-matches), J2000 Harvard VizieR AAVSO VSX (`NA` preserved), and unclipped dual-band SNAD ZTF DR (`{p2['n_ztf_ge40_unique_hosts']:,}` unique hosts `>=40` epochs, **`0` download errors**).",
+        f"First **Gaia DR4** catalog in the open-vetting series. Audits all **`{n_rows:,}`** candidate rows (**`{n_hosts:,}`** unique hosts) from `gaiadr4.gaia_exoplanet_candidates` (`100%` superset of `gaiadr4.vari_planetary_transit`, `1,007` rows) with exact `ref_epoch = 2017.5`, `mmag` conversion, `TCB -> BJD_TDB` & **`SNAD HMJD_UTC -> BJD_TDB` (Trap #21)** alignment, official Gaia DR3 FLAME/GSP-Phot stellar radii (`{p1.get('n_flame_or_gspphot_radii', 0):,}` + `{p1.get('n_cmd_est_radii', 0):,}` CMD fallback), IRSA `<=30\"` Gaia cones (`min_sep = {p1['min_neighbor_sep_arcsec']:.3f}\"`, `0` self-matches), J2000 Harvard VizieR AAVSO VSX (`NA` preserved), NASA Exoplanet Archive `toi`/`pscomppars` disposition cross-match (`<=4\"`), and unclipped dual-band SNAD ZTF DR (`{p2['n_ztf_ge40_unique_hosts']:,}` unique hosts `>=40` epochs, **`0` download errors**).",
         "",
         "## Final 5-Bucket Classification (`N = 9,595` rows / `9,581` unique hosts)",
         "| Bucket | Count | % |",

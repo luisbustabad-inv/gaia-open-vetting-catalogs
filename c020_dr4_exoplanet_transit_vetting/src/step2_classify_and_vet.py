@@ -48,7 +48,8 @@ from dr4_exo_math import (
     classify_dr4_exo_candidate,
     compute_companion_radius_rjup,
     compute_longp_permutation_fap,
-    mjd_to_bjd_tdb,
+    hmjd_utc_to_bjd_tdb,
+    propagate_ra_dec,
     resolve_bls_submultiple_period,
     sanitize_json,
 )
@@ -66,6 +67,9 @@ MASTER_CSV = PROC_DIR / "color20_dr4_exoplanet_master.csv"
 VALIDATED_CSV = PROC_DIR / "c020_validated_exoplanets_master.csv"
 MIMICS_CSV = PROC_DIR / "c020_eb_triples_and_rejected_master.csv"
 SUMMARY_JSON = REP_DIR / "c020_phase2_summary.json"
+LEDGER_CSV = REP_DIR / "c020_all_9595_decisions_ledger.csv"
+NASA_TOI_CSV = RAW_DIR / "nasa_exoarchive_toi.csv"
+NASA_PS_CSV = RAW_DIR / "nasa_exoarchive_ps.csv"
 
 ECL_RE = re.compile(r"(?:^|[/:+|,\s])(?:EA|EB|EW|E)(?:$|[/:+|,\s])", re.IGNORECASE)
 
@@ -122,7 +126,7 @@ def _load_ztf_bjd(sid: str, ra_deg: float, dec_deg: float) -> tuple[np.ndarray, 
         rp.append(np.full(len(mjds), fc == "zr", dtype=bool))
     if not tp:
         return None
-    t_bjd = mjd_to_bjd_tdb(np.concatenate(tp), ra_deg, dec_deg)
+    t_bjd = hmjd_utc_to_bjd_tdb(np.concatenate(tp), ra_deg, dec_deg)
     y = np.concatenate(yp)
     e = np.concatenate(ep)
     g = np.concatenate(gp)
@@ -132,17 +136,105 @@ def _load_ztf_bjd(sid: str, ra_deg: float, dec_deg: float) -> tuple[np.ndarray, 
 
 
 def _run_t18_worker(args: tuple[str, float, float, float, int]) -> tuple[str, float, int]:
-    """Parallel worker for Trap #18 exact zero-flat-core permutation null test."""
+    """Parallel worker for Trap #18 exact zero-flat-core permutation null test (1,000 trials)."""
     sid, ra, dec, bdur, bng = args
     loaded = _load_ztf_bjd(sid, ra, dec)
     if loaded is None:
-        return sid, 0.0, 0
+        return sid, float("nan"), -1
     t, y, dy, _g, _r = loaded
     sig_hom = max(float(np.median(dy)), 0.005)
     pfap, phits = compute_longp_permutation_fap(
-        t, y, dy, sig_hom, max(bdur, 0.02), bng, n_trials=200, seed=42, p_min=1.025, p_max=30.0
+        t, y, dy, sig_hom, max(bdur, 0.02), bng, n_trials=1000, seed=42, p_min=1.025, p_max=30.0
     )
     return sid, float(pfap), int(phits)
+
+
+def _match_nasa_exoarchive(df: pd.DataFrame, max_sep_arcsec: float = 4.0) -> pd.DataFrame:
+    """Offline J2000 <=4\" cross-match against cached NASA Exoplanet Archive toi & pscomppars."""
+    from astropy.coordinates import SkyCoord
+    import astropy.units as u
+
+    n = len(df)
+    ps_name = [""] * n
+    ps_per = [float("nan")] * n
+    toi_id = [""] * n
+    toi_disp = [""] * n
+    ext_sep = [float("nan")] * n
+    ext_per_ratio = [float("nan")] * n
+    ext_grp = ["UNLISTED"] * n
+
+    ra_j = np.empty(n, dtype=np.float64)
+    dec_j = np.empty(n, dtype=np.float64)
+    for i, (ra, dec, pmr, pmd) in enumerate(zip(df["ra"], df["dec"], df["pmra"], df["pmdec"])):
+        r0, d0 = _to_f(ra), _to_f(dec)
+        if math.isfinite(r0) and math.isfinite(d0):
+            ra_j[i], dec_j[i] = propagate_ra_dec(r0, d0, pmr, pmd, from_epoch_yr=2017.5, to_epoch_yr=2000.0)
+        else:
+            ra_j[i], dec_j[i] = 0.0, -90.0
+    sc_src = SkyCoord(ra=ra_j * u.deg, dec=dec_j * u.deg, frame="icrs")
+
+    if NASA_PS_CSV.exists():
+        dps = pd.read_csv(NASA_PS_CSV)
+        dps = dps[np.isfinite(dps["ra"]) & np.isfinite(dps["dec"])].reset_index(drop=True)
+        sc_ps = SkyCoord(ra=dps["ra"].to_numpy(float) * u.deg, dec=dps["dec"].to_numpy(float) * u.deg, frame="icrs")
+        idx_ps, sep_ps, _ = sc_src.match_to_catalog_sky(sc_ps)
+        s_arc = sep_ps.arcsec
+        for i in np.flatnonzero(s_arc <= max_sep_arcsec):
+            row = dps.iloc[int(idx_ps[i])]
+            ps_name[i] = _clean_s(row.get("pl_name"))
+            ps_per[i] = _to_f(row.get("pl_orbper"))
+            ext_sep[i] = float(s_arc[i])
+
+    if NASA_TOI_CSV.exists():
+        dtoi = pd.read_csv(NASA_TOI_CSV)
+        dtoi = dtoi[np.isfinite(dtoi["ra"]) & np.isfinite(dtoi["dec"])].reset_index(drop=True)
+        # Prefer closest match; among multiple TOIs within 4\" pick closest period if Gaia period exists.
+        sc_toi = SkyCoord(ra=dtoi["ra"].to_numpy(float) * u.deg, dec=dtoi["dec"].to_numpy(float) * u.deg, frame="icrs")
+        idx_s, idx_t, sep_t, _ = sc_toi.search_around_sky(sc_src, max_sep_arcsec * u.arcsec)
+        by_src: dict[int, list[tuple[int, float]]] = {}
+        for isrc, itoi, sp in zip(idx_s, idx_t, sep_t.arcsec):
+            by_src.setdefault(int(isrc), []).append((int(itoi), float(sp)))
+        for i, cands in by_src.items():
+            gp = _to_f(df["transit_period_d"].iloc[i])
+            if math.isfinite(gp) and gp > 0.0 and len(cands) > 1:
+                def _score(item: tuple[int, float]) -> float:
+                    tp = _to_f(dtoi.iloc[item[0]].get("pl_orbper"))
+                    return abs(math.log(tp / gp)) if (math.isfinite(tp) and tp > 0.0) else 99.0 + item[1]
+                best_t, best_sp = min(cands, key=_score)
+            else:
+                best_t, best_sp = min(cands, key=lambda x: x[1])
+            row = dtoi.iloc[best_t]
+            toi_id[i] = f"TOI-{_clean_s(row.get('toi'))}" if _clean_s(row.get("toi")) else ""
+            toi_disp[i] = _clean_s(row.get("tfopwg_disp")).upper()
+            if not math.isfinite(ext_sep[i]) or best_sp < ext_sep[i]:
+                ext_sep[i] = best_sp
+            if not math.isfinite(ps_per[i]):
+                ps_per[i] = _to_f(row.get("pl_orbper"))
+
+    for i in range(n):
+        td = toi_disp[i]
+        if ps_name[i] or td in ("KP", "CP"):
+            ext_grp[i] = "CONFIRMED_EXOPLANET"
+        elif td in ("FP", "FA"):
+            ext_grp[i] = "TESS_FALSE_POSITIVE_FP"
+        elif td in ("PC", "APC"):
+            ext_grp[i] = "TESS_CANDIDATE_PC"
+        else:
+            ext_grp[i] = "UNLISTED"
+        gp = _to_f(df["transit_period_d"].iloc[i])
+        ep = ps_per[i]
+        if math.isfinite(gp) and gp > 0.0 and math.isfinite(ep) and ep > 0.0:
+            ext_per_ratio[i] = float(gp / ep)
+
+    return pd.DataFrame({
+        "nasa_ps_planet_name": ps_name,
+        "nasa_ps_period_d": ps_per,
+        "nasa_toi_id": toi_id,
+        "nasa_tfopwg_disp": toi_disp,
+        "ext_sep_arcsec": ext_sep,
+        "ext_period_ratio_gaia": ext_per_ratio,
+        "ext_benchmark_group": ext_grp,
+    }, index=df.index)
 
 
 def main() -> None:
@@ -265,8 +357,8 @@ def main() -> None:
 
         if t18_tasks:
             t_t18 = time.monotonic()
-            n_w = max(1, min(16, (os.cpu_count() or 4) // 2))
-            print(f"  [Trap #18] Running 200-trial null test on {len(t18_tasks):,} flat-core-clean sparse hosts ({n_w} workers)...", flush=True)
+            n_w = max(1, min(24, (os.cpu_count() or 4) // 2))
+            print(f"  [Trap #18] Running 1,000-trial null test on {len(t18_tasks):,} flat-core-clean sparse hosts ({n_w} workers)...", flush=True)
             with ProcessPoolExecutor(max_workers=n_w) as pool:
                 for sid, pfap, phits in pool.map(_run_t18_worker, list(t18_tasks.values()), chunksize=4):
                     t18_cache[sid] = (pfap, phits)
@@ -339,12 +431,25 @@ def main() -> None:
         "bls_divisor_k": bls_div_ks,
         "bls_perm_fap": bls_perm_faps,
         "bls_perm_hits_200": bls_perm_hits,
+        "bls_perm_hits_1000": bls_perm_hits,
         "final_bucket": bkts,
         "blind_class": clss,
         "decision_reason": rsns,
     }, index=df.index)
     df = pd.concat([df, add_df], axis=1)
+    # Attach external NASA Exoplanet Archive (toi + pscomppars) disposition provenance strictly AFTER blind classification.
+    df_nasa = _match_nasa_exoarchive(df, max_sep_arcsec=4.0)
+    df = pd.concat([df, df_nasa], axis=1)
     df.to_csv(MASTER_CSV, index=False)
+
+    # Export compact Git-tracked 9,595-row decisions & provenance ledger for offline auditability.
+    ledger_cols = [
+        "source_id", "gaia_candidate_id", "cand_prefix", "phot_g_mean_mag", "dec",
+        "vsx_provenance", "vsx_type", "nasa_ps_planet_name", "nasa_toi_id", "nasa_tfopwg_disp",
+        "ext_benchmark_group", "ext_period_ratio_gaia", "forced_snr", "forced_lono_snr",
+        "forced_depth_mmag", "rp_est_rjup", "blind_class", "final_bucket", "decision_reason",
+    ]
+    df[[c for c in ledger_cols if c in df.columns]].to_csv(LEDGER_CSV, index=False)
 
     df_val = df[df["final_bucket"] == BUCKET_VALIDATED_EXOPLANET].sort_values(
         ["forced_lono_snr", "forced_snr"], ascending=[False, False]
@@ -402,6 +507,35 @@ def main() -> None:
     known_troi_eb = int((known_troi_non_rej["final_bucket"] == BUCKET_EB_TRIPLE_OR_MIMIC).sum())
     known_troi_meas = known_troi_conf + known_troi_eb
     known_troi_spec = round(100.0 * known_troi_conf / max(known_troi_meas, 1), 1) if known_troi_meas else None
+
+    # External NASA Exoplanet Archive stratified benchmark (EXCLUDING TESS FP such as TOI-4000.01!).
+    kt_conf_ext = known_troi_non_rej[known_troi_non_rej["ext_benchmark_group"] == "CONFIRMED_EXOPLANET"]
+    nasa_conf_non_eb = int((kt_conf_ext["final_bucket"] == BUCKET_VALIDATED_EXOPLANET).sum())
+    nasa_conf_eb = int((kt_conf_ext["final_bucket"] == BUCKET_EB_TRIPLE_OR_MIMIC).sum())
+    nasa_conf_meas = nasa_conf_non_eb + nasa_conf_eb
+
+    kt_pc_ext = known_troi_non_rej[known_troi_non_rej["ext_benchmark_group"] == "TESS_CANDIDATE_PC"]
+    nasa_pc_non_eb = int((kt_pc_ext["final_bucket"] == BUCKET_VALIDATED_EXOPLANET).sum())
+    nasa_pc_eb = int((kt_pc_ext["final_bucket"] == BUCKET_EB_TRIPLE_OR_MIMIC).sum())
+    nasa_pc_meas = nasa_pc_non_eb + nasa_pc_eb
+
+    nasa_fp_trois = df[(df["cand_prefix"] == "Gaia-TROI") & (df["ext_benchmark_group"] == "TESS_FALSE_POSITIVE_FP")]
+    pr_arr = pd.to_numeric(df["ext_period_ratio_gaia"], errors="coerce")
+    m_pr_bad = (df["cand_prefix"] == "Gaia-TROI") & pr_arr.notna() & (np.abs(pr_arr - 1.0) > 0.05)
+    n_pr_mismatch = int(m_pr_bad.sum())
+    pr_mismatch_rows = [
+        {
+            "gaia_candidate_id": _clean_s(r["gaia_candidate_id"]),
+            "nasa_toi_id": _clean_s(r["nasa_toi_id"]),
+            "nasa_ps_planet_name": _clean_s(r["nasa_ps_planet_name"]),
+            "nasa_tfopwg_disp": _clean_s(r["nasa_tfopwg_disp"]),
+            "transit_period_d": round(_to_f(r["transit_period_d"]), 5) if math.isfinite(_to_f(r["transit_period_d"])) else None,
+            "nasa_ps_period_d": round(_to_f(r["nasa_ps_period_d"]), 5) if math.isfinite(_to_f(r["nasa_ps_period_d"])) else None,
+            "ext_period_ratio_gaia": round(_to_f(r["ext_period_ratio_gaia"]), 4) if math.isfinite(_to_f(r["ext_period_ratio_gaia"])) else None,
+            "blind_class": _clean_s(r["blind_class"]),
+        }
+        for _, r in df[m_pr_bad].iterrows()
+    ]
 
     # Negative controls: VSX independent EA/EB/EW/E eclipsers (ZTF-visible, clean halo) + Wilson 95% CI.
     vsx_pool = df[
@@ -518,6 +652,9 @@ def main() -> None:
         "n_ztf_quiet_bd_superjup_asoi_13_84mjup": n_quiet_bd,
         "n_forced_2x_period_rescued": int(len(rescued_2x_list)),
         "forced_2x_period_rescued": rescued_2x_list,
+        "n_ext_period_ratio_mismatch": n_pr_mismatch,
+        "ext_period_ratio_mismatches": pr_mismatch_rows,
+        "nasa_fp_troi_ids": nasa_fp_trois["gaia_candidate_id"].astype(str).tolist(),
         "double_blind_benchmark": {
             "known_ztf_total": int(len(known_ztf)),
             "known_troi_total": int(len(known_troi)),
@@ -526,6 +663,13 @@ def main() -> None:
             "known_troi_ztf_confirmed": known_troi_conf,
             "known_troi_flagged_eb": known_troi_eb,
             "known_troi_non_eb_specificity_pct": known_troi_spec,
+            "nasa_confirmed_measurable": nasa_conf_meas,
+            "nasa_confirmed_non_eb": nasa_conf_non_eb,
+            "nasa_confirmed_flagged_eb": nasa_conf_eb,
+            "nasa_pc_measurable": nasa_pc_meas,
+            "nasa_pc_non_eb": nasa_pc_non_eb,
+            "nasa_pc_flagged_eb": nasa_pc_eb,
+            "nasa_fp_trois_count": int(len(nasa_fp_trois)),
             "vsx_indep_eclipsers_total": n_vsx_ecl,
             "vsx_indep_eclipsers_caught_eb_or_rej": n_vsx_ecl_caught,
             "vsx_indep_eclipsers_caught_pct": round(100.0 * n_vsx_ecl_caught / max(n_vsx_ecl, 1), 1) if n_vsx_ecl else None,

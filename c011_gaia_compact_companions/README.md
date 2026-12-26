@@ -1,4 +1,4 @@
-# Color #11 — Gaia DR3 Compact Companion Candidates Audit (`I/358/vcc`, `v1.0`)
+# Color #11 — Gaia DR3 Compact Companion Candidates Audit (`I/358/vcc`, `v1.1`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))  
 **License:** Code (`src/`, `tests/`) under **MIT** · Catalogs, report & figures under **CC-BY 4.0**
@@ -20,5 +20,6 @@ Complete, reproducible, unit-tested open-data vetting of **all `3,178` ZTF-visib
 | `INSUFFICIENT_ZTF_OR_UNRESOLVED` | **133** | 4.2% |
 
 - **Blind VSX contaminant rejection:** `1330/1657 (80.27%)` (`304` low-inclination `EW/EA/EB` pass the photometric Fourier filter due to physical degeneracy; RV spectroscopy required)
+- **Nagarajan+23 RV benchmark (post-blind):** **`13/14`** diverted from Bucket 1 (`7` EW/EA/EB + `6` FP/blend; sole survivor `4305376170746099584`)
 - **Full bilingual report:** [`reports/c011_final_report.md`](reports/c011_final_report.md)
 - **Offline unit tests:** `pytest c011_gaia_compact_companions/tests -q`

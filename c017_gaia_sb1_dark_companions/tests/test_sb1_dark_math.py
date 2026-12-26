@@ -526,3 +526,20 @@ def test_rvs860_planck_glare_veto_and_no_flame_split() -> None:
         BUCKET_DORMANT_REMNANT,
         "BLIND_DORMANT_BH_OR_NS_NO_FLAME_UNCONSTRAINED",
     )
+
+
+def test_hmjd_utc_to_bjd_tdb_eliminates_roemer_double_count() -> None:
+    """Trap #21: converting SNAD HMJD_UTC -> BJD_TDB removes double-applied heliocentric Roemer delay."""
+    import astropy.units as u
+    from astropy.coordinates import SkyCoord
+    from astropy.time import Time
+    from sb1_dark_math import PALOMAR_LOC, hmjd_utc_to_bjd_tdb
+
+    ra_deg, dec_deg = 270.0, 20.0
+    sc = SkyCoord(ra=ra_deg * u.deg, dec=dec_deg * u.deg, frame="icrs")
+    tm = Time(59020.35, format="mjd", scale="utc", location=PALOMAR_LOC)
+    hmjd_utc = float(tm.mjd + tm.light_travel_time(sc, kind="heliocentric").to_value(u.day))
+    expected_bjd_tdb = float(tm.tdb.jd + tm.light_travel_time(sc, kind="barycentric").to_value(u.day))
+    got = hmjd_utc_to_bjd_tdb(hmjd_utc, ra_deg, dec_deg)
+    assert abs(got - expected_bjd_tdb) * 86400.0 < 0.05
+    assert math.isnan(hmjd_utc_to_bjd_tdb(float("nan"), ra_deg, dec_deg))

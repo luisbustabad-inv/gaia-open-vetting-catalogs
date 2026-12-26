@@ -256,6 +256,34 @@ def mjd_to_bjd_tdb(mjd_utc: float, ra_deg: float, dec_deg: float) -> float:
     return float((t_utc.tdb + ltt).jd)
 
 
+def hmjd_utc_to_bjd_tdb(hmjd_utc: Any, ra_deg: float, dec_deg: float) -> Any:
+    """Convert SNAD ZTF API mid-exposure ``HMJD_UTC`` (``HJD_UTC - 2400000.5``) to ``BJD_TDB`` (Trap #21)."""
+    was_scalar = np.ndim(hmjd_utc) == 0
+    arr = np.atleast_1d(np.asarray(hmjd_utc, dtype=np.float64))
+    r = _to_float(ra_deg)
+    d = _to_float(dec_deg)
+    if arr.size == 0 or not (math.isfinite(r) and math.isfinite(d)):
+        return float("nan") if was_scalar else np.full_like(arr, np.nan)
+    ok = np.isfinite(arr)
+    out = np.full(arr.shape, np.nan, dtype=np.float64)
+    if not np.any(ok):
+        return float("nan") if was_scalar else out
+    site = EarthLocation.from_geodetic(
+        lon=PALOMAR_LON_DEG * u.deg,
+        lat=PALOMAR_LAT_DEG * u.deg,
+        height=PALOMAR_HEIGHT_M * u.m,
+    )
+    coord = SkyCoord(ra=r * u.deg, dec=d * u.deg, frame="icrs")
+    tm_approx = Time(arr[ok], format="mjd", scale="utc", location=site)
+    ltt_helio0 = tm_approx.light_travel_time(coord, kind="heliocentric").to_value(u.day)
+    tm_obs0 = Time(arr[ok] - ltt_helio0, format="mjd", scale="utc", location=site)
+    ltt_helio1 = tm_obs0.light_travel_time(coord, kind="heliocentric").to_value(u.day)
+    tm_obs = Time(arr[ok] - ltt_helio1, format="mjd", scale="utc", location=site)
+    ltt_bary = tm_obs.light_travel_time(coord, kind="barycentric").to_value(u.day)
+    out[ok] = tm_obs.tdb.jd + ltt_bary
+    return float(out[0]) if was_scalar else out
+
+
 def _merge_intervals(raw: list[tuple[float, float]]) -> tuple[np.ndarray, np.ndarray]:
     """Sort and merge closed ``[lo, hi]`` intervals for exact O(log M) searchsorted masking."""
     if not raw:

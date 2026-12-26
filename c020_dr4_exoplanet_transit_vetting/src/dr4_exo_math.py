@@ -203,7 +203,7 @@ def gaia_tref_tcb_to_bjd_tdb(tref_rel_d: Any) -> float:
 
 
 def mjd_to_bjd_tdb(mjd_utc: Any, ra_deg: float, dec_deg: float) -> Any:
-    """Convert Palomar ZTF ``MJD_UTC`` scalar or array to barycentric ``BJD_TDB``."""
+    """Convert Palomar ZTF topocentric observatory ``MJD_UTC`` to barycentric ``BJD_TDB``."""
     was_scalar = np.ndim(mjd_utc) == 0
     arr = np.atleast_1d(np.asarray(mjd_utc, dtype=np.float64))
     sc = SkyCoord(ra=float(ra_deg) * u.deg, dec=float(dec_deg) * u.deg, frame="icrs")
@@ -211,6 +211,31 @@ def mjd_to_bjd_tdb(mjd_utc: Any, ra_deg: float, dec_deg: float) -> Any:
     ltt = tm.light_travel_time(sc, kind="barycentric")
     bjd = tm.tdb.jd + ltt.to_value(u.day)
     return float(bjd[0]) if was_scalar else bjd
+
+
+def hmjd_utc_to_bjd_tdb(hmjd_utc: Any, ra_deg: float, dec_deg: float) -> Any:
+    """Convert SNAD ZTF API mid-exposure ``HMJD_UTC`` (``HJD_UTC - 2400000.5``) to ``BJD_TDB``.
+
+    Trap #21: SNAD ZTF ``"mjd"`` already includes the heliocentric Roemer delay (up to ``+-8.3 min``);
+    calling ``mjd_to_bjd_tdb`` directly double-counts the Earth-Sun light-travel time.
+    """
+    was_scalar = np.ndim(hmjd_utc) == 0
+    arr = np.atleast_1d(np.asarray(hmjd_utc, dtype=np.float64))
+    if arr.size == 0 or not (math.isfinite(ra_deg) and math.isfinite(dec_deg)):
+        return float("nan") if was_scalar else np.full_like(arr, np.nan)
+    ok = np.isfinite(arr)
+    out = np.full(arr.shape, np.nan, dtype=np.float64)
+    if not np.any(ok):
+        return float("nan") if was_scalar else out
+    sc = SkyCoord(ra=float(ra_deg) * u.deg, dec=float(dec_deg) * u.deg, frame="icrs")
+    tm_approx = Time(arr[ok], format="mjd", scale="utc", location=PALOMAR_LOC)
+    ltt_helio0 = tm_approx.light_travel_time(sc, kind="heliocentric").to_value(u.day)
+    tm_obs0 = Time(arr[ok] - ltt_helio0, format="mjd", scale="utc", location=PALOMAR_LOC)
+    ltt_helio1 = tm_obs0.light_travel_time(sc, kind="heliocentric").to_value(u.day)
+    tm_obs = Time(arr[ok] - ltt_helio1, format="mjd", scale="utc", location=PALOMAR_LOC)
+    ltt_bary = tm_obs.light_travel_time(sc, kind="barycentric").to_value(u.day)
+    out[ok] = tm_obs.tdb.jd + ltt_bary
+    return float(out[0]) if was_scalar else out
 
 
 def compute_trimmed_chi2_red(y_rel: np.ndarray, dy: np.ndarray, n_trim: int = 2) -> float:

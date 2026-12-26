@@ -1,0 +1,35 @@
+{
+  "metadata": {
+    "title": "Complete Multi-Survey & ZTF DR Audit of 7,458 High-f(M) Gaia DR3 SB1/SB1C Orbits: Dormant BH/NS/WD Candidates & Mimic Rejection (v1.1)",
+    "upload_type": "dataset",
+    "version": "1.1",
+    "publication_date": "2026-12-26",
+    "description": "Reproducible, unit-tested open-data catalog auditing all 7,458 ZTF-visible (dec > -28 deg) Gaia DR3 SB1/SB1C spectroscopic orbits with mass function f(M) >= 0.15 Msun (I/357/tbosb1 + tbosb1c) using Gaia DR3 <=30\" GAVO neighbor/halo checks (413 blends/halos, 0 self-matches), exact ESA Gaia DR3 astrophysical_parameters + Harvard VizieR I/355/paramp primary parameters (7,458 exact), J2000 AAVSO VSX (VSX_GAIA_AUTO excluded from ground truth), and unclipped dual-band ZTF DR (7,458 cached files, 5,354 non-empty curves, 0 download errors) with forced P_Gaia harmonics/BLS, blind RFFT+LS (Trap #14+#15 lunar-beat masked), and dense 45k + Dip-Pair BLS. Separates: 13 dormant compact-remnant (BH/NS/massive WD) candidates (10 absent from indep. VSX; 8 FLAME-verified; 7 strictly rule out a single MS companion at Gaia RVS 860 nm with F2_MS/F1_860 >= 1.0; unresolved inner MS+MS binaries remain possible), 1,341 eclipsing/luminous binaries (incl. 121 massive giants demoted by the LB-1/HR 6819 RVS 860 nm F2_MS/F1 < 0.50 glare veto), 117 hierarchical triples/pulsator RV-mimics (Trap #16), 1,624 spurious orbits/aliases/blends, and 4,363 saturated/low-ZTF bright stars. Blind VSX benchmark: 19/19 detached EA eclipsers, 30/32 EA/EB/EW/E eclipsers, and 1/1 pulsators excluded from remnant bucket. v1.1 fixes Trap #21 (SNAD HMJD_UTC -> BJD_TDB without double Roemer shift), exports c017_all_13_remnant_candidates.csv, and adds rvs860_contrast_status, is_indep_vsx_flagged, and lit_spec_note (incl. LAMOST J030719.47+523014.2 Be*).",
+    "creators": [
+      {
+        "name": "Bustabad Alonso, Luis",
+        "orcid": "0009-0007-7015-0353"
+      }
+    ],
+    "access_right": "open",
+    "license": "cc-by-4.0",
+    "keywords": [
+      "Gaia DR3",
+      "SB1",
+      "dormant black holes",
+      "neutron stars",
+      "compact objects",
+      "spectroscopic binaries",
+      "ZTF",
+      "hierarchical triples",
+      "open data"
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs",
+        "relation": "isSupplementedBy",
+        "resource_type": "software"
+      }
+    ]
+  }
+}

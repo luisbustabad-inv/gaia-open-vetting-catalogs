@@ -1,4 +1,4 @@
-# Color #14 — Complete All-Sky Multi-Survey Audit of Gaia DR3 ML Variable White Dwarf (`WD`) Candidates (`v1.0`)
+# Color #14 — Complete All-Sky Multi-Survey Audit of Gaia DR3 ML Variable White Dwarf (`WD`) Candidates (`v1.1`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))
 
@@ -22,6 +22,17 @@
 - **Independent VSX `ZZ*` (`ZZ`, `ZZA`, `ZZB`, `ZZO`) pulsator recovery:** **`37/54 (68.52%)`** (any ZTF variability: **`44/54 (81.48%)`**)
 - **Independent VSX WD Binary / CV / Rotator / `DSCT` recovery:** **`26/31 (83.87%)`** orbital/CV/BLS/ultra-rapid (any ZTF variability: **`30/31 (96.77%)`**)
 - **Geier+20 Confirmed Hot Subdwarfs rejected (`LUMINOUS_NON_WD`):** **`23/23 (100.00%)`**
+
+### Guidry+21 Breakdown by Subtype (Clean, `n_ZTF ≥ 30`)
+| `guidry21_class` | `N` | Coherent | Strip Multimode | Pulsator-Class Total | Orbital/CV | Off-Strip Unres. | Flat |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `CV` | 4 | 0 | 1 | **1/4** | 2 | 1 | 0 |
+| `TR` | 1 | 0 | 0 | **0/1** | 0 | 1 | 0 |
+| `V` | 21 | 0 | 19 | **19/21** | 1 | 0 | 1 |
+| `ZZ` | 24 | 6 | 17 | **23/24** | 0 | 1 | 0 |
+| `cCV` | 1 | 0 | 0 | **0/1** | 1 | 0 | 0 |
+| `cTR` | 1 | 0 | 0 | **0/1** | 1 | 0 | 0 |
+| `cZZ` | 13 | 3 | 10 | **13/13** | 0 | 0 | 0 |
 
 ## Dual-Regime Time-Series Protocol (Post-Audit)
 - **Non-overlapping bands:** Regime A orbital/rotational/BLS strictly `0.2–48.0 c/d` (`P ≥ 1800 s`); Regime B high-frequency strictly `48.05–720.0 c/d` (`P = 120–1798 s`).
@@ -54,12 +65,14 @@ None of these appear in independent AAVSO VSX or Guidry+21 (`table5`/`table6`). 
 ## Unvetted Ultra-Rapid (`< 30 min`) Off-Strip WD Rotator / Compact Binary Candidates (`4` total)
 Coherent multi-night `< 30 min` signals (`log₁₀(FAP) ≤ -6`, `LONO ≤ -6`) located **outside** the DAV/DBV/GW Vir instability strips (e.g., cool magnetic WD rotators or ultra-compact double-WD binaries). Routed cleanly to `CONFIRMED_OR_STRONG_WD_BINARY_ROTATOR_OR_CV` to keep the pulsator bucket pure.
 
-| Gaia DR3 `source_id` | `G` | `M_G` | `Teff_H` (K) | SDSS | `P` (s) | `amp` | `log₁₀(FAP)` | `LONO` | `χ²_trim` | Color #12 |
+| Gaia DR3 `source_id` | `G` | `M_G` | `Teff_H` (K) | SDSS | `P` (s) | `amp` | `log₁₀(FAP)` | `LONO` | `χ²_trim` | Color #12 Reconciliation |
 |---|---:|---:|---:|---|---:|---:|---:|---:|---:|---|
 | `6844375121726139520` | 16.41 | 13.58 | 7,914 | — | 637.7 | 0.044 | -195.8 | -194.7 | 6.11 | `CONFIRMED_SHORT_PERIOD_PULSATOR_OR_ELLIPSOIDAL` |
 | `3161618477052648192` | 17.40 | 13.55 | 7,595 | — | 1733.6 | 0.027 | -114.3 | -103.5 | 2.12 | `CONFIRMED_SHORT_PERIOD_PULSATOR_OR_ELLIPSOIDAL` |
 | `3302538209462061696` | 17.07 | 11.30 | 34,058 | DC | 1748.0 | 0.075 | -44.1 | -44.0 | 16.09 | `CANDIDATE_SHALLOW_TRANSIT_OR_ECLIPSER` |
 | `3598424931753893888` | 16.43 | 13.34 | 8,772 | — | 884.7 | 0.024 | -27.0 | -26.3 | 2.06 | `FALSE_POSITIVE_ALIAS_BLEND_OR_SINGLE_NIGHT` |
+
+> **Color #12 reconciliation (`c012_reconciliation_note` column):** Explicit reconciliation notes are recorded in `color14_ml_wd_master.csv` for all 4 off-strip rapid signals (`6844375121726139520` `637.71 s` & `3161618477052648192` `1,733.58 s` concordant `PULS_OR_ELL`, `3302538209462061696` `1,747.99 s` concordant `TRANSIT_CAND`, `3598424931753893888` `884.73 s` `c012` FP vs `c014` LONO-clean).
 
 ## Four Chen+20 `DSCT`-Mislabeled Periodic White Dwarfs (`3` clean in Binary/Rot/CV + `1` halo-contaminated)
 Three clean periodic WDs sit in `CONFIRMED_OR_STRONG_WD_BINARY_ROTATOR_OR_CV`, while `2043899619620928000` (`G = 17.72`) lies `19.5"` from a `G = 11.99` bright star (`ΔG = 5.7 mag`, Trap #5 halo glare) and is placed in `BLENDED_HALO_OR_UNCONFIRMED_FLAT_FP`.

@@ -1,0 +1,36 @@
+{
+  "metadata": {
+    "title": "Complete All-Sky Multi-Survey Audit of 153 Gaia DR3 ML R Coronae Borealis (RCB) Candidates (v1.1)",
+    "upload_type": "dataset",
+    "version": "1.1",
+    "publication_date": "2026-12-26",
+    "description": "Reproducible open-data vetting catalog auditing all 153 all-sky Gaia DR3 machine-learning R Coronae Borealis (RCB) candidates (gaiadr3.vari_classifier_result; 130 Galactic, 21 LMC, 2 SMC) using Gaia DR3 astrometry and <=30\" neighbor blends, AllWISE + 2MASS colors, 10.5-year NEOWISE-R visit-median light curves (sep <= 3.0\" per exposure, W2 upper-limit safe, sub-Nyquist LS on [366, 1000] d; 149/153 with >=4 visits, 0 errors), unclipped ZTF DR photometry for dec > -28 deg (61/69 with data, diurnal alias-masked LS, 0 errors), Tisserand et al. (2020, 2022), and Harvard VizieR AAVSO VSX (strictly excluding 11 VSX_GAIA_AUTO auto-copies from ground truth). Separates: 107 confirmed/strong RCBs, 19 dusty DYPer/RVB/ambiguous candidates needing spectra (incl. HH Per luminosity outlier), 13 periodic Mira/SR/LPV contaminants, 9 transient SN/Nova/YSO interlopers (incl. SN 2016bkv, SN Ib, V2944 Oph, V2949 Oph, and V5667/V5933 Sgr rescued from the pandas 'NA'->NaN trap), and 5 dust-free/optical-only impostors. Blind physics-only benchmark: 86/99 (86.9%) all indep. RCB recovery (86/98, 87.8% excl. HH Per), 12/12 (100.0%) non-LPV impostor rejection, and 8/13 (61.5%) Mira/SR/LPV rejection. v1.1 adds explicit has_ztf_coverage split among the 8 unvetted strong RCB candidates (3 with ZTF coverage, 5 southern/no-ZTF) and reports DYPer/RVB cousins separately.",
+    "creators": [
+      {
+        "name": "Bustabad Alonso, Luis",
+        "orcid": "0009-0007-7015-0353"
+      }
+    ],
+    "access_right": "open",
+    "license": "cc-by-4.0",
+    "keywords": [
+      "Gaia DR3",
+      "R Coronae Borealis",
+      "RCB",
+      "NEOWISE",
+      "AllWISE",
+      "ZTF",
+      "AAVSO VSX",
+      "carbon stars",
+      "variable stars",
+      "open data"
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs",
+        "relation": "isSupplementedBy",
+        "resource_type": "software"
+      }
+    ]
+  }
+}

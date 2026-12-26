@@ -12,7 +12,7 @@ from pathlib import Path
 
 C18_DIR = Path(__file__).resolve().parents[1]
 REL_DIR = C18_DIR / "zenodo_release"
-ZIP_NAME = "gaia_dr3_200_400pc_wd_megasweep_v1.0.zip"
+ZIP_NAME = "gaia_dr3_200_400pc_wd_megasweep_v1.1.zip"
 
 
 def _sha256_file(path: Path) -> str:
@@ -39,7 +39,7 @@ def main() -> None:
     bc = p2["final_bucket_counts"]
 
     rel_readme = [
-        "# Unified 4-Engine 2 min–30 d Mega-Sweep of 200–400 pc Gaia DR3 White Dwarfs (v1.0)",
+        "# Unified 4-Engine 2 min–30 d Mega-Sweep of 200–400 pc Gaia DR3 White Dwarfs (v1.1)",
         "",
         f"Audits all **{p2['n_total']:,}** strictly disjoint `200–400 pc` Gentile Fusillo+21 white dwarfs (`dec > -28 deg`, `P_WD >= 0.75`, `13 <= G <= 20`, `Plx/e_Plx >= 5`) using four homoscedastic ZTF DR engines (`2.0 min – 30.0 d`, `{p1['elapsed_hours']} h`, `{p1['n_ztf_download_errors']}` download errors) with all 17 empirical cross-survey trap defenses.",
         "",
@@ -62,10 +62,10 @@ def main() -> None:
 
     meta = {
         "metadata": {
-            "title": f"Unified 4-Engine 2 min-30 d ZTF DR Mega-Sweep of {p2['n_total']:,} Gaia DR3 White Dwarfs (200-400 pc, v1.0)",
+            "title": f"Unified 4-Engine 2 min-30 d ZTF DR Mega-Sweep of {p2['n_total']:,} Gaia DR3 White Dwarfs (200-400 pc, v1.1)",
             "upload_type": "dataset",
-            "version": "1.0",
-            "publication_date": "2026-12-25",
+            "version": "1.1",
+            "publication_date": "2026-12-26",
             "description": (
                 f"Reproducible open-data catalog from a unified 4-engine homoscedastic 2.0 min-30.0 d ZTF DR search "
                 f"across all {p2['n_total']:,} strictly disjoint 200-400 pc Gentile Fusillo+21 white dwarfs "
@@ -74,7 +74,8 @@ def main() -> None:
                 f"(GAVO <=30\" halos, Trap #14 fortnightly lunar beat, Trap #15 k +/- m/P_syn lunar forest, Trap #17 inverted "
                 f"BLS duty-cycle & 85 s dither-dropout vetoes, Trap #18 permutation-FAP null test for sparse 1-30 d dip pairs, "
                 f"P/k submultiple resolution, zero-flat-core transit vetting, sub-day subharmonic veto, "
-                f"and spectroscopic DBV classification). Separates: "
+                f"and spectroscopic DBV classification, plus v1.1 Trap #18 3,000-trial null fix (no n_d4<3 early exit), "
+                f"Trap #21 HMJD_UTC->BJD_TDB conversion, CODATA Peters (1964) GW constant unification, and P/k flat-core CSV export sync). Separates: "
                 f"{bc.get('SUBDAY_ECLIPSER_OR_LISA_COMPACT_WD', 0):,} sub-day eclipsers/compact binaries "
                 f"({p2['n_lisa_hubble_mergers']} non-eruptive with hypothetical WD+WD t_GW < 13.8 Gyr, incl. "
                 f"{p2.get('dwd_hyp_lt_hubble_vsx_breakdown', {}).get('known_vsx_ea_wd_dM', 0)} known EA/WD and "
@@ -98,8 +99,8 @@ def main() -> None:
             ],
         }
     }
-    meta_path = REL_DIR / "zenodo_metadata_v1.0.json"
-    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    meta_path = REL_DIR / "zenodo_metadata_v1.1.json"
+    meta_path.write_text(json.dumps(meta, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
     files_to_pack = [
         C18_DIR / "README.md",
@@ -126,6 +127,8 @@ def main() -> None:
         meta_path,
     ]
     existing = [p for p in files_to_pack if p.exists()]
+    for stale in REL_DIR.glob("*_v1.0.*"):
+        stale.unlink()
     manifest_lines = [f"{_sha256_file(p)}  {p.relative_to(C18_DIR).as_posix()}" for p in existing]
     manifest_path = REL_DIR / "MANIFEST_SHA256.txt"
     manifest_path.write_text("\n".join(manifest_lines) + "\n", encoding="utf-8")

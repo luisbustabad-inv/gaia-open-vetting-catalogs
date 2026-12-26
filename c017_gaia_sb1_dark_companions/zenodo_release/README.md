@@ -1,4 +1,4 @@
-# Multi-Survey & Unclipped ZTF DR Audit of High-Mass-Function Gaia DR3 SB1/SB1C Orbits (v1.0)
+# Multi-Survey & Unclipped ZTF DR Audit of High-Mass-Function Gaia DR3 SB1/SB1C Orbits (v1.1)
 
 Audits all **7,458** ZTF-visible (`dec > -28 deg`, `f(M) >= 0.15 Msun`) Gaia DR3 `SB1`/`SB1C` spectroscopic orbits (`I/357/tbosb1` + `tbosb1c`) across Gaia DR3 `<=30"` GAVO neighbors (`413` blends/halos, `0` self-matches), ESA Gaia DR3 `astrophysical_parameters` + Harvard VizieR `I/355/paramp` (`7,458` exact matches), J2000 AAVSO VSX (`VSX_GAIA_AUTO` excluded from ground truth), and unclipped dual-band ZTF DR (`7,458` cached files, `5,354` non-empty curves, `0` download errors).
 

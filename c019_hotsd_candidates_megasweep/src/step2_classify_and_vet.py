@@ -65,6 +65,7 @@ from hotsd_cand_math import (
     compute_longp_permutation_fap,
     compute_sdb_wd_physics,
     fit_two_harmonic_orbit,
+    hmjd_utc_to_bjd_tdb,
     is_core_diurnal_or_lunar_alias,
     mjd_to_bjd_tdb,
     resolve_bls_submultiple_period,
@@ -86,6 +87,7 @@ CLEAN_CSV = PROC_DIR / "c019_clean_discoveries_master.csv"
 OLD_LISA_CSV = PROC_DIR / "c019_lisa_gw_candidates.csv"
 GW_CSV = PROC_DIR / "c019_ultracompact_gw_candidates.csv"
 RV_CSV = PROC_DIR / "c019_rv_telescope_targets.csv"
+LEDGER_CSV = REP_DIR / "c019_all_26955_decisions_ledger.csv"
 SUMMARY_JSON = REP_DIR / "c019_phase2_summary.json"
 
 CV_TYPE_RE = re.compile(
@@ -631,6 +633,9 @@ def main() -> None:
     lisa_fgs: list[float] = []
     merges_h: list[bool] = []
     gw_regimes: list[str] = []
+    m1_ass_l: list[float] = []
+    m2_ass_l: list[float] = []
+    tau_hyp_l: list[float] = []
     p2x_list: list[float] = []
     n_vsx_cv_hygiene = 0
     n_vsx_classical_hygiene = 0
@@ -685,7 +690,7 @@ def main() -> None:
         ra_v = _to_f(rec.get("ra"))
         dec_v = _to_f(rec.get("dec"))
         t0_b = (
-            mjd_to_bjd_tdb(t0_m, ra_v, dec_v)
+            hmjd_utc_to_bjd_tdb(t0_m, ra_v, dec_v)
             if (fb in clean_buckets and math.isfinite(t0_m) and math.isfinite(ra_v) and math.isfinite(dec_v))
             else float("nan")
         )
@@ -695,23 +700,29 @@ def main() -> None:
         is_b1_final = (fb == BUCKET_ULTRACOMPACT_SDB_WD) and math.isfinite(p_d) and (0.0 < p_d <= 0.14)
         is_b1_or_b2_rv = fb in (BUCKET_ULTRACOMPACT_SDB_WD, BUCKET_HW_VIR_OR_REFLECTION) and math.isfinite(p_d) and (0.0 < p_d <= 30.0)
         is_ibwd = (prov == "VSX_INDEPENDENT") and _is_ibwd_mass_transferring(vt_s)
+        m1_ass = float("nan")
+        m2_ass = float("nan")
+        tau_hyp_v = float("nan")
         if is_b1_final:
-            phys = compute_sdb_wd_physics(p_d, m1_msun=0.47, m2_msun=0.55, incl_deg=60.0)
+            m1_ass, m2_ass = 0.47, 0.55
+            phys = compute_sdb_wd_physics(p_d, m1_msun=m1_ass, m2_msun=m2_ass, incl_deg=60.0)
             a_v, k1_v, fgw_v = phys["a_rsun"], phys["k1_pred_kms"], phys["lisa_fgw_mhz"]
+            tau_hyp_v = phys["tau_gw_myr"]
             if is_ibwd:
                 tau_v, mh_v = float("nan"), False
                 gw_reg = "MASS_TRANSFERRING_IBWD_NO_DETACHED_TAU_GW"
             else:
                 tau_v, mh_v = phys["tau_gw_myr"], bool(phys["merges_within_hubble"])
-                gw_reg = "DETACHED_HYPOTHESIS"
+                gw_reg = "DETACHED_POINT_MASS_GW_HYPOTHESIS"
         elif is_b1_or_b2_rv:
-            m2_rv = 0.55 if bc == "BLIND_ELLIPSOIDAL_OR_ECLIPSER_2X" else 0.15
-            phys_rv = compute_sdb_wd_physics(p_d, m1_msun=0.47, m2_msun=m2_rv, incl_deg=60.0)
-            a_v, k1_v, tau_v, fgw_v, mh_v, gw_reg = phys_rv["a_rsun"], phys_rv["k1_pred_kms"], float("nan"), float("nan"), False, ""
+            m1_ass = 0.47
+            m2_ass = 0.55 if bc == "BLIND_ELLIPSOIDAL_OR_ECLIPSER_2X" else 0.15
+            phys_rv = compute_sdb_wd_physics(p_d, m1_msun=m1_ass, m2_msun=m2_ass, incl_deg=60.0)
+            a_v, k1_v, tau_v, fgw_v, mh_v, gw_reg = phys_rv["a_rsun"], phys_rv["k1_pred_kms"], float("nan"), float("nan"), False, "NOT_APPLICABLE"
         else:
             a_v = k1_v = tau_v = fgw_v = float("nan")
             mh_v = False
-            gw_reg = ""
+            gw_reg = "NOT_APPLICABLE"
 
         ephem_engs.append(eng)
         prim_ps.append(p_d)
@@ -725,6 +736,9 @@ def main() -> None:
         lisa_fgs.append(fgw_v)
         merges_h.append(mh_v)
         gw_regimes.append(gw_reg)
+        m1_ass_l.append(m1_ass)
+        m2_ass_l.append(m2_ass)
+        tau_hyp_l.append(tau_hyp_v)
 
     df_out = df_upd.copy()
     df_out["mg_abs_point_est"] = mg_raw_list
@@ -747,6 +761,9 @@ def main() -> None:
             "primary_score": prim_scores,
             "a_rsun_assumed": a_rsuns,
             "k1_pred_kms_assumed": k1_preds,
+            "m1_assumed_msun": m1_ass_l,
+            "m2_assumed_msun": m2_ass_l,
+            "tau_gw_detached_hyp_myr": tau_hyp_l,
             "tau_gw_sdbwd_hyp_myr": tau_gws,
             "tau_gw_myr": tau_gws,
             "lisa_fgw_mhz": lisa_fgs,
@@ -756,7 +773,18 @@ def main() -> None:
         index=df_out.index,
     )
     df_out = pd.concat([df_out, new_cols], axis=1)
+    df_out["has_reliable_mg"] = pd.to_numeric(df_out["parallax_snr"], errors="coerce").fillna(0.0) >= 3.0
+    df_out["ztf_time_origin"] = "SNAD_HMJD_UTC_MID"
     df_out.to_csv(MASTER_CSV, index=False)
+
+    # Export full 26,955-row pre- and post-VSX decisions ledger (Git-tracked & bundled in Zenodo!).
+    l_cols = [
+        "source_id", "hotsd_locus_status", "parallax_snr", "mg_abs", "has_reliable_mg",
+        "blind_bucket", "blind_class", "vsx_provenance", "vsx_type",
+        "final_bucket", "final_class", "primary_period_d", "primary_t0_bjd_tdb",
+        "gw_evolution_regime", "tau_gw_myr",
+    ]
+    df_out[[c for c in l_cols if c in df_out.columns]].to_csv(LEDGER_CSV, index=False)
 
     df_clean = df_out[df_out["final_bucket"].isin(clean_buckets)].sort_values(
         ["final_bucket", "primary_period_d"], ascending=[True, True]

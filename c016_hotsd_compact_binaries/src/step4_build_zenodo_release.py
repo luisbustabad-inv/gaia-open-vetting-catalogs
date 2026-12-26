@@ -128,6 +128,7 @@ def main() -> None:
         C16_DIR / "data" / "processed" / "c016_phase1_metrics.csv",
         C16_DIR / "data" / "processed" / "color16_hotsd_master.csv",
         C16_DIR / "data" / "processed" / "c016_spectroscopist_tap_in_targets.csv",
+        C16_DIR / "data" / "processed" / "c016_v1_0_to_v1_1_transitions.csv",
         C16_DIR / "reports" / "c016_phase2_summary.json",
         C16_DIR / "reports" / "c016_final_report.md",
         C16_DIR / "figures" / "fig1_hotsd_5bucket_and_traps.png",
@@ -146,6 +147,8 @@ def main() -> None:
         meta_path,
     ]
     existing = [p for p in files_to_pack if p.exists()]
+    for stale in REL_DIR.glob("*_v1.0.*"):
+        stale.unlink()
     manifest_lines = [f"{_sha256_file(p)}  {p.relative_to(C16_DIR).as_posix()}" for p in existing]
     manifest_path = REL_DIR / "MANIFEST_SHA256.txt"
     manifest_path.write_text("\n".join(manifest_lines) + "\n", encoding="utf-8")

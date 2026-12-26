@@ -315,8 +315,25 @@ def write_reports(master: pd.DataFrame, p1: dict[str, Any], p2: dict[str, Any]) 
             f"| `{int(r['source_id'])}` | {r['phot_g_mean_mag']:.2f} | {r['p_gaia_vcc_d']:.5f} | {mr} | {r['r2_harm']:.2f} | {r['a1_over_a2']:.2f} | {r['a4_over_a2']:.2f} | {agr} | {vn} |"
         )
 
+    n23 = p2.get("nagarajan23_benchmark", {})
+    n23_matched = int(n23.get("n_matched", 0))
+    n23_div = int(n23.get("n_diverted_from_strong", 0))
+    n23_surv_ids = ", ".join(f"`{s}`" for s in n23.get("survivor_source_ids", [])) or "none"
+    n23_bc = n23.get("bucket_counts", {})
+    r205 = master[master["source_id"] == 2058218735682780800]
+    if not r205.empty:
+        rr205 = r205.iloc[0]
+        unlisted_205_md = (
+            f"- **Notable unlisted `NOT_IN_VSX` candidate:** `2058218735682780800` "
+            f"(`P_orb = {float(rr205['p_gaia_vcc_d']):.6f} d`, `G = {float(rr205['phot_g_mean_mag']):.2f}`, "
+            f"`Mratio_min = {float(rr205['mratio_min']):.2f}`, `R² = {float(rr205['r2_harm']):.2f}`, "
+            f"`{rr205['final_bucket']}`)."
+        )
+    else:
+        unlisted_205_md = ""
+
     rej_txt = f"{bench['n_contaminants_rejected_from_strong']}/{bench['n_contaminants_eval']} ({bench['contaminant_rejection_pct']}%)" if bench.get("n_contaminants_eval", 0) > 0 else "N/A"
-    report = f"""# Color #11 — Complete ZTF DR & Multi-Survey Audit of Gaia DR3 Compact Companion Candidates (`I/358/vcc`, v1.0)
+    report = f"""# Color #11 — Complete ZTF DR & Multi-Survey Audit of Gaia DR3 Compact Companion Candidates (`I/358/vcc`, v1.1)
 
 **Author:** Bustabad Alonso, Luis (`ORCID: 0009-0007-7015-0353`)  
 **Repository:** `gaia-open-vetting-catalogs` (`c011_gaia_compact_companions/`)  
@@ -341,6 +358,15 @@ Blind validation against independent AAVSO VSX contaminants (`EW/EA/EB`, pulsato
 ### Physical Degeneracy Caveat (Photometry vs. RV Spectroscopy)
 In the blind VSX confusion matrix, **`{n_ew_blind}`** independent `EW/EA/EB` binaries still pass the pure-Fourier `CLEAN_ELLIPSOIDAL` filter because **low-inclination contact binaries (`EW`)** produce smooth, nearly sinusoidal, achromatic double-humped light curves indistinguishable from tidal ellipsoidal binaries from photometry alone. Therefore, `STRONG_COMPACT_COMPANION_CANDIDATE` should be treated as a **clean photometric shortlist for radial-velocity (RV) spectroscopic follow-up**, not proof of a dark compact object.
 
+### Post-Blind External RV Benchmark: Nagarajan et al. (2023, `arXiv:2304.07324v3`)
+Cross-matching the 14 spectroscopic RV follow-up targets from Nagarajan et al. (2023) **post-blind** (zero label leakage into `blind_bucket` or `final_bucket`; raw table bundled in `data/raw/nagarajan2023_rv_14.csv`):
+- **Diverted from Bucket 1 before RV follow-up:** **`{n23_div}/{n23_matched}`** (`{n23_bc.get(BUCKET_ECLIPSING_EW_EA, 0)}` `LIKELY_ECLIPSING_BINARY_EW_EA_EB` + `{n23_bc.get(BUCKET_FP_FLAT_BLEND, 0)}` `FALSE_POSITIVE_FLAT_BLEND_OR_ARTIFACT`).
+- **Sole Bucket-1 survivor:** {n23_surv_ids} (`P_orb = 0.409171 d`, `K ~ 17±9 km/s`, `ORDINARY_BINARY_LOW_K_CONTAMINANT_CONTROL`), illustrating why RV spectroscopy remains mandatory even after clean photometric filtering.
+{unlisted_205_md}
+
+### Timing Provenance Note (Trap #21)
+Raw ZTF DR light curves are fetched via SNAD API (`"mjd"` = mid-exposure `HMJD_UTC`, not Palomar topocentric `MJD_UTC`). Color #11 does **not** publish `BJD_TDB` eclipse ephemerides; its 4-harmonic Fourier fitting and 6-year phase-stability diagnostics are relative to `P_orb` (`<= 0.0057 d` annual Roemer modulation is negligible compared to orbital stability gates).
+
 ---
 
 ## Resumen en Español
@@ -349,7 +375,7 @@ El catálogo oficial **`vari_compact_companion`** de Gaia DR3 reúne **`{p1['n_v
 
 Aquí auditamos **el 100% de las `{n_tot:,}` visibles desde ZTF** con **4 armónicos de Fourier**, **estabilidad en 6 años**, **razón cromática `zg/zr`**, **máscara de alias diurnos/racionales** (incl. `10/3 c/d`), vecinos **`≤ 30″`**, **AllWISE**, **GALEX AIS** y **AAVSO VSX** — separando **`{bc[BUCKET_STRONG_COMPACT]:,}` candidatas elipsoidales limpias** listas para seguimiento de velocidad radial (rechazando el **`{rej_txt}`** de los contaminantes conocidos de VSX en prueba ciega).
 
-*Nota de transparencia:* `rv_amplitude_robust` de Gaia DR3 es `0/{n_tot:,}` porque solo se publica para estrellas más brillantes (`G_RVS <= 12.0`); las capas opcionales de NOIRLab TAP (`DESI DR1`, `LS DR10`) no estuvieron accesibles durante la ingesta `v1.0` (`noirlab_available: false`) y quedan como `NaN`. Asimismo, **`{n_ew_blind}`** binarias `EW/EA/EB` de baja inclinación pasan el filtro puramente fotométrico por degeneración física con ondas sinusoidales elipsoidales.
+*Nota de transparencia (`v1.1`):* `rv_amplitude_robust` de Gaia DR3 es `0/{n_tot:,}` porque solo se publica para estrellas más brillantes (`G_RVS <= 12.0`); las capas opcionales de NOIRLab TAP (`DESI DR1`, `LS DR10`) no estuvieron accesibles durante la ingesta (`noirlab_available: false`) y quedan como `NaN`. Asimismo, **`{n_ew_blind}`** binarias `EW/EA/EB` de baja inclinación pasan el filtro puramente fotométrico por degeneración física. En el benchmark externo post-ciego de **Nagarajan et al. (2023, `arXiv:2304.07324v3`)**, **`{n23_div}/{n23_matched}`** objetivos ordinarios se desviaron antes de la espectroscopía RV (solo sobrevive `{n23_surv_ids}`, de baja amplitud `K ~ 17±9 km/s`), y se destaca la candidata no listada `2058218735682780800` (`P = 0.432282 d`, `NOT_IN_VSX`).
 
 ---
 
@@ -368,7 +394,7 @@ Aquí auditamos **el 100% de las `{n_tot:,}` visibles desde ZTF** con **4 armón
 """
     (REP_DIR / "c011_final_report.md").write_text(report, encoding="utf-8")
 
-    readme = f"""# Color #11 — Gaia DR3 Compact Companion Candidates Audit (`I/358/vcc`, `v1.0`)
+    readme = f"""# Color #11 — Gaia DR3 Compact Companion Candidates Audit (`I/358/vcc`, `v1.1`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))  
 **License:** Code (`src/`, `tests/`) under **MIT** · Catalogs, report & figures under **CC-BY 4.0**
@@ -390,6 +416,7 @@ Complete, reproducible, unit-tested open-data vetting of **all `{n_tot:,}` ZTF-v
 | `{BUCKET_INSUFF_UNRESOLVED}` | **{bc[BUCKET_INSUFF_UNRESOLVED]:,}** | {100*bc[BUCKET_INSUFF_UNRESOLVED]/n_tot:.1f}% |
 
 - **Blind VSX contaminant rejection:** `{rej_txt}` (`{n_ew_blind}` low-inclination `EW/EA/EB` pass the photometric Fourier filter due to physical degeneracy; RV spectroscopy required)
+- **Nagarajan+23 RV benchmark (post-blind):** **`{n23_div}/{n23_matched}`** diverted from Bucket 1 (`{n23_bc.get(BUCKET_ECLIPSING_EW_EA, 0)}` EW/EA/EB + `{n23_bc.get(BUCKET_FP_FLAT_BLEND, 0)}` FP/blend; sole survivor {n23_surv_ids})
 - **Full bilingual report:** [`reports/c011_final_report.md`](reports/c011_final_report.md)
 - **Offline unit tests:** `pytest c011_gaia_compact_companions/tests -q`
 """

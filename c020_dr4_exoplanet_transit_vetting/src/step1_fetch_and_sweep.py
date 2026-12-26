@@ -51,8 +51,8 @@ from dr4_exo_math import (
     classify_bright_halo_contamination,
     classify_vsx_provenance,
     gaia_tref_tcb_to_bjd_tdb,
+    hmjd_utc_to_bjd_tdb,
     is_self_match_dr3_neighbor,
-    mjd_to_bjd_tdb,
     propagate_ra_dec,
     resolve_host_stellar_radius,
     sanitize_json,
@@ -592,8 +592,8 @@ def _load_and_align_ztf_bjd(sid: str, ra_deg: float, dec_deg: float) -> tuple[np
     for fc, meds in band_meds.items():
         if len(meds) >= 2:
             max_off = max(max_off, float(max(meds) - min(meds)))
-    mjd_all = np.concatenate(t_parts)
-    bjd_all = mjd_to_bjd_tdb(mjd_all, ra_deg, dec_deg)
+    hmjd_all = np.concatenate(t_parts)
+    bjd_all = hmjd_utc_to_bjd_tdb(hmjd_all, ra_deg, dec_deg)
     return (
         bjd_all,
         np.concatenate(y_parts),
@@ -996,6 +996,7 @@ def main() -> None:
     df_ap = _fetch_irsa_astrophys_params(df_src[["source_id"]])
     merged = _attach_stellar_radii(merged, df_ap)
     merged["in_dr4_vari_eb"] = merged["source_id"].isin(eb_sids)
+    merged["ztf_time_scale"] = "SNAD_HMJD_UTC_MID_TO_BJD_TDB"
     merged["n_ztf_tot"] = pd.to_numeric(merged["n_ztf_tot"], errors="coerce").fillna(0).astype(int)
     assert len(merged) == len(df_src)
     assert merged["source_id"].nunique() == len(df_src)
@@ -1007,6 +1008,7 @@ def main() -> None:
         "n_ztf_reused_local": int(reused),
         "n_ztf_downloaded": int(n_ok),
         "n_ztf_download_errors": int(n_err),
+        "ztf_time_scale": "SNAD_HMJD_UTC_MID_TO_BJD_TDB",
         "n_ztf_ge40_epochs": int((merged["n_ztf_tot"] >= 40).sum()),
         "n_halo_contaminated": int((merged["halo_class"].fillna("CLEAN") != "CLEAN").sum()),
         "n_dr4_vari_eb_overlap": int(merged["in_dr4_vari_eb"].sum()),

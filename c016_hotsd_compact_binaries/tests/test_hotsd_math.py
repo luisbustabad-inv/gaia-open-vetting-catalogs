@@ -318,6 +318,20 @@ def test_gmode_slow_rotator_routes_cleanly() -> None:
     assert fb == BUCKET_SDBV_PULSATOR_OR_ROT and bc == "BLIND_ROTATOR_OR_COMPOSITE_COMPANION"
 
 
+def test_hmjd_utc_to_bjd_tdb_c016() -> None:
+    from astropy.coordinates import EarthLocation, SkyCoord
+    from astropy.time import Time
+    import astropy.units as u
+    from hotsd_math import hmjd_utc_to_bjd_tdb
+    ra, dec, mjd_obs = 290.0, 44.0, 59050.3
+    loc = EarthLocation.of_site("Palomar")
+    sc = SkyCoord(ra=ra * u.deg, dec=dec * u.deg, frame="icrs")
+    tm = Time(mjd_obs, format="mjd", scale="utc", location=loc)
+    bjd_true = float((tm.tdb + tm.light_travel_time(sc, kind="barycentric")).jd)
+    hmjd_snad = mjd_obs + float(tm.light_travel_time(sc, kind="heliocentric").to_value(u.day))
+    assert abs(hmjd_utc_to_bjd_tdb(hmjd_snad, ra, dec) - bjd_true) * 86400.0 < 0.01
+
+
 def test_grazing_equal_eclipse_plus_ellipsoidal_promotes_to_sdb_wd() -> None:
     """A grazing sub-8.4h eclipser with strong cos(2 phi) promotes to ULTRACOMPACT_SDB_WD."""
     row = {

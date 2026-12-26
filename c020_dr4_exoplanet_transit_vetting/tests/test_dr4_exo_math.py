@@ -440,15 +440,34 @@ def test_stellar_and_companion_radius_math():
     assert rp_s > 2.50 and reg_s == "STELLAR_EB_GT_2P5RJ"
 
 
+def test_hmjd_utc_to_bjd_tdb_eliminates_roemer_double_count():
+    from astropy.coordinates import SkyCoord
+    import astropy.units as u
+    from astropy.time import Time
+
+    ra, dec, mjd_obs = 210.0, 32.0, 58800.3
+    sc = SkyCoord(ra=ra * u.deg, dec=dec * u.deg, frame="icrs")
+    tm = Time(mjd_obs, format="mjd", scale="utc", location=dm.PALOMAR_LOC)
+    ltt_h = float(tm.light_travel_time(sc, kind="heliocentric").to_value(u.day))
+    hmjd_snad = mjd_obs + ltt_h
+    bjd_true = dm.mjd_to_bjd_tdb(mjd_obs, ra, dec)
+    bjd_fixed = dm.hmjd_utc_to_bjd_tdb(hmjd_snad, ra, dec)
+    assert abs(bjd_fixed - bjd_true) * 86400.0 < 0.01
+    # Verify vector input matches scalar output.
+    vec = dm.hmjd_utc_to_bjd_tdb(np.array([hmjd_snad, hmjd_snad + 180.0]), ra, dec)
+    assert vec.shape == (2,) and abs(vec[0] - bjd_fixed) * 86400.0 < 1e-6
+
+
 def test_master_catalog_auditor_invariants_when_present():
     import pandas as pd
 
     root = Path(__file__).resolve().parents[1]
     master = root / "data" / "processed" / "color20_dr4_exoplanet_master.csv"
+    ledger = root / "reports" / "c020_all_9595_decisions_ledger.csv"
     summary_p = root / "reports" / "c020_phase2_summary.json"
-    if not (master.exists() and summary_p.exists()):
-        pytest.skip("Master CSV/summary not present in minimal test archive")
-    df = pd.read_csv(master, dtype={"source_id": str, "gaia_candidate_id": str}, keep_default_na=False, na_values=dm.SAFE_NA_VALUES)
+    src_csv = master if master.exists() else ledger
+    assert src_csv.exists() and summary_p.exists(), "Missing c020 decisions ledger or summary!"
+    df = pd.read_csv(src_csv, dtype={"source_id": str, "gaia_candidate_id": str}, keep_default_na=False, na_values=dm.SAFE_NA_VALUES)
     p2 = json.loads(summary_p.read_text(encoding="utf-8"))
     assert len(df) == 9595
     assert df["source_id"].nunique() == 9581

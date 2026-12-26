@@ -23,6 +23,9 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from astropy.coordinates import EarthLocation, SkyCoord
+from astropy.time import Time
+import astropy.units as u
 from astropy.timeseries import BoxLeastSquares, LombScargle
 from scipy.fft import rfft as scipy_rfft, rfftfreq as scipy_rfftfreq
 
@@ -31,6 +34,41 @@ J2000_EPOCH_MJD = 51544.5
 DAYS_PER_JULIAN_YEAR = 365.25
 SIDEREAL_FREQ_INV_DAY = 1.002737909350795
 SYNODIC_MONTH_D = 29.530588
+PALOMAR_LOC = EarthLocation.of_site("Palomar")
+
+# Unified CODATA/IAU SI physical constants for circular Peters (1964) GW merger timescale.
+_G_SI = 6.67430e-11
+_C_SI = 2.99792458e8
+_MSUN_KG = 1.98840987e30
+_SEC_PER_DAY = 86400.0
+_SEC_PER_MYR = 1.0e6 * 365.25 * _SEC_PER_DAY
+_A1_M = (_G_SI * _MSUN_KG * (_SEC_PER_DAY ** 2) / (4.0 * math.pi * math.pi)) ** (1.0 / 3.0)
+PETERS_GW_PREFACTOR_MYR = float((5.0 * (_C_SI ** 5) * (_A1_M ** 4)) / (256.0 * (_G_SI ** 3) * (_MSUN_KG ** 3) * _SEC_PER_MYR))
+
+
+def hmjd_utc_to_bjd_tdb(hmjd_utc: Any, ra_deg: float, dec_deg: float) -> Any:
+    """Convert SNAD mid-exposure HMJD_UTC (``HJD_UTC - 2400000.5``) to exact ``BJD_TDB``.
+
+    Trap #21: SNAD ZTF API ``"mjd"`` values already include the heliocentric Roemer light-travel
+    time; calling observatory ``mjd_to_bjd_tdb`` directly double-counts up to ``+-8.3 min``.
+    """
+    was_scalar = np.ndim(hmjd_utc) == 0
+    arr = np.atleast_1d(np.asarray(hmjd_utc, dtype=np.float64))
+    if arr.size == 0 or not (math.isfinite(ra_deg) and math.isfinite(dec_deg)):
+        return float("nan") if was_scalar else np.full_like(arr, np.nan)
+    ok = np.isfinite(arr)
+    out = np.full(arr.shape, np.nan, dtype=np.float64)
+    if not np.any(ok):
+        return float("nan") if was_scalar else out
+    sc = SkyCoord(ra=float(ra_deg) * u.deg, dec=float(dec_deg) * u.deg, frame="icrs")
+    tm_approx = Time(arr[ok], format="mjd", scale="utc", location=PALOMAR_LOC)
+    ltt_helio0 = tm_approx.light_travel_time(sc, kind="heliocentric").to_value(u.day)
+    tm_obs0 = Time(arr[ok] - ltt_helio0, format="mjd", scale="utc", location=PALOMAR_LOC)
+    ltt_helio1 = tm_obs0.light_travel_time(sc, kind="heliocentric").to_value(u.day)
+    tm_obs = Time(arr[ok] - ltt_helio1, format="mjd", scale="utc", location=PALOMAR_LOC)
+    ltt_bary = tm_obs.light_travel_time(sc, kind="barycentric").to_value(u.day)
+    out[ok] = tm_obs.tdb.jd + ltt_bary
+    return float(out[0]) if was_scalar else out
 
 SAFE_NA_VALUES = ["", "#N/A", "NULL", "null", "NaN", "nan", "-NaN", "-nan", "inf", "-inf"]
 
@@ -199,8 +237,7 @@ def compute_gw_merger_myr(p_orb_d: float, m1_msun: float, m2_msun: float = 0.50)
     if not (math.isfinite(p_d) and p_d > 0.0 and math.isfinite(m1) and m1 > 0.0 and math.isfinite(m2) and m2 > 0.0):
         return float("nan")
     m1_c = min(max(m1, 0.20), 1.38)
-    p_hr = p_d * 24.0
-    t_myr = 47925.0 * (((m1_c + m2) ** (1.0 / 3.0)) / (m1_c * m2)) * ((p_hr / 24.0) ** (8.0 / 3.0))
+    t_myr = PETERS_GW_PREFACTOR_MYR * (((m1_c + m2) ** (1.0 / 3.0)) / (m1_c * m2)) * (p_d ** (8.0 / 3.0))
     return float(t_myr)
 
 
@@ -1298,10 +1335,9 @@ def compute_longp_permutation_fap(
     nights_all = np.floor(t_a).astype(np.int64)
     u_nights_all = np.unique(nights_all)
     n_d4_nights = int(len(np.unique(nights_all[dip4]))) if np.any(dip4) else 0
-    if len(u_nights_all) < 3 or n_d4_nights < 3:
-        return 0.0, 0
-
-    k_dip = min(n_d4_nights, 15, len(u_nights_all))
+    k_dip = min(max(n_d4_nights, int(n_nights_obs) if math.isfinite(float(n_nights_obs)) else 0), 15, len(u_nights_all))
+    if len(t_a) < 25 or len(u_nights_all) < 10 or k_dip < 3:
+        return float("nan"), -1
     night_to_idx: dict[int, np.ndarray] = {}
     order = np.argsort(nights_all, kind="mergesort")
     ns_s = nights_all[order]
