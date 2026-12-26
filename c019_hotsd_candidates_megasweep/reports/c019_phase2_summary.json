@@ -8,17 +8,17 @@
   "n_physical_wide_companions": 4680,
   "n_bprp0_gspphot": 13487,
   "bucket_counts": {
-    "ULTRACOMPACT_SDB_WD_GW_CANDIDATE": 2,
-    "HW_VIR_ECLIPSER_OR_REFLECTION_BINARY": 241,
+    "ULTRACOMPACT_SDB_WD_GW_CANDIDATE": 3,
+    "HW_VIR_ECLIPSER_OR_REFLECTION_BINARY": 242,
     "SDBV_PULSATOR_OR_PERIODIC_ROTATOR": 146,
-    "CONTAMINANT_CV_OUTBURSTER_ALIAS_OR_BLEND": 4805,
+    "CONTAMINANT_CV_OUTBURSTER_ALIAS_OR_BLEND": 4803,
     "QUIET_OR_LOW_ZTF_HOTSD_CANDIDATE": 21761
   },
   "blind_bucket_counts": {
     "ULTRACOMPACT_SDB_WD_GW_CANDIDATE": 3,
-    "HW_VIR_ECLIPSER_OR_REFLECTION_BINARY": 253,
+    "HW_VIR_ECLIPSER_OR_REFLECTION_BINARY": 254,
     "SDBV_PULSATOR_OR_PERIODIC_ROTATOR": 148,
-    "CONTAMINANT_CV_OUTBURSTER_ALIAS_OR_BLEND": 4790,
+    "CONTAMINANT_CV_OUTBURSTER_ALIAS_OR_BLEND": 4789,
     "QUIET_OR_LOW_ZTF_HOTSD_CANDIDATE": 21761
   },
   "class_counts": {
@@ -34,18 +34,18 @@
     "BLIND_FP_FLAT_CORE": 61,
     "BLIND_HW_VIR_SUBDAY_ECLIPSER": 60,
     "BLIND_FP_INVERTED_BOX_OR_DITHER_DROPOUT": 55,
-    "BLIND_FP_DIURNAL_BEAT_ALIAS": 29,
     "BLIND_FP_LUNAR_BEAT_FOREST": 28,
+    "BLIND_FP_DIURNAL_BEAT_ALIAS": 28,
     "BLIND_SDBV_GMODE_CAND": 24,
     "BLIND_NON_HOTSD_LUMINOUS_STAR": 20,
     "BLIND_FP_OID_OFFSET": 18,
     "BLIND_ELLIPSOIDAL_OR_ECLIPSER_2X": 14,
     "BLIND_FP_CHANCE_DIP_ALIGNMENT": 12,
-    "BLIND_LONGP_DETACHED_ECLIPSER": 10,
+    "BLIND_LONGP_DETACHED_ECLIPSER": 11,
     "KNOWN_VSX_CLASSICAL_NONBINARY_VARIABLE": 8,
-    "KNOWN_VSX_CV_OR_AMCVN_CONTAMINANT": 7,
+    "KNOWN_VSX_CV_OR_AMCVN_CONTAMINANT": 6,
     "BLIND_SDBV_PMODE_PULSATOR": 5,
-    "BLIND_ULTRACOMPACT_SDB_WD": 2
+    "BLIND_ULTRACOMPACT_SDB_WD": 3
   },
   "blind_class_counts": {
     "BLIND_QUIET_HOTSD_CAND": 20419,
@@ -60,40 +60,42 @@
     "BLIND_HW_VIR_SUBDAY_ECLIPSER": 63,
     "BLIND_FP_FLAT_CORE": 61,
     "BLIND_FP_INVERTED_BOX_OR_DITHER_DROPOUT": 55,
-    "BLIND_FP_DIURNAL_BEAT_ALIAS": 29,
     "BLIND_FP_LUNAR_BEAT_FOREST": 28,
+    "BLIND_FP_DIURNAL_BEAT_ALIAS": 28,
     "BLIND_SDBV_GMODE_CAND": 25,
     "BLIND_NON_HOTSD_LUMINOUS_STAR": 20,
     "BLIND_FP_OID_OFFSET": 18,
     "BLIND_ELLIPSOIDAL_OR_ECLIPSER_2X": 14,
     "BLIND_FP_CHANCE_DIP_ALIGNMENT": 12,
-    "BLIND_LONGP_DETACHED_ECLIPSER": 10,
+    "BLIND_LONGP_DETACHED_ECLIPSER": 11,
     "BLIND_SDBV_PMODE_PULSATOR": 5,
     "BLIND_ULTRACOMPACT_SDB_WD": 3
   },
-  "n_clean_discoveries": 389,
-  "n_clean_not_in_vsx": 248,
+  "n_clean_discoveries": 391,
+  "n_clean_not_in_vsx": 249,
   "n_clean_gaia_auto": 71,
-  "n_clean_vsx_independent": 70,
-  "n_clean_absent_from_indep_vsx": 319,
-  "n_vsx_cv_hygiene_moved": 7,
+  "n_clean_vsx_independent": 71,
+  "n_clean_absent_from_indep_vsx": 320,
+  "n_clean_low_plx_snr_no_mg": 125,
+  "n_vsx_indep_in_blind_clean_before_hygiene": 85,
+  "n_vsx_cv_hygiene_moved": 6,
   "n_vsx_classical_hygiene_moved": 8,
-  "n_orb_aliases_resolved": 64,
-  "n_sub_bls_submultiples_resolved": 78,
-  "n_sub_bls_doubled_2x": 89,
+  "n_orb_aliases_resolved": 2477,
+  "n_sub_bls_submultiples_resolved": 123,
+  "n_sub_bls_doubled_2x": 46,
   "n_sub_bls_alias_tiebroken": 2,
   "n_long_bls_submultiples_resolved": 112,
-  "n_puls_band_edge_blanked": 25332,
-  "n_trap18_sparse_tested": 22,
-  "n_trap18_ng5plus_tested": 6,
+  "n_puls_band_edge_blanked": 0,
+  "n_trap18_sparse_tested": 24,
+  "n_trap18_ng5plus_tested": 8,
   "n_trap18_ng5plus_rejected": 0,
   "n_trap18_chance_dip_rejected": 12,
-  "trap18_median_perm_fap": 0.043,
-  "n_gw_b1_total": 2,
-  "n_gw_b1_lt_hubble": 2,
+  "trap18_median_perm_fap": 0.023,
+  "n_gw_b1_total": 3,
+  "n_gw_b1_lt_hubble": 1,
   "n_trap17_rejected": 55,
   "n_trap14_15_lunar_rejected": 28,
-  "n_oob_beat_rejected": 29,
+  "n_oob_beat_rejected": 28,
   "n_flat_core_rejected": 61,
   "n_cv_outburst_rejected": 230,
   "n_non_hotsd_luminous_rejected": 20,
@@ -113,17 +115,17 @@
     "vsx_classical_nonbin_in_final_clean": 0,
     "blind_b12_periods": {
       "compared": 77,
-      "exact_1x": 63,
+      "exact_1x": 64,
       "half_0p5x": 8,
       "double_2x": 1,
-      "other": 5
+      "other": 4
     },
     "final_b12_periods": {
-      "compared": 65,
-      "exact_1x": 54,
+      "compared": 66,
+      "exact_1x": 56,
       "half_0p5x": 8,
       "double_2x": 1,
-      "other": 2
+      "other": 1
     }
   },
   "top_ultracompact_b1": [
@@ -144,13 +146,34 @@
       "vsx_provenance": "VSX_GAIA_AUTO",
       "vsx_name": "Gaia DR3 4470568614447387776",
       "vsx_type": "E",
-      "vsx_period_min": 17986.32
+      "vsx_period_min": 17986.32,
+      "gw_evolution_regime": "DETACHED_HYPOTHESIS"
+    },
+    {
+      "source_id": "1988156068027106304",
+      "period_min": 28.56,
+      "tau_gw_sdbwd_hyp_myr": null,
+      "tau_gw_myr": null,
+      "lisa_fgw_mhz": 1.167,
+      "gmag": 19.24,
+      "mg_abs": null,
+      "mg_abs_point_est": 5.19,
+      "plx_snr": 0.7,
+      "bprp0": 0.047,
+      "bprp0_source": "UNCORRECTED_LOW_LAT",
+      "amp_mag": 0.059,
+      "lono_score": 99.0,
+      "vsx_provenance": "VSX_INDEPENDENT",
+      "vsx_name": "ZTF J2228+4949",
+      "vsx_type": "IBWD",
+      "vsx_period_min": 28.56,
+      "gw_evolution_regime": "MASS_TRANSFERRING_IBWD_NO_DETACHED_TAU_GW"
     },
     {
       "source_id": "393168831058833536",
       "period_min": 108.72,
-      "tau_gw_sdbwd_hyp_myr": 186.79,
-      "tau_gw_myr": 186.79,
+      "tau_gw_sdbwd_hyp_myr": null,
+      "tau_gw_myr": null,
       "lisa_fgw_mhz": 0.307,
       "gmag": 15.06,
       "mg_abs": 4.19,
@@ -163,7 +186,8 @@
       "vsx_provenance": "VSX_INDEPENDENT",
       "vsx_name": "NADA-V123",
       "vsx_type": "IBWD:",
-      "vsx_period_min": 54.36
+      "vsx_period_min": 54.36,
+      "gw_evolution_regime": "MASS_TRANSFERRING_IBWD_NO_DETACHED_TAU_GW"
     }
   ],
   "audit_spotchecks": {
@@ -207,7 +231,7 @@
       "blind_bucket": "ULTRACOMPACT_SDB_WD_GW_CANDIDATE",
       "final_bucket": "ULTRACOMPACT_SDB_WD_GW_CANDIDATE",
       "final_class": "BLIND_ULTRACOMPACT_SDB_WD",
-      "tau_gw_myr": 186.7877832228303
+      "tau_gw_myr": null
     },
     "PTF_J0533": {
       "source_id": "3223663226718611328",
@@ -233,8 +257,8 @@
       "sub_bls_period_d": 0.019833151461811444,
       "primary_period_d": 0.01983315035368686,
       "blind_bucket": "ULTRACOMPACT_SDB_WD_GW_CANDIDATE",
-      "final_bucket": "CONTAMINANT_CV_OUTBURSTER_ALIAS_OR_BLEND",
-      "final_class": "KNOWN_VSX_CV_OR_AMCVN_CONTAMINANT",
+      "final_bucket": "ULTRACOMPACT_SDB_WD_GW_CANDIDATE",
+      "final_class": "BLIND_ULTRACOMPACT_SDB_WD",
       "tau_gw_myr": null
     },
     "4470568614447387776": {
@@ -294,5 +318,5 @@
       "tau_gw_myr": null
     }
   },
-  "elapsed_sec": 152.0
+  "elapsed_sec": 161.2
 }

@@ -1,0 +1,481 @@
+{
+  "catalog_id": "c021",
+  "catalog_name": "Gaia DR4 Black Hole Candidate Orbits Multi-Survey Audit",
+  "version": "1.0",
+  "total_rows": 126,
+  "unique_source_ids": 126,
+  "prior_series_overlap_count": 5,
+  "new_unique_stars": 121,
+  "prior_series_overlaps": [
+    {
+      "source_id": "482419939396318208",
+      "gaia_black_hole_name": "Gaia-BH6",
+      "gaia_black_hole_candidate_id": "Gaia-BHOI-006",
+      "confidence_level": 1,
+      "series": "c019",
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED"
+    },
+    {
+      "source_id": "2027584142692981504",
+      "gaia_black_hole_name": "",
+      "gaia_black_hole_candidate_id": "Gaia-BHOI-044",
+      "confidence_level": 2,
+      "series": "c017",
+      "final_bucket": "LUMINOUS_HOST_GLARE_OR_MASS_GAP_NEEDING_SPECTRA"
+    },
+    {
+      "source_id": "2008602689332951808",
+      "gaia_black_hole_name": "",
+      "gaia_black_hole_candidate_id": "Gaia-BHOI-041",
+      "confidence_level": 2,
+      "series": "c017",
+      "final_bucket": "LUMINOUS_HOST_GLARE_OR_MASS_GAP_NEEDING_SPECTRA"
+    },
+    {
+      "source_id": "442992311418593664",
+      "gaia_black_hole_name": "",
+      "gaia_black_hole_candidate_id": "Gaia-BHOI-082",
+      "confidence_level": 3,
+      "series": "c017",
+      "final_bucket": "GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT"
+    },
+    {
+      "source_id": "2170359438392059776",
+      "gaia_black_hole_name": "",
+      "gaia_black_hole_candidate_id": "Gaia-BHOI-058",
+      "confidence_level": 3,
+      "series": "c017",
+      "final_bucket": "GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT"
+    }
+  ],
+  "bucket_counts": {
+    "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED": 12,
+    "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED": 18,
+    "LUMINOUS_HOST_GLARE_OR_MASS_GAP_NEEDING_SPECTRA": 12,
+    "LPV_PHOTOCENTER_JITTER_EB_OR_TRIPLE_IMPOSTOR": 12,
+    "GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT": 72
+  },
+  "level_by_bucket": {
+    "level_1": {
+      "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED": 12,
+      "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED": 13,
+      "LUMINOUS_HOST_GLARE_OR_MASS_GAP_NEEDING_SPECTRA": 0,
+      "LPV_PHOTOCENTER_JITTER_EB_OR_TRIPLE_IMPOSTOR": 1,
+      "GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT": 0
+    },
+    "level_2": {
+      "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED": 0,
+      "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED": 5,
+      "LUMINOUS_HOST_GLARE_OR_MASS_GAP_NEEDING_SPECTRA": 12,
+      "LPV_PHOTOCENTER_JITTER_EB_OR_TRIPLE_IMPOSTOR": 11,
+      "GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT": 1
+    },
+    "level_3": {
+      "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED": 0,
+      "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED": 0,
+      "LUMINOUS_HOST_GLARE_OR_MASS_GAP_NEEDING_SPECTRA": 0,
+      "LPV_PHOTOCENTER_JITTER_EB_OR_TRIPLE_IMPOSTOR": 0,
+      "GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT": 71
+    }
+  },
+  "sub_class_counts": {
+    "GAIA_REFUTED_BAD_BOOTSTRAP": 41,
+    "CLEAN_DORMANT_BH_CANDIDATE": 24,
+    "GAIA_REFUTED_INCONSISTENT_WITH_RV": 16,
+    "LPV_PHOTOCENTER_JITTER_IMPOSTOR": 11,
+    "LUMINOUS_GIANT_SUPERGIANT_GLARE_AMBIGUOUS": 8,
+    "GAIA_REFUTED_ECLIPSING": 5,
+    "PUBLISHED_BENCHMARK_DORMANT_BH": 3,
+    "UNCONSTRAINED_MASS_M2_NAN": 3,
+    "GAIA_REFUTED_NO_ASTROMETRIC_SIGNAL": 3,
+    "GAIA_REFUTED_TOO_LARGE_SCAN_ANGLE_SIGNAL": 3,
+    "EXOTIC_HOT_SUBDWARF_HOST_BH_CANDIDATE": 2,
+    "EXOTIC_WHITE_DWARF_HOST_BH_CANDIDATE": 1,
+    "CLEAN_MASS_GAP_NS_OR_LIGHT_BH_CANDIDATE": 1,
+    "ECLIPSING_BINARY_OR_TRIPLE_IMPOSTOR": 1,
+    "EXTREME_ECC_LOW_SIG_ARTIFACT": 1,
+    "GAIA_REFUTED_REFUTED_IN_LITERATURE": 1,
+    "GAIA_REFUTED_LUMINOUS_COMPANION": 1,
+    "GAIA_REFUTED_IMPLAUSIBLY_LARGE_ECCENTRICITY": 1
+  },
+  "host_type_counts": {
+    "MAIN_SEQUENCE": 75,
+    "SUPERGIANT_OR_BRIGHT_GIANT": 31,
+    "RED_GIANT_OR_SUBGIANT": 17,
+    "HOT_SUBDWARF": 2,
+    "WHITE_DWARF": 1
+  },
+  "trap20_unrefuted_audit": {
+    "unrefuted_total": 55,
+    "unrefuted_level1": 26,
+    "unrefuted_level2": 29,
+    "unrefuted_clean_bh_b1_b2": 30,
+    "unrefuted_glare_or_mass_gap_b3": 12,
+    "unrefuted_lpv_eb_triple_impostors_b4": 12,
+    "unrefuted_spurious_moved_to_b5": 1,
+    "unrefuted_note_lpv_total": 8,
+    "unrefuted_neo_ir_lpv_flagged": 4,
+    "unrefuted_fails_glare_veto": 17,
+    "unrefuted_m2_lower_nan": 5,
+    "unrefuted_mass_gap_1p4_to_3p0": 2,
+    "clean_b1_b2_rules_out_single_ms": 27,
+    "clean_b1_b2_rules_out_inner_ms_ms_triple": 26
+  },
+  "benchmark_refuted_level3": {
+    "total_refuted": 71,
+    "refuted_with_independent_impostor_flag": 17,
+    "refuted_reason_counts": {
+      "bad bootstrap": 41,
+      "inconsistent with RV": 16,
+      "eclipsing": 5,
+      "no astrometric signal": 3,
+      "too large scan angle signal": 3,
+      "refuted in literature": 1,
+      "luminous companion": 1,
+      "implausibly large eccentricity": 1
+    }
+  },
+  "survey_coverage": {
+    "neowise_with_visits": 106,
+    "neowise_total_frames": 55233,
+    "ztf_visible_dec_gt_m28": 76,
+    "ztf_with_ge40_epochs": 63,
+    "ztf_saturated_bright_lt_12p5": 41,
+    "min_nearest_dr3_nbr_arcsec": 1.3713423079466953,
+    "vsx_provenance_counts": {
+      "NOT_IN_VSX": 101,
+      "VSX_INDEPENDENT": 22,
+      "VSX_GAIA_AUTO": 3
+    },
+    "dr4_companion_table_hits": {
+      "in_vari_summary": 0,
+      "in_vari_classifier": 52,
+      "in_vari_lpv": 15,
+      "in_vari_eb": 1,
+      "in_vari_compact_companion": 0,
+      "in_nss_multiple_orbits": 1,
+      "in_nss_vim_fl": 0
+    },
+    "download_errors": {
+      "neowise_errors": 0,
+      "ztf_errors": 0,
+      "vsx_errors": 0,
+      "allwise_errors": 0
+    },
+    "utf8_mojibake_repaired_rows": 3
+  },
+  "gaia_bh_level1_audit": [
+    {
+      "name": "Gaia-BH1",
+      "source_id": "4373465352415301632",
+      "solution_type": "AstroSpectroSB1",
+      "host_type": "MAIN_SEQUENCE",
+      "period_d": 185.4246044954436,
+      "m2_msun": 8.687158,
+      "m2_lower_msun": 8.487028,
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "sub_class": "PUBLISHED_BENCHMARK_DORMANT_BH",
+      "evidence_tags": ""
+    },
+    {
+      "name": "Gaia-BH10",
+      "source_id": "2047645660063606144",
+      "solution_type": "Orbital",
+      "host_type": "HOT_SUBDWARF",
+      "period_d": 1820.0839560858333,
+      "m2_msun": 8.876704,
+      "m2_lower_msun": 7.37992,
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "sub_class": "EXOTIC_HOT_SUBDWARF_HOST_BH_CANDIDATE",
+      "evidence_tags": ""
+    },
+    {
+      "name": "Gaia-BH11",
+      "source_id": "2078568806098099840",
+      "solution_type": "Orbital",
+      "host_type": "MAIN_SEQUENCE",
+      "period_d": 164.12983127361832,
+      "m2_msun": 7.8688455,
+      "m2_lower_msun": 6.9495482,
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
+      "evidence_tags": ""
+    },
+    {
+      "name": "Gaia-BH12",
+      "source_id": "2898663433685425024",
+      "solution_type": "AstroSpectroSB1",
+      "host_type": "MAIN_SEQUENCE",
+      "period_d": 1790.2544066225535,
+      "m2_msun": 9.395685,
+      "m2_lower_msun": 8.981961,
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
+      "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
+    },
+    {
+      "name": "Gaia-BH13",
+      "source_id": "3454703849879783936",
+      "solution_type": "Orbital",
+      "host_type": "MAIN_SEQUENCE",
+      "period_d": 1147.3541687514355,
+      "m2_msun": 6.029874,
+      "m2_lower_msun": 4.932496,
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
+      "evidence_tags": ""
+    },
+    {
+      "name": "Gaia-BH14",
+      "source_id": "4103755493819511168",
+      "solution_type": "Orbital",
+      "host_type": "MAIN_SEQUENCE",
+      "period_d": 1236.9768570943604,
+      "m2_msun": 9.742747,
+      "m2_lower_msun": 9.016259,
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
+      "evidence_tags": ""
+    },
+    {
+      "name": "Gaia-BH15",
+      "source_id": "4144158418573343744",
+      "solution_type": "AstroSpectroSB1",
+      "host_type": "SUPERGIANT_OR_BRIGHT_GIANT",
+      "period_d": 2620.748263834227,
+      "m2_msun": 37.395386,
+      "m2_lower_msun": 35.678238,
+      "final_bucket": "LPV_PHOTOCENTER_JITTER_EB_OR_TRIPLE_IMPOSTOR",
+      "sub_class": "LPV_PHOTOCENTER_JITTER_IMPOSTOR",
+      "evidence_tags": "NOTE_LPV,DR4_VARI_LPV,DR4_ML_LPV"
+    },
+    {
+      "name": "Gaia-BH16",
+      "source_id": "4235627310590648832",
+      "solution_type": "Orbital",
+      "host_type": "MAIN_SEQUENCE",
+      "period_d": 925.4770915253154,
+      "m2_msun": 7.588092,
+      "m2_lower_msun": 6.705308,
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
+      "evidence_tags": ""
+    },
+    {
+      "name": "Gaia-BH17",
+      "source_id": "4306674419080509312",
+      "solution_type": "AstroSpectroSB1",
+      "host_type": "MAIN_SEQUENCE",
+      "period_d": 21.64912150625777,
+      "m2_msun": 7.8150897,
+      "m2_lower_msun": 6.5231714,
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
+      "evidence_tags": ""
+    },
+    {
+      "name": "Gaia-BH18",
+      "source_id": "4631221011454900864",
+      "solution_type": "Orbital",
+      "host_type": "MAIN_SEQUENCE",
+      "period_d": 1901.8238849518546,
+      "m2_msun": 17.23105,
+      "m2_lower_msun": 16.54885,
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
+      "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
+    },
+    {
+      "name": "Gaia-BH19",
+      "source_id": "4649839827835173120",
+      "solution_type": "Orbital",
+      "host_type": "MAIN_SEQUENCE",
+      "period_d": 621.985024183446,
+      "m2_msun": 7.0453653,
+      "m2_lower_msun": 6.3846383,
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
+      "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
+    },
+    {
+      "name": "Gaia-BH2",
+      "source_id": "5870569352746779008",
+      "solution_type": "AstroSpectroSB1",
+      "host_type": "RED_GIANT_OR_SUBGIANT",
+      "period_d": 1276.854336727877,
+      "m2_msun": 8.894641,
+      "m2_lower_msun": 8.741115,
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "sub_class": "PUBLISHED_BENCHMARK_DORMANT_BH",
+      "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
+    },
+    {
+      "name": "Gaia-BH20",
+      "source_id": "4794771545020267136",
+      "solution_type": "Orbital",
+      "host_type": "MAIN_SEQUENCE",
+      "period_d": 585.9535159532501,
+      "m2_msun": 7.8173923,
+      "m2_lower_msun": 7.102738,
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
+      "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
+    },
+    {
+      "name": "Gaia-BH21",
+      "source_id": "4967649197068254080",
+      "solution_type": "Orbital",
+      "host_type": "WHITE_DWARF",
+      "period_d": 172.77925480730752,
+      "m2_msun": 10.23705,
+      "m2_lower_msun": 9.510256,
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "sub_class": "EXOTIC_WHITE_DWARF_HOST_BH_CANDIDATE",
+      "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
+    },
+    {
+      "name": "Gaia-BH22",
+      "source_id": "5318768172295153664",
+      "solution_type": "Orbital",
+      "host_type": "MAIN_SEQUENCE",
+      "period_d": 104.19881365015608,
+      "m2_msun": 12.14025,
+      "m2_lower_msun": 10.361019,
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
+      "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
+    },
+    {
+      "name": "Gaia-BH23",
+      "source_id": "5370984769776187008",
+      "solution_type": "Orbital",
+      "host_type": "MAIN_SEQUENCE",
+      "period_d": 2143.7522400352677,
+      "m2_msun": 7.4923944,
+      "m2_lower_msun": 5.9523835,
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
+      "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
+    },
+    {
+      "name": "Gaia-BH24",
+      "source_id": "5599968713481553664",
+      "solution_type": "Orbital",
+      "host_type": "MAIN_SEQUENCE",
+      "period_d": 2116.826869930318,
+      "m2_msun": 9.158273,
+      "m2_lower_msun": 8.028788,
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
+      "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
+    },
+    {
+      "name": "Gaia-BH25",
+      "source_id": "5842914917272391424",
+      "solution_type": "Orbital",
+      "host_type": "MAIN_SEQUENCE",
+      "period_d": 1396.828594254107,
+      "m2_msun": 7.373543,
+      "m2_lower_msun": 6.767064,
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
+      "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
+    },
+    {
+      "name": "Gaia-BH26",
+      "source_id": "6905816175086865792",
+      "solution_type": "AstroSpectroSB1",
+      "host_type": "MAIN_SEQUENCE",
+      "period_d": 1984.4368152145703,
+      "m2_msun": 8.129649,
+      "m2_lower_msun": 7.335252,
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
+      "evidence_tags": ""
+    },
+    {
+      "name": "Gaia-BH3",
+      "source_id": "4318465066420528000",
+      "solution_type": "AstroSpectroSB1",
+      "host_type": "RED_GIANT_OR_SUBGIANT",
+      "period_d": 4399.626539833355,
+      "m2_msun": 31.10715,
+      "m2_lower_msun": 30.504982,
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "sub_class": "PUBLISHED_BENCHMARK_DORMANT_BH",
+      "evidence_tags": "ZTF_SATURATED_BRIGHT_G_LT_12P5"
+    },
+    {
+      "name": "Gaia-BH4",
+      "source_id": "6081751760764752640",
+      "solution_type": "AstroSpectroSB1",
+      "host_type": "MAIN_SEQUENCE",
+      "period_d": 1.8777949251220063,
+      "m2_msun": 8.290957,
+      "m2_lower_msun": 8.014464,
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
+      "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
+    },
+    {
+      "name": "Gaia-BH5",
+      "source_id": "269409795101728128",
+      "solution_type": "Orbital",
+      "host_type": "MAIN_SEQUENCE",
+      "period_d": 1174.4639366795275,
+      "m2_msun": 12.835689,
+      "m2_lower_msun": 8.035185,
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
+      "evidence_tags": ""
+    },
+    {
+      "name": "Gaia-BH6",
+      "source_id": "482419939396318208",
+      "solution_type": "Orbital",
+      "host_type": "HOT_SUBDWARF",
+      "period_d": 2950.6809583157064,
+      "m2_msun": 9.79915,
+      "m2_lower_msun": 8.225228,
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "sub_class": "EXOTIC_HOT_SUBDWARF_HOST_BH_CANDIDATE",
+      "evidence_tags": ""
+    },
+    {
+      "name": "Gaia-BH7",
+      "source_id": "1107730481491145216",
+      "solution_type": "Orbital",
+      "host_type": "MAIN_SEQUENCE",
+      "period_d": 1821.131961715773,
+      "m2_msun": 14.3046055,
+      "m2_lower_msun": 12.7310915,
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
+      "evidence_tags": ""
+    },
+    {
+      "name": "Gaia-BH8",
+      "source_id": "1857856724589659776",
+      "solution_type": "Orbital",
+      "host_type": "MAIN_SEQUENCE",
+      "period_d": 1828.4829603380858,
+      "m2_msun": 11.008167,
+      "m2_lower_msun": 10.401339,
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
+      "evidence_tags": ""
+    },
+    {
+      "name": "Gaia-BH9",
+      "source_id": "1967933059893033472",
+      "solution_type": "Orbital",
+      "host_type": "MAIN_SEQUENCE",
+      "period_d": 1333.2603608343106,
+      "m2_msun": 10.227751,
+      "m2_lower_msun": 7.908432,
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
+      "evidence_tags": "ZTF_HALO_GAIA_WING_BLEND_6ARC"
+    }
+  ]
+}

@@ -5,11 +5,11 @@
   "orcid": "0009-0007-7015-0353",
   "license_code": "MIT",
   "license_data": "CC-BY-4.0",
-  "total_catalogs": 20,
-  "total_unit_tests": 384,
-  "unique_audited_stars": 169554,
-  "star_catalog_audits": 173840,
-  "traps_documented": 19,
+  "total_catalogs": 21,
+  "total_unit_tests": 410,
+  "unique_audited_stars": 169675,
+  "star_catalog_audits": 173966,
+  "traps_documented": 20,
   "catalogs": [
     {
       "color": 1,
@@ -263,7 +263,7 @@
       "status": "draft_ready_for_zenodo",
       "zenodo_doi": null,
       "zenodo_concept_doi": null,
-      "unit_tests": 36,
+      "unit_tests": 37,
       "readme_path": "c019_hotsd_candidates_megasweep/README.md"
     },
     {
@@ -278,6 +278,19 @@
       "zenodo_concept_doi": null,
       "unit_tests": 26,
       "readme_path": "c020_dr4_exoplanet_transit_vetting/README.md"
+    },
+    {
+      "color": 21,
+      "id": "c021",
+      "directory": "c021_dr4_bh_candidates_vetting",
+      "title": "All-Sky Multi-Survey Audit of All 126 Gaia DR4 Black Hole Candidate Orbits (bh_two_body_orbit)",
+      "version": "1.0",
+      "sample_size": 126,
+      "status": "draft_ready_for_zenodo",
+      "zenodo_doi": null,
+      "zenodo_concept_doi": null,
+      "unit_tests": 25,
+      "readme_path": "c021_dr4_bh_candidates_vetting/README.md"
     }
   ]
 }

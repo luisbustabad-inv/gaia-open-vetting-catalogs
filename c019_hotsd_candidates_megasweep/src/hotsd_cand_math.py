@@ -386,7 +386,7 @@ def _build_core_alias_intervals() -> tuple[np.ndarray, np.ndarray]:
     raw.append((0.5 - 0.015, 0.5 + 0.015))
     raw.append((0.5 * SIDEREAL_FREQ_INV_DAY - 0.015, 0.5 * SIDEREAL_FREQ_INV_DAY + 0.015))
     for k in range(1, 49):
-        tol = 0.025 if k <= 4 else 0.005
+        tol = 0.025 if k <= 4 else 0.0035
         raw.append((float(k) - tol, float(k) + tol))
         raw.append((k * SIDEREAL_FREQ_INV_DAY - tol, k * SIDEREAL_FREQ_INV_DAY + tol))
     for q in range(2, 31):
@@ -1716,7 +1716,16 @@ def classify_hotsd_cand(row: dict[str, Any]) -> tuple[str, str, str]:
     long_ng = int(_to_float(row.get("long_bls_n_nights"))) if math.isfinite(_to_float(row.get("long_bls_n_nights"))) else 0
     long_frac = _to_float(row.get("long_bls_near_dip4_frac"))
     long_d5n = int(_to_float(row.get("long_bls_n_dip5_near"))) if math.isfinite(_to_float(row.get("long_bls_n_dip5_near"))) else 0
-    long_alias = math.isfinite(long_p) and long_p > 0.0 and bool(is_extended_long_period_alias(long_p))
+    long_div_k = int(_to_float(row.get("long_bls_divisor_k"))) if math.isfinite(_to_float(row.get("long_bls_divisor_k"))) else 1
+    if math.isfinite(long_p) and long_p > 0.0:
+        if long_div_k > 1 or (
+            math.isfinite(long_lono) and long_lono >= 25.0 and long_ng >= 6 and math.isfinite(long_dep) and long_dep >= 0.30
+        ):
+            long_alias = bool(_is_diurnal_integer_alias(1.0 / long_p))
+        else:
+            long_alias = bool(is_extended_long_period_alias(long_p))
+    else:
+        long_alias = False
     sub_beats = _is_true(row.get("subday_beats_longp"))
 
     # Trap #17 dither-dropout ratio

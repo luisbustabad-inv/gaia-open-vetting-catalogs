@@ -423,18 +423,26 @@ def _compute_period_stats(sub_df: pd.DataFrame) -> dict[str, int]:
     }
 
 
-def _is_known_cv_or_amcvn(vt_s: str, plx_snr: float, mg_abs: float) -> bool:
-    """Return True for independent VSX CVs, novae, GWLIB, firm IBWD, or faint/uncertain IBWD:."""
+def _is_known_cv_or_amcvn(vt_s: str, plx_snr: float, mg_abs: float, *, is_b1_ultracompact: bool = False) -> bool:
+    """Return True for independent VSX CVs, novae, GWLIB, or non-Bucket-1 IBWD/IBWD: binaries."""
     if not vt_s:
         return False
-    if CV_TYPE_RE.search(vt_s) or IBWD_FIRM_RE.search(vt_s):
+    if CV_TYPE_RE.search(vt_s):
         return True
-    if IBWD_UNCERT_RE.search(vt_s):
-        # Preserve hot-subdwarf-luminosity uncertain IBWD: (e.g., NADA-V123 M_G=+4.19, 21.5 sigma).
-        if math.isfinite(plx_snr) and plx_snr >= 5.0 and math.isfinite(mg_abs) and 2.0 <= mg_abs <= 6.5:
+    if IBWD_FIRM_RE.search(vt_s) or IBWD_UNCERT_RE.search(vt_s):
+        # Coherent policy: genuine ultracompact interacting WD/He-star binaries (IBWD/IBWD:)
+        # passing blind Bucket 1 (ZTF J2228+4949, NADA-V123) stay in B1 with tau_GW = NaN!
+        if is_b1_ultracompact:
+            return False
+        if IBWD_UNCERT_RE.search(vt_s) and math.isfinite(plx_snr) and plx_snr >= 5.0 and math.isfinite(mg_abs) and 2.0 <= mg_abs <= 6.5:
             return False
         return True
     return False
+
+
+def _is_ibwd_mass_transferring(vt_s: str) -> bool:
+    """Return True when independent VSX classifies a binary as ``IBWD`` or ``IBWD:``."""
+    return bool(vt_s and (IBWD_FIRM_RE.search(vt_s) or IBWD_UNCERT_RE.search(vt_s)))
 
 
 def _is_known_nonbinary_classical(vt_s: str) -> bool:
@@ -622,8 +630,11 @@ def main() -> None:
     tau_gws: list[float] = []
     lisa_fgs: list[float] = []
     merges_h: list[bool] = []
+    gw_regimes: list[str] = []
+    p2x_list: list[float] = []
     n_vsx_cv_hygiene = 0
     n_vsx_classical_hygiene = 0
+    n_vsx_indep_blind_clean = 0
 
     for rec in records:
         plx = _to_f(rec.get("parallax"))
@@ -648,7 +659,8 @@ def main() -> None:
         prov = _clean_s(rec.get("vsx_provenance"))
         vt_s = _clean_s(rec.get("vsx_type"))
         if bb in clean_buckets and prov == "VSX_INDEPENDENT":
-            if _is_known_cv_or_amcvn(vt_s, psnr, mg_raw):
+            n_vsx_indep_blind_clean += 1
+            if _is_known_cv_or_amcvn(vt_s, psnr, mg_raw, is_b1_ultracompact=(bb == BUCKET_ULTRACOMPACT_SDB_WD)):
                 fb = BUCKET_CONTAMINANT_ALIAS_OR_BLEND
                 fc = "KNOWN_VSX_CV_OR_AMCVN_CONTAMINANT"
                 fr = f"VSX_CV_HYGIENE_{vt_s}"
@@ -668,6 +680,8 @@ def main() -> None:
         else:
             eng, p_d, t0_m, amp_v, sc_v = "", float("nan"), float("nan"), float("nan"), float("nan")
 
+        p2x_list.append((2.0 * p_d) if (eng == "ORB_REFL" and math.isfinite(p_d) and p_d > 0.0) else float("nan"))
+
         ra_v = _to_f(rec.get("ra"))
         dec_v = _to_f(rec.get("dec"))
         t0_b = (
@@ -676,21 +690,28 @@ def main() -> None:
             else float("nan")
         )
 
-        # STRICT GW RESTRICTION: tau_gw_myr / lisa_fgw_mhz / merges_within_hubble EXCLUSIVELY for Bucket 1!
+        # STRICT GW RESTRICTION: f_GW EXCLUSIVELY for Bucket 1; detached Peters (1964) tau_GW
+        # set to NaN / merges_within_hubble=False for mass-transferring IBWD / IBWD: binaries!
         is_b1_final = (fb == BUCKET_ULTRACOMPACT_SDB_WD) and math.isfinite(p_d) and (0.0 < p_d <= 0.14)
         is_b1_or_b2_rv = fb in (BUCKET_ULTRACOMPACT_SDB_WD, BUCKET_HW_VIR_OR_REFLECTION) and math.isfinite(p_d) and (0.0 < p_d <= 30.0)
+        is_ibwd = (prov == "VSX_INDEPENDENT") and _is_ibwd_mass_transferring(vt_s)
         if is_b1_final:
             phys = compute_sdb_wd_physics(p_d, m1_msun=0.47, m2_msun=0.55, incl_deg=60.0)
-            a_v, k1_v, tau_v, fgw_v, mh_v = (
-                phys["a_rsun"], phys["k1_pred_kms"], phys["tau_gw_myr"], phys["lisa_fgw_mhz"], bool(phys["merges_within_hubble"])
-            )
+            a_v, k1_v, fgw_v = phys["a_rsun"], phys["k1_pred_kms"], phys["lisa_fgw_mhz"]
+            if is_ibwd:
+                tau_v, mh_v = float("nan"), False
+                gw_reg = "MASS_TRANSFERRING_IBWD_NO_DETACHED_TAU_GW"
+            else:
+                tau_v, mh_v = phys["tau_gw_myr"], bool(phys["merges_within_hubble"])
+                gw_reg = "DETACHED_HYPOTHESIS"
         elif is_b1_or_b2_rv:
             m2_rv = 0.55 if bc == "BLIND_ELLIPSOIDAL_OR_ECLIPSER_2X" else 0.15
             phys_rv = compute_sdb_wd_physics(p_d, m1_msun=0.47, m2_msun=m2_rv, incl_deg=60.0)
-            a_v, k1_v, tau_v, fgw_v, mh_v = phys_rv["a_rsun"], phys_rv["k1_pred_kms"], float("nan"), float("nan"), False
+            a_v, k1_v, tau_v, fgw_v, mh_v, gw_reg = phys_rv["a_rsun"], phys_rv["k1_pred_kms"], float("nan"), float("nan"), False, ""
         else:
             a_v = k1_v = tau_v = fgw_v = float("nan")
             mh_v = False
+            gw_reg = ""
 
         ephem_engs.append(eng)
         prim_ps.append(p_d)
@@ -703,6 +724,7 @@ def main() -> None:
         tau_gws.append(tau_v)
         lisa_fgs.append(fgw_v)
         merges_h.append(mh_v)
+        gw_regimes.append(gw_reg)
 
     df_out = df_upd.copy()
     df_out["mg_abs_point_est"] = mg_raw_list
@@ -718,6 +740,7 @@ def main() -> None:
             "decision_reason": reasons,
             "primary_engine": ephem_engs,
             "primary_period_d": prim_ps,
+            "period_2x_doublewave_d": p2x_list,
             "primary_t0_mjd_utc": prim_t0_mjd,
             "primary_t0_bjd_tdb": prim_t0_bjd,
             "primary_amp_or_depth_mag": prim_amps,
@@ -728,6 +751,7 @@ def main() -> None:
             "tau_gw_myr": tau_gws,
             "lisa_fgw_mhz": lisa_fgs,
             "merges_within_hubble": merges_h,
+            "gw_evolution_regime": gw_regimes,
         },
         index=df_out.index,
     )
@@ -742,9 +766,12 @@ def main() -> None:
     for _, r in df_clean.iterrows():
         if _clean_s(r["vsx_provenance"]) == "VSX_INDEPENDENT":
             vt_s = _clean_s(r["vsx_type"])
-            assert not _is_known_cv_or_amcvn(vt_s, _to_f(r["parallax_snr"]), _to_f(r["mg_abs_point_est"])), (
-                f"Known CV leaked into df_clean: {r['source_id']} {r['vsx_name']} {vt_s}"
-            )
+            assert not _is_known_cv_or_amcvn(
+                vt_s,
+                _to_f(r["parallax_snr"]),
+                _to_f(r["mg_abs_point_est"]),
+                is_b1_ultracompact=(r["final_bucket"] == BUCKET_ULTRACOMPACT_SDB_WD),
+            ), f"Known CV leaked into df_clean: {r['source_id']} {r['vsx_name']} {vt_s}"
             assert not _is_known_nonbinary_classical(vt_s), (
                 f"Known classical non-binary leaked into df_clean: {r['source_id']} {r['vsx_name']} {vt_s}"
             )
@@ -767,10 +794,10 @@ def main() -> None:
         "source_id", "ra", "dec", "phot_g_mean_mag", "mg_abs", "mg_abs_point_est", "parallax_snr", "hotsd_locus_status",
         "bp_rp", "ebpminrp_gspphot", "bprp0", "bprp0_source", "dist_pc", "glat_deg",
         "blind_bucket", "blind_class", "final_bucket", "final_class",
-        "primary_engine", "primary_period_d", "primary_t0_mjd_utc", "primary_t0_bjd_tdb",
+        "primary_engine", "primary_period_d", "period_2x_doublewave_d", "primary_t0_mjd_utc", "primary_t0_bjd_tdb",
         "primary_amp_or_depth_mag", "primary_score", "sub_bls_divisor_k", "long_bls_perm_fap",
         "k1_pred_kms_assumed", "tau_gw_sdbwd_hyp_myr", "tau_gw_myr", "lisa_fgw_mhz",
-        "merges_within_hubble", "n_ztf_tot", "halo_class", "nearest_nbr_arcsec",
+        "merges_within_hubble", "gw_evolution_regime", "n_ztf_tot", "halo_class", "nearest_nbr_arcsec",
         "vsx_name", "vsx_type", "vsx_period_d", "vsx_provenance",
     ]
     df_clean[[c for c in rv_cols if c in df_clean.columns]].to_csv(RV_CSV, index=False)
@@ -854,12 +881,16 @@ def main() -> None:
             "vsx_name": _clean_s(r["vsx_name"]),
             "vsx_type": _clean_s(r["vsx_type"]),
             "vsx_period_min": round(float(r["vsx_period_d"]) * 1440.0, 2) if math.isfinite(_to_f(r["vsx_period_d"])) else None,
+            "gw_evolution_regime": _clean_s(r["gw_evolution_regime"]),
         }
         for _, r in df_gw.iterrows()
     ]
 
+    fap_col = pd.to_numeric(df_out["long_bls_perm_fap"], errors="coerce")
+    t18_tested_mask = fap_col.notna()
+    t18_ng_col = pd.to_numeric(df_out.loc[t18_tested_mask, "long_bls_n_nights"], errors="coerce")
     trap18_rejected = int((df_out["blind_class"] == "BLIND_FP_CHANCE_DIP_ALIGNMENT").sum())
-    trap18_median = round(float(np.median(tested_faps)), 3) if tested_faps else None
+    trap18_median = round(float(fap_col[t18_tested_mask].median()), 3) if int(t18_tested_mask.sum()) else None
 
     summary = {
         "n_total": int(n_tot),
@@ -879,17 +910,19 @@ def main() -> None:
         "n_clean_gaia_auto": n_clean_gaia_auto,
         "n_clean_vsx_independent": n_clean_indep,
         "n_clean_absent_from_indep_vsx": n_clean_not_in_vsx + n_clean_gaia_auto,
+        "n_clean_low_plx_snr_no_mg": int(df_clean["mg_abs"].isna().sum()),
+        "n_vsx_indep_in_blind_clean_before_hygiene": int(n_vsx_indep_blind_clean),
         "n_vsx_cv_hygiene_moved": int(n_vsx_cv_hygiene),
         "n_vsx_classical_hygiene_moved": int(n_vsx_classical_hygiene),
-        "n_orb_aliases_resolved": int(n_orb_alias_fixed),
-        "n_sub_bls_submultiples_resolved": int(n_sub_pk_resolved),
-        "n_sub_bls_doubled_2x": int(n_sub_dbl_2x),
-        "n_sub_bls_alias_tiebroken": int(n_sub_alias_tie),
-        "n_long_bls_submultiples_resolved": int(n_long_pk_resolved),
+        "n_orb_aliases_resolved": int(df_out["orb_alias_resolved"].astype(str).str.lower().isin(("true", "1")).sum()),
+        "n_sub_bls_submultiples_resolved": int((pd.to_numeric(df_out["sub_bls_divisor_k"], errors="coerce").fillna(1) > 1).sum()),
+        "n_sub_bls_doubled_2x": int(df_out["sub_bls_doubled_2x"].astype(str).str.lower().isin(("true", "1")).sum()),
+        "n_sub_bls_alias_tiebroken": int(df_out["sub_bls_alias_resolved"].astype(str).str.lower().isin(("true", "1")).sum()),
+        "n_long_bls_submultiples_resolved": int((pd.to_numeric(df_out["long_bls_divisor_k"], errors="coerce").fillna(1) > 1).sum()),
         "n_puls_band_edge_blanked": int(n_puls_blanked),
-        "n_trap18_sparse_tested": int(n_t18_tested),
-        "n_trap18_ng5plus_tested": int(n_t18_ng5plus_tested),
-        "n_trap18_ng5plus_rejected": int(n_t18_ng5plus_rej),
+        "n_trap18_sparse_tested": int(t18_tested_mask.sum()),
+        "n_trap18_ng5plus_tested": int((t18_ng_col >= 5).sum()),
+        "n_trap18_ng5plus_rejected": int(((fap_col > 0.05) & (pd.to_numeric(df_out["long_bls_n_nights"], errors="coerce") >= 5)).sum()),
         "n_trap18_chance_dip_rejected": trap18_rejected,
         "trap18_median_perm_fap": trap18_median,
         "n_gw_b1_total": int(len(df_gw)),

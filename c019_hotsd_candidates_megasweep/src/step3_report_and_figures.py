@@ -238,11 +238,9 @@ def make_fig2(df_clean: pd.DataFrame) -> None:
     ax1.legend(loc="lower right", frameon=True, framealpha=0.92, fontsize=7.3)
 
     # Panel B: Ultra-compact GW candidates ONLY (strictly Bucket 1; zero Bucket 2 rows!).
-    gw = df_clean[
-        (df_clean["final_bucket"] == BUCKET_ULTRACOMPACT_SDB_WD)
-        & np.isfinite(pd.to_numeric(df_clean["tau_gw_sdbwd_hyp_myr"], errors="coerce"))
-        & np.isfinite(pd.to_numeric(df_clean["lisa_fgw_mhz"], errors="coerce"))
-    ].copy()
+    gw_all = df_clean[df_clean["final_bucket"] == BUCKET_ULTRACOMPACT_SDB_WD].copy()
+    gw_det = gw_all[np.isfinite(pd.to_numeric(gw_all["tau_gw_sdbwd_hyp_myr"], errors="coerce"))].copy()
+    gw_mt = gw_all[~np.isfinite(pd.to_numeric(gw_all["tau_gw_sdbwd_hyp_myr"], errors="coerce"))].copy()
 
     # Analytical Peters (1964) reference curve for detached 0.47 + 0.55 Msun sdB+WD.
     p_grid_min = np.geomspace(15.0, 420.0, 200)
@@ -255,39 +253,54 @@ def make_fig2(df_clean: pd.DataFrame) -> None:
     fgw_g = 2000.0 / p_sec_g
     ax2.plot(fgw_g, tau_g, color="#4e79a7", linestyle="-", linewidth=1.6, alpha=0.8, label="Detached 0.47+0.55 M☉ Peters (1964)")
     ax2.axhline(13800.0, color="#333", linestyle="--", linewidth=1.2, label="Hubble time (13.8 Gyr)")
-    ax2.scatter(gw["lisa_fgw_mhz"], gw["tau_gw_sdbwd_hyp_myr"], s=230, c=C_B1, marker="*", edgecolors="black", linewidths=0.7, zorder=5, label=f"Bucket 1 GW candidates (n={len(gw)})")
+    if len(gw_det):
+        ax2.scatter(gw_det["lisa_fgw_mhz"], gw_det["tau_gw_sdbwd_hyp_myr"], s=230, c=C_B1, marker="*", edgecolors="black", linewidths=0.7, zorder=5, label=f"Detached-hyp. GW cand (n={len(gw_det)})")
+    if len(gw_mt):
+        ax2.scatter(gw_mt["lisa_fgw_mhz"], np.full(len(gw_mt), 2.5), s=150, c="#9467bd", marker="D", edgecolors="black", linewidths=0.7, zorder=5, label=f"IBWD/IBWD: (τ_GW N/A, n={len(gw_mt)})")
 
-    offsets = {
-        "4470568614447387776": ("4470568614447387776\n72.14 m · M_G=5.45 (14σ)\nτ_GW=62.6 Myr (auto 'E' 12.49 d)", (0.58, 28.0)),
-        "393168831058833536": ("NADA-V123 (3931688...)\n108.72 m · M_G=4.19 (21.5σ)\nτ_GW=186.8 Myr (VSX IBWD: 54.4 m)", (0.14, 760.0)),
+    offsets_det = {
+        "4470568614447387776": ("4470568614447387776\n72.14 m · M_G=5.45 (14σ)\nτ_GW=62.6 Myr (auto 'E' 12.49 d)", (0.52, 42.0)),
     }
-    for sid, (txt, (xt, yt)) in offsets.items():
-        r = gw[gw["source_id"] == sid]
+    for sid, (txt, (xt, yt)) in offsets_det.items():
+        r = gw_det[gw_det["source_id"] == sid]
         if len(r):
             xv, yv = float(r.iloc[0]["lisa_fgw_mhz"]), float(r.iloc[0]["tau_gw_sdbwd_hyp_myr"])
             ax2.annotate(
-                txt, xy=(xv, yv), xytext=(xt, yt), fontsize=8.0, fontweight="bold",
+                txt, xy=(xv, yv), xytext=(xt, yt), fontsize=7.8, fontweight="bold",
                 arrowprops=dict(arrowstyle="->", lw=0.95, color="#222"),
                 bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="#bbb", alpha=0.95),
+            )
+    offsets_mt = {
+        "393168831058833536": ("NADA-V123 (IBWD:, τ_GW N/A)\n108.72 m · M_G=4.19 (21.5σ)", (0.088, 18.0)),
+        "1988156068027106304": ("ZTF J2228+4949 (IBWD, τ_GW N/A)\n28.56 m · f_GW=1.167 mHz", (0.52, 10.5)),
+    }
+    for sid, (txt, (xt, yt)) in offsets_mt.items():
+        r = gw_mt[gw_mt["source_id"] == sid]
+        if len(r):
+            xv = float(r.iloc[0]["lisa_fgw_mhz"])
+            ax2.annotate(
+                txt, xy=(xv, 2.5), xytext=(xt, yt), fontsize=7.5, fontweight="bold", color="#4a235a",
+                arrowprops=dict(arrowstyle="->", lw=0.9, color="#6c3483"),
+                bbox=dict(boxstyle="round,pad=0.22", fc="#f5eef8", ec="#9467bd", alpha=0.95),
             )
 
     ax2.set_xscale("log")
     ax2.set_yscale("log")
     ax2.set_xlim(0.075, 2.3)
-    ax2.set_ylim(0.5, 2.5e4)
+    ax2.set_ylim(0.8, 2.5e4)
     ax2.set_xlabel("Gravitational-wave frequency f_GW = 2 / P_orb (mHz)")
-    ax2.set_ylabel("Hypothetical τ_GW (Myr, 0.47+0.55 M☉ detached)")
-    ax2.set_title("B. Ultra-Compact sdB+WD GW Candidates (Bucket 1 ONLY)")
-    ax2.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=7.8)
+    ax2.set_ylabel("Hypothetical τ_GW (Myr, detached 0.47+0.55 M☉)")
+    ax2.set_title("B. Ultra-Compact GW Candidates (Bucket 1 ONLY)")
+    ax2.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=7.6)
     ax2.text(
         0.03, 0.03,
-        "Strict GW scope: τ_GW = NaN for all Bucket 2–5 rows\nand for known CVs/AM CVns (ES Cet, MGAB-V248, ZTF J2228).",
-        transform=ax2.transAxes, fontsize=7.4, va="bottom",
-        bbox=dict(boxstyle="round,pad=0.25", fc="#fff8e1", ec="#d4a017", alpha=0.92),
+        "Strict GW scope: Peters (1964) τ_GW = NaN for Bucket 2–5 & mass-transferring IBWD/IBWD:.",
+        transform=ax2.transAxes, fontsize=7.3, va="bottom",
+        bbox=dict(boxstyle="round,pad=0.22", fc="#fff8e1", ec="#d4a017", alpha=0.92),
     )
 
     fig.tight_layout(rect=(0, 0, 1, 0.95))
-    fig.savefig(FIG_DIR / "fig2_period_amp_and_hyp_lisa_gw.png", dpi=170)
+    fig.savefig(FIG_DIR / "fig2_period_amp_and_ultracompact_gw.png", dpi=170)
     plt.close(fig)
 
 
@@ -483,6 +496,11 @@ def write_report_and_readme(df_clean: pd.DataFrame, summary: dict[str, Any], p1:
     n_gm = cc.get("BLIND_SDBV_GMODE_CAND", 0)
     n_rot = cc.get("BLIND_PERIODIC_ROTATOR", 0)
 
+    n_mg_miss = int(summary.get("n_clean_low_plx_snr_no_mg", 0))
+    n_hyg_tot = int(summary.get("n_vsx_cv_hygiene_moved", 0)) + int(summary.get("n_vsx_classical_hygiene_moved", 0))
+    n_vsx_b_tot = int(summary.get("n_vsx_indep_in_blind_clean_before_hygiene", 0))
+    hyg_pct = (100.0 * n_hyg_tot / max(n_vsx_b_tot, 1)) if n_vsx_b_tot else 0.0
+
     report_lines = [
         "# Color #19 — Unified 4-Engine `2 min – 30 d` Mega-Sweep of 26,955 Culpan+22 Hot Subdwarf Candidates (`v1.0`)",
         "",
@@ -495,10 +513,10 @@ def write_report_and_readme(df_clean: pd.DataFrame, summary: dict[str, Any], p1:
         "",
         f"- **Parent catalog:** Culpan et al. (2022) `J/A+A/662/A40/hotsd` (Harvard VizieR, persisted in `culpan22_hotsd_funnel.json` & `phase1_summary.json`): **`{p1['n_raw_hotsd_allsky']:,}`** all-sky unique candidates → **`{p1['n_ztf_visible_before_c016_excl']:,}`** ZTF-visible (`dec > -28°`, `G ≤ 20.0`) → **`{p1['n_excluded_c016_overlap']:,}`** overlapping Color #16 (`knownhsd`) excluded → **`{summary['n_total']:,}` strictly disjoint candidates** (`0` overlap with `c016`).",
         f"- **Gaia DR3 astrometry & `≤ 30″` neighbor cones (IRSA `TAP_UPLOAD`):** `{summary['n_total']:,} / {summary['n_total']:,}` exact 64-bit `source_id` matches (`{summary['n_halo_contaminated']:,}` blends/halos, `{summary['n_physical_wide_companions']:,}` physical wide companions, **`min_sep = 0.5718\"`**, `0` self-matches).",
-        f"- **Extinction-corrected color:** `{summary['n_bprp0_gspphot']:,}` targets carry Gaia DR3 `GSPPHOT` `E(BP-RP)` (`bprp0_source = GAIA_GSPPHOT`); uncorrected high/low Galactic latitude sources use tightened blue color gates (`≤ +0.12` / `≤ +0.22` for Buckets 2–3; `≤ +0.08` / `≤ +0.15` for Bucket 1).",
+        f"- **Extinction-corrected color & `M_G` coverage:** `{summary['n_bprp0_gspphot']:,}` targets carry Gaia DR3 `GSPPHOT` `E(BP-RP)` (`bprp0_source = GAIA_GSPPHOT`); uncorrected high/low Galactic latitude sources use tightened blue color gates (`≤ +0.12` / `≤ +0.22` for Buckets 2–3; `≤ +0.08` / `≤ +0.15` for Bucket 1). **Parallax caveat:** **`{n_mg_miss}` / `{summary['n_clean_discoveries']}`** clean discoveries have `parallax_snr < 2.0` (`mg_abs = NaN`, `CONSISTENT_LOW_PLX_SNR_RPM`), so the `2.0 ≤ M_G ≤ 7.0` absolute-magnitude cut only constrains the subset with `parallax_snr ≥ 2.0`.",
         f"- **AAVSO VSX (Harvard VizieR, J2000):** `{summary['n_total']:,} / {summary['n_total']:,}` queried with `keep_default_na=False` (Trap #13 `\"NA\"` preserved); `VSX_GAIA_AUTO` rows excluded from independent ground truth.",
         f"- **SNAD ZTF DR light curves:** `{p1['n_ztf_cached_files']:,}` cached (`{p1['n_ztf_reused_local']}` reused local + `{p1['n_ztf_downloaded']:,}` downloaded, **`{p1['n_ztf_download_errors']}` download errors**; `{p1['n_ztf_with_points']:,}` with points, **`{summary['n_ztf_ge40_epochs']:,}` with `≥ 40` epochs**).",
-        "- **Two-layer hygiene:** `blind_bucket` / `blind_class` are **100% blind to AAVSO VSX** (used strictly to score the VSX benchmark). Post-benchmark catalog hygiene removes any remaining independent VSX CVs/AM CVns and non-binary classical variables from `final_bucket`, leaving **`0` known CVs, `0` classical non-binary variables, and `0` out-of-locus `M_G` (`< 2.0` or `> 7.0`) rows** in `c019_clean_discoveries_master.csv` and `c019_rv_telescope_targets.csv`.",
+        f"- **Two-layer hygiene & residual contamination estimate:** `blind_bucket` / `blind_class` are **100% blind to AAVSO VSX** (used strictly to score the VSX benchmark). Post-benchmark catalog hygiene removes **`{n_hyg_tot}` / `{n_vsx_b_tot}` (`{hyg_pct:.1f}%`)** independent-VSX CVs/non-binary classical variables (`{summary['n_vsx_cv_hygiene_moved']}` CVs + `{summary['n_vsx_classical_hygiene_moved']}` classical). Because this step relies on existing VSX labels, **`0` known CVs/classical non-binaries applies strictly to the VSX-vetted subset** — an analogous **`~{hyg_pct:.0f}%` residual contamination** may remain among the `{summary['n_clean_absent_from_indep_vsx']:,}` unlisted candidates awaiting spectroscopy.",
         "",
         "## 2. Final 5-Bucket Classification (`N = 26,955`)",
         "",
@@ -511,30 +529,32 @@ def write_report_and_readme(df_clean: pd.DataFrame, summary: dict[str, Any], p1:
         f"| `{BUCKET_QUIET_OR_LOW_ZTF}` | **{n_b5:,}** | {100*n_b5/summary['n_total']:.2f}% |",
         "",
         f"**Total clean discoveries:** **`{summary['n_clean_discoveries']:,}`** (**`{summary['n_clean_absent_from_indep_vsx']:,}`** absent from independent AAVSO VSX: `{summary['n_clean_not_in_vsx']:,}` `NOT_IN_VSX` + `{summary['n_clean_gaia_auto']:,}` `VSX_GAIA_AUTO`).",
-        f"**Clean Bucket breakdown:** B1 `{n_b1}` ultra-compact `sdB+WD` GW candidates; B2 `{n_hw_sub}` `HW Vir`/sub-day eclipsers (`37` absent from indep. VSX) + `{n_lp}` Trap #18-vetted long-P eclipsers + `{n_2x_b2}` `2×` ellipsoidal/EBs + `{n_refl}` reflection (`P ≤ 1.0 d`); B3 `{n_pm}` rapid `sdBV_p` (`120–1650 s`) + `{n_gm}` g-mode candidates (`P ≤ 0.15 d`) + `{n_rot}` periodic rotators (`P > 0.15 d`).",
+        f"**Clean Bucket breakdown:** B1 `{n_b1}` ultra-compact GW candidates (`c019_ultracompact_gw_candidates.csv`); B2 `{n_hw_sub}` `HW Vir`/sub-day eclipsers + `{n_lp}` Trap #18-vetted long-P eclipsers + `{n_2x_b2}` `2×` ellipsoidal/EBs + `{n_refl}` reflection (`P ≤ 1.0 d`); B3 `{n_pm}` rapid `sdBV_p` (`120–1650 s`) + `{n_gm}` g-mode candidates (`P ≤ 0.15 d`) + `{n_rot}` periodic rotators (`P > 0.15 d`).",
         "",
         "![5-bucket breakdown and empirical traps](../figures/fig1_hotsd_cand_5bucket_and_traps.png)",
         "",
-        "## 3. Pure Ultra-Compact `sdB+WD` GW Candidates (Bucket 1, `N = 2`)",
+        f"## 3. Pure Ultra-Compact GW Candidates (Bucket 1, `N = {n_b1}`)",
         "",
-        "After removing blind `roche_2x` doubling (which previously inflated `ES Cet` `10.34 → 20.67 m` and `MGAB-V248` `27.95 → 55.90 m`), enforcing `orb_lono <= -15.0`, `A₂ ≥ 1.25 A₁`, `S/N(A₁) ≥ 3.8`, strict blue colors, the hot-subdwarf `2.0 ≤ M_G ≤ 7.0` locus, and CV/AM CVn hygiene, **only 2 rock-solid pure ellipsoidal `sdB+WD` GW candidates survive** (archived alone in `c019_ultracompact_gw_candidates.csv`, replacing the deprecated `c019_lisa_gw_candidates.csv`):",
+        "After removing blind `roche_2x` doubling (which previously inflated `ES Cet` `10.34 → 20.67 m` and `MGAB-V248` `27.95 → 55.90 m`), enforcing `orb_lono <= -15.0`, `A₂ ≥ 1.25 A₁`, `S/N(A₁) ≥ 3.8`, strict blue colors, the hot-subdwarf `2.0 ≤ M_G ≤ 7.0` locus, and coherent `IBWD`/`IBWD:` handling, **`" + str(n_b1) + "` ultracompact GW candidates populate Bucket 1** (`c019_ultracompact_gw_candidates.csv`):",
         "",
         "| `source_id` | G | `M_G` (plx S/N) | `(BP−RP)₀` (source) | `P_orb` | `τ_GW` (Myr) | `f_GW` (mHz) | Amp | Score | Provenance | VSX Name (Type, `P_VSX`) |",
         "|---|---:|---|---|---:|---:|---:|---:|---:|---|---|",
         *b1_rows,
         "",
-        "> **Transparency note on both Bucket 1 systems:**",
-        "> - **`4470568614447387776`** (`P_orb = 72.14 min`, `M_G = +5.45` at `14.0σ`, `τ_GW = 62.6 Myr`, `f_GW = 0.462 mHz`, `LONO = -300.0`) is an unvetted **`VSX_GAIA_AUTO`** entry mislabeled `'E'` at a bogus `12.49 d` period — high-priority spectroscopic follow-up target.",
-        "> - **`NADA-V123` (`393168831058833536`)** (`P_orb = 108.72 min`, `M_G = +4.19` at `21.5σ`, `τ_GW = 186.8 Myr`, `f_GW = 0.307 mHz`, `LONO = -300.0`) has **hot-subdwarf luminosity (`~7 mag` brighter than an AM CVn)** and genuine **`10.4σ` odd/even minimum depth asymmetry** confirmed independently in both ZTF bands (`zg`: `+0.0630 vs +0.0443 mag`; `zr`: `+0.0703 vs +0.0500 mag`), whereas VSX's tentative `IBWD:` entry lists the `54.36 min` half-period. If spectroscopy confirms mass transfer, `τ_GW` would not govern its evolution.",
-        "> - **Removed former Bucket 1 impostors (all verified `tau_gw_myr = NaN`):** `ES Cet` (`10.34 m` exact `1×`, `IBWD` → CV hygiene), `MGAB-V248` (`27.95 m` exact `1×`, `ZZ/GWLIB` → CV hygiene, never `IBWD`), `ZTF J2228+4949` (`28.56 m`, `IBWD` → CV hygiene), `PTF J0533+0209` (`M_G = 8.54`, double WD → `BLIND_NON_HOTSD_WD_LOCUS`), `4134857413512031232` (`M_G = 9.21` → `BLIND_NON_HOTSD_WD_LOCUS`), `ASASSN-V J072531.69-052307.6` (`M_G = 0.91`, `DSCT` → `BLIND_NON_HOTSD_LUMINOUS_STAR`), `BG CMi` (`DQ+E` → `BLIND_FP_CV_OUTBURST_OR_FLICKERING`), `1866796475676061056` (`A₁ ≈ A₂`, moved to B2 `HW Vir` `P/k=5` → `0.2474 d`), plus weak `-6.8` to `-10.3` triggers failing `orb_lono ≤ -15.0`.",
+        "> **Transparency note on Bucket 1 systems & `τ_GW` scope:**",
+        "> - **`4470568614447387776`** (`P_orb = 72.14 min`, `M_G = +5.45` at `14.0σ`, `τ_GW = 62.6 Myr`, `f_GW = 0.462 mHz`, `gw_evolution_regime = DETACHED_HYPOTHESIS`) is an unvetted **`VSX_GAIA_AUTO`** entry mislabeled `'E'` at a bogus `12.49 d` period — high-priority spectroscopic follow-up target.",
+        "> - **`ZTF J2228+4949` (`1988156068027106304`)** (`P_orb = 28.56 min` exact `1.000×` VSX, `f_GW = 1.167 mHz`, `IBWD`, known Burdge+20 LISA verification binary) and **`NADA-V123` (`393168831058833536`)** (`P_orb = 108.72 min`, `M_G = +4.19` at `21.5σ`, `10.4σ` odd/even depth asymmetry in both `zg` and `zr`, `f_GW = 0.307 mHz`, VSX `IBWD:` lists `54.36 min`) are both retained coherently in Bucket 1 with **`gw_evolution_regime = MASS_TRANSFERRING_IBWD_NO_DETACHED_TAU_GW`** and **`tau_gw_myr = NaN`, `merges_within_hubble = False`**, because detached Peters (1964) inspiral times do not apply to mass-transferring `IBWD`/`IBWD:` systems.",
+        "> - **Removed former Bucket 1 impostors (all verified `tau_gw_myr = NaN`):** `ES Cet` (`10.34 m` exact `1×`, `CV` hygiene), `MGAB-V248` (`27.95 m` exact `1×`, `ZZ/GWLIB` → CV hygiene), `PTF J0533+0209` (`M_G = 8.54`, double WD → `BLIND_NON_HOTSD_WD_LOCUS`), `4134857413512031232` (`M_G = 9.21`), `ASASSN-V J072531.69-052307.6` (`M_G = 0.91`, `DSCT`), `BG CMi` (`DQ+E` → flickering veto), and weak `-6.8` to `-10.3` triggers.",
         "",
-        "![Period-amplitude landscape and ultra-compact GW bounds](../figures/fig2_period_amp_and_hyp_lisa_gw.png)",
+        "![Period-amplitude landscape and ultra-compact GW bounds](../figures/fig2_period_amp_and_ultracompact_gw.png)",
         "",
         "## 4. Period Repair (`±1..3 c/d`, `P/k`, `2×`) & Trap #18 Null Test (All `ng`)",
         "",
         f"### 4.1 Diurnal Aliases & Sub-Day `P/k` Submultiple Resolution",
         "",
-        f"Phase 2 refined `3,521` clean triggered curves in parallel (`25.1 s`): **`{summary['n_orb_aliases_resolved']}` orbital `±1..3 c/d` diurnal beats resolved** (rescuing **`CzeV1431`** to **`0.1934475 d`** vs VSX **`0.1934485 d`**, `BMAM-V465` `0.234766 d`, `STSP J191425` `0.455273 d`, `2MASS J18452298` `0.260927 d`, `[SBG2019] J306.4062` `0.125101 d`, `ZTF J171907` `0.143008 d`), **`{summary['n_sub_bls_submultiples_resolved']}` sub-day `P/k`** resolved, **`{summary['n_sub_bls_doubled_2x']}` odd/even `2×` BLS promotions**, **`{summary['n_sub_bls_alias_tiebroken']}` alias tie-breaks**, and **`{summary['n_long_bls_submultiples_resolved']}` long-P `P/k`** resolved (`VSSP J220820` `2.239 → 1.1197 d` exact!). Top 15 `P/k`-resolved clean detections:",
+        f"Phase 2 refined clean triggered curves in parallel: **`{summary['n_orb_aliases_resolved']}` orbital `±1..3 c/d` diurnal beats resolved** (rescuing **`CzeV1431`** to **`0.1934475 d`** vs VSX **`0.1934485 d`**, `BMAM-V465`, `STSP J191425`, `2MASS J18452298`, `[SBG2019] J306.4062`, `ZTF J171907`, and checking `WISE J1529` across the narrowed `k ≥ 5` sidereal mask), **`{summary['n_sub_bls_submultiples_resolved']}` sub-day `P/k`** resolved, **`{summary['n_sub_bls_doubled_2x']}` odd/even `2×` BLS promotions**, **`{summary['n_sub_bls_alias_tiebroken']}` alias tie-breaks**, and **`{summary['n_long_bls_submultiples_resolved']}` long-P `P/k`** resolved (including **`VSSP J220820.13-130957.2`** now classified at exact **`1.1197 d`**!). Top 15 `P/k`-resolved clean detections:",
+        "",
+        "> **Symmetric double-wave degeneracy note:** For `ORB_REFL` sinusoids without significant odd/even asymmetry (`< 3.8σ`), photometry alone cannot always distinguish a `1×` irradiated `sdB+dM` reflection binary from a `2×` equal-minima `EW`/ellipsoidal binary. Every `ORB_REFL` row publishes `period_2x_doublewave_d = 2 × primary_period_d` for follow-up RV checks. Note also that `[SBG2019] J088.7202+77.7617` (`dec = +77.76°`) genuinely favors `5.9110 c/d` (`0.1692 d`) over VSX's `4.9089 c/d` (`0.2037 d`) in both ZTF LS (`0.763` vs `0.081`) and BLS (`SNR = 35.0` vs `24.4`).",
         "",
         "| `source_id` | `div_k` | Resolved `P` | Score | Provenance | VSX Name | VSX Type | VSX `P` (d) |",
         "|---|---:|---|---:|---|---|---|---|",
@@ -553,7 +573,7 @@ def write_report_and_readme(df_clean: pd.DataFrame, summary: dict[str, Any], p1:
         "## 5. Blind Independent AAVSO VSX Benchmark & Period Accuracy",
         "",
         f"- **Eclipsers (`EA/EB/EW/E/HW`, `CLEAN`, `n_ztf ≥ 40`):** **`{vb['vsx_eclipsers_recovered_b12']}/{vb['vsx_eclipsers_total']}` (`{vb['vsx_eclipsers_recovered_b12_pct']}%`)** blindly in B1+B2 (`{vb['vsx_eclipsers_recovered_any_clean']}/{vb['vsx_eclipsers_total']}` any clean B1–B3). Why the other `71/108` are excluded: **`27`** are eclipsing CVs/novalikes (incl. `UX UMa`), **`14`** are cool mimics, **`10`** are `WD`-locus `EA/WD` (`M_G > 7.0`); among the **`57` non-CV hot-subdwarf-locus eclipsers**, blind recovery is **`37/57 (64.9%)`** (note: `DDE 176` `E+R` with `harm_r2 = 0.96` & `max_bright = 0.364` tripped the heavy flickering gate).",
-        f"- **CVs / novalikes kept out of Bucket 1 (blind):** **`{vb['vsx_cvs_kept_out_of_b1_blind']}/{vb['vsx_cvs_total']}`** (`{vb['vsx_cvs_flagged_outburster']}` flagged by outburst/flickering gate). **Post-benchmark VSX hygiene:** moved `{summary['n_vsx_cv_hygiene_moved']}` CVs/AM CVns and `{summary['n_vsx_classical_hygiene_moved']}` non-binary classical variables → **`0` known CVs & `0` classical non-binaries in `c019_clean_discoveries_master.csv` and `c019_rv_telescope_targets.csv`**.",
+        f"- **CVs / novalikes kept out of Bucket 1 (blind):** **`{vb['vsx_cvs_kept_out_of_b1_blind']}/{vb['vsx_cvs_total']}`** (`{vb['vsx_cvs_flagged_outburster']}` flagged by outburst/flickering gate). **Post-benchmark VSX hygiene:** moved `{summary['n_vsx_cv_hygiene_moved']}` CVs and `{summary['n_vsx_classical_hygiene_moved']}` non-binary classical variables out of `{n_vsx_b_tot}` blind-clean VSX-independent hits (`~{hyg_pct:.1f}%` residual contamination caveat for unlisted stars).",
         f"- **Period accuracy (exact `1.00× ± 2%` vs. indep. VSX):** Blind B1+B2 **`{bp['exact_1x']}/{bp['compared']}` (`{100*bp['exact_1x']/max(bp['compared'],1):.1f}%`)** (`{bp['half_0p5x']}` `0.5×`, `{bp['double_2x']}` `2×`, `{bp['other']}` other); Final clean B1+B2 **`{fp['exact_1x']}/{fp['compared']}` (`{100*fp['exact_1x']/max(fp['compared'],1):.1f}%`)** (`{fp['half_0p5x']}` `0.5×` mostly `EW` double-wave, `{fp['double_2x']}` `2×` = `NADA-V123`, `{fp['other']}` other).",
         f"- **Band-edge `puls_period_s` cleanup:** **`{summary['n_puls_band_edge_blanked']:,}`** unvalidated or `[1650, 1800] s` band-edge noise values blanked to `NaN`.",
         f"- **Key empirical trap eliminations:** `{cc.get('BLIND_FP_HALO_OR_BLEND', 0):,}` Gaia `≤30″` blends/halos (Trap #5), `{summary['n_cv_outburst_rejected']}` CV outburst/flickering, `{summary['n_non_hotsd_cool_color_rejected']}` cool-color mimics, `{summary['n_non_hotsd_luminous_rejected']}` luminous `M_G < 2`, `{summary['n_non_hotsd_wd_locus_rejected']}` `WD`-locus `M_G > 7`, `{summary['n_flat_core_rejected']}` flat-core (Trap #14), `{summary['n_trap17_rejected']}` Trap #17, `{summary['n_trap14_15_lunar_rejected']}` Trap #14/15, `{summary['n_oob_beat_rejected']}` OOB beats, `{cc.get('BLIND_FP_OID_OFFSET', 0)}` OID offsets (Trap #3), and **`{summary['n_trap18_chance_dip_rejected']}` Trap #18**.",
@@ -585,7 +605,7 @@ def write_report_and_readme(df_clean: pd.DataFrame, summary: dict[str, Any], p1:
         f"Barrido unificado de 4 motores (`2,0 min – 30,0 d`) sobre las **`{summary['n_total']:,}` candidatas `hotsd` de Culpan+22** visibles en ZTF y **100 % disjuntas de `c016`** (embudo verificado en `phase1_summary.json`: **`{p1['n_raw_hotsd_allsky']:,}`** → **`{p1['n_ztf_visible_before_c016_excl']:,}`** → `-{p1['n_excluded_c016_overlap']:,}` → **`{summary['n_total']:,}`**; `0` errores ZTF, `{summary['n_ztf_ge40_epochs']:,}` curvas con `≥ 40` épocas, `min_sep = 0,5718\"`).",
         "",
         f"- **Descubrimientos limpios:** **`{summary['n_clean_discoveries']:,}`** (**`{summary['n_clean_absent_from_indep_vsx']:,}`** ausentes de VSX independiente; **`0` CVs conocidas, `0` pulsantes clásicas no binarias y `0` filas con `M_G < 2` o `> 7`** tras aplicar el locus astrofísico y la higiene post-benchmark).",
-        f"- **Cubo 1 ultracompacto `sdB+WD` (`c019_ultracompact_gw_candidates.csv`, `N = {n_b1}`):** eliminado `roche_2x` (`ES Cet` exacta a `10,34 m`, `MGAB-V248` exacta a `27,95 m`, `τ_GW = NaN` fuera de B1). Sobreviven **`4470568614447387776`** (`72,14 m`, `M_G = 5,45`, `τ_GW = 62,6 Myr`, `VSX_GAIA_AUTO`) y **`NADA-V123`** (`108,72 m`, `M_G = 4,19` a `21,5σ`, asimetría par/impar `10,4σ` en `zg` y `zr`, `τ_GW = 186,8 Myr`; VSX `IBWD:` lista `54,36 m`).",
+        f"- **Cubo 1 ultracompacto (`c019_ultracompact_gw_candidates.csv`, `N = {n_b1}`):** eliminado `roche_2x` (`ES Cet` `10,34 m`, `MGAB-V248` `27,95 m`). Sobrevive **`4470568614447387776`** (`72,14 m`, `τ_GW = 62,6 Myr` hipótesis separada), más **`ZTF J2228+4949`** (`28,56 m`, `IBWD`, `f_GW = 1,167 mHz`) y **`NADA-V123`** (`108,72 m`, `IBWD:`, `10,4σ` par/impar, `f_GW = 0,307 mHz`), ambas con **`τ_GW = NaN`** por ser sistemas `IBWD`/`IBWD:` con transferencia de masa.",
         f"- **Corrección de periodos y Trampa #18:** `{summary['n_orb_aliases_resolved']}` alias diurnos resueltos (incluida **`CzeV1431` exacta a `0,193448 d`**), **`{fp['exact_1x']}/{fp['compared']}` (`{100*fp['exact_1x']/max(fp['compared'],1):.1f}%`)** periodos exactos `1,00×` en B1+B2 final (`{bp['exact_1x']}/{bp['compared']}` ciego), y **`{summary['n_trap18_chance_dip_rejected']}/{summary['n_trap18_sparse_tested']}`** falsos tránsitos rechazados por la **Trampa #18** incluyendo los `ng ≥ 5` (mediana `p_chance = {summary['trap18_median_perm_fap']:.3f}`).",
     ]
     REPORT_MD.write_text("\n".join(report_lines) + "\n", encoding="utf-8")
@@ -604,15 +624,15 @@ def write_report_and_readme(df_clean: pd.DataFrame, summary: dict[str, Any], p1:
         "",
         "| Bucket | Count | % | Notes |",
         "|---|---:|---:|---|",
-        f"| **`{BUCKET_ULTRACOMPACT_SDB_WD}`** | **{n_b1}** | {100*n_b1/summary['n_total']:.2f}% | Pure `ELLIP_2X` `sdB+WD` GW candidates only (`4470568614447387776` `72.14 m`, `NADA-V123` `108.72 m` w/ `10.4σ` odd/even); `roche_2x` removed |",
+        f"| **`{BUCKET_ULTRACOMPACT_SDB_WD}`** | **{n_b1}** | {100*n_b1/summary['n_total']:.2f}% | `4470568614447387776` (`72.14 m`, detached `τ_GW`), `ZTF J2228+4949` (`28.56 m`, `IBWD`), `NADA-V123` (`108.72 m`, `IBWD:`); `τ_GW = NaN` for `IBWD`/`IBWD:` |",
         f"| **`{BUCKET_HW_VIR_OR_REFLECTION}`** | **{n_b2}** | {100*n_b2/summary['n_total']:.2f}% | `{n_hw_sub}` sub-day eclipsers (`37` unlisted), `{n_lp}` Trap #18-vetted long-P eclipsers, `{n_2x_b2}` `2×` ellip./EB, `{n_refl}` reflection (`P ≤ 1.0 d`) |",
         f"| **`{BUCKET_SDBV_PULSATOR_OR_ROT}`** | **{n_b3}** | {100*n_b3/summary['n_total']:.2f}% | `{n_pm}` rapid `sdBV_p` (`120–1650 s`), `{n_gm}` g-mode cands (`P ≤ 0.15 d`), `{n_rot}` periodic rotators (`P > 0.15 d`) |",
         f"| **`{BUCKET_CONTAMINANT_ALIAS_OR_BLEND}`** | **{n_b4:,}** | {100*n_b4/summary['n_total']:.2f}% | `{cc.get('BLIND_FP_HALO_OR_BLEND', 0):,}` Gaia halos, `{summary['n_cv_outburst_rejected']}` CV/flickering, `{summary['n_non_hotsd_cool_color_rejected']}` cool-color, `{summary['n_non_hotsd_luminous_rejected']+summary['n_non_hotsd_wd_locus_rejected']}` off-`M_G`, `{summary['n_trap17_rejected']}` Trap #17, `{summary['n_trap18_chance_dip_rejected']}` Trap #18 |",
         f"| **`{BUCKET_QUIET_OR_LOW_ZTF}`** | **{n_b5:,}** | {100*n_b5/summary['n_total']:.2f}% | `{cc.get('BLIND_QUIET_HOTSD_CAND', 0):,}` quiet + `{cc.get('BLIND_LOW_ZTF_COVERAGE', 0):,}` `< 40` ZTF epochs |",
         "",
-        f"- **Clean discoveries:** **`{summary['n_clean_discoveries']:,}`** (**`{summary['n_clean_absent_from_indep_vsx']:,}`** absent from independent AAVSO VSX; **`0` known CVs, `0` classical non-binaries, `0` finite `M_G` outside `[2.0, 7.0]`**).",
-        f"- **Period accuracy & alias repair:** `{summary['n_orb_aliases_resolved']}` `±1..3 c/d` diurnal beats resolved (`CzeV1431` exact `0.193448 d`), `{summary['n_sub_bls_submultiples_resolved']}` sub-day `P/k`, `{summary['n_sub_bls_doubled_2x']}` `2×` odd/even promotions, `{summary['n_long_bls_submultiples_resolved']}` long-P `P/k` (`VSSP J220820` `1.1197 d`). Final B1+B2 exact `1.00×` VSX periods: **`{fp['exact_1x']}/{fp['compared']}` (`{100*fp['exact_1x']/max(fp['compared'],1):.1f}%`)**; blind B1+B2: **`{bp['exact_1x']}/{bp['compared']}` (`{100*bp['exact_1x']/max(bp['compared'],1):.1f}%`)**.",
-        f"- **Strict GW scope:** `tau_gw_sdbwd_hyp_myr`, `lisa_fgw_mhz`, and `merges_within_hubble` are computed **exclusively** for Bucket 1 (`{n_b1}` rows in `c019_ultracompact_gw_candidates.csv`; `NaN`/`False` for all Bucket 2–5 rows and all CVs/AM CVns).",
+        f"- **Clean discoveries:** **`{summary['n_clean_discoveries']:,}`** (**`{summary['n_clean_absent_from_indep_vsx']:,}`** absent from independent AAVSO VSX; **`0` known CVs/classical non-binaries *after post-benchmark VSX hygiene*** — `{n_hyg_tot}/{n_vsx_b_tot} = {hyg_pct:.1f}%` removed from known VSX subset, implying an analogous residual contamination among unlisted stars; **`{n_mg_miss}`** lack `parallax_snr ≥ 2` `M_G`).",
+        f"- **Period accuracy & alias repair:** `{summary['n_orb_aliases_resolved']}` `±1..3 c/d` diurnal beats resolved (`CzeV1431` exact `0.193448 d`), `{summary['n_sub_bls_submultiples_resolved']}` sub-day `P/k`, `{summary['n_sub_bls_doubled_2x']}` `2×` odd/even promotions, `{summary['n_long_bls_submultiples_resolved']}` long-P `P/k` (**`VSSP J220820` `1.1197 d` exact**). Final B1+B2 exact `1.00×` VSX periods: **`{fp['exact_1x']}/{fp['compared']}` (`{100*fp['exact_1x']/max(fp['compared'],1):.1f}%`)**; blind B1+B2: **`{bp['exact_1x']}/{bp['compared']}` (`{100*bp['exact_1x']/max(bp['compared'],1):.1f}%`)**. Symmetric `ORB_REFL` rows also publish `period_2x_doublewave_d`.",
+        f"- **Strict GW scope:** `lisa_fgw_mhz` is computed **exclusively** for Bucket 1 (`{n_b1}` rows in `c019_ultracompact_gw_candidates.csv`); Peters (1964) `tau_gw_sdbwd_hyp_myr` / `merges_within_hubble` are set to `NaN`/`False` for all Bucket 2–5 rows **and** for mass-transferring `IBWD`/`IBWD:` systems (`ZTF J2228+4949`, `NADA-V123`).",
         f"- **Trap #18 (all `ng ≥ 3`):** `{summary['n_trap18_chance_dip_rejected']}/{summary['n_trap18_sparse_tested']}` rejected (incl. `{summary['n_trap18_ng5plus_tested']}` tested w/ `ng ≥ 5`, median `p_chance = {summary['trap18_median_perm_fap']:.3f}`).",
         "",
         "## Reading CSVs Safely in Python/pandas",
@@ -632,12 +652,12 @@ def write_report_and_readme(df_clean: pd.DataFrame, summary: dict[str, Any], p1:
         "- Report: [`reports/c019_final_report.md`](reports/c019_final_report.md)",
         "- Summaries: [`data/processed/phase1_summary.json`](data/processed/phase1_summary.json), [`reports/c019_phase2_summary.json`](reports/c019_phase2_summary.json)",
         "- Tables committed: `data/processed/c019_clean_discoveries_master.csv`, `data/processed/c019_ultracompact_gw_candidates.csv`, `data/processed/c019_rv_telescope_targets.csv` (full 26,955-row `color19_hotsd_cand_master.csv` is gitignored and archived in the Zenodo `.zip`)",
-        "- Figures: [`fig1`](figures/fig1_hotsd_cand_5bucket_and_traps.png), [`fig2`](figures/fig2_period_amp_and_hyp_lisa_gw.png), [`fig3`](figures/fig3_top_ultracompact_and_hwvir_showcase.png), [`fig4`](figures/fig4_cmd_dereddening_and_vsx_benchmark.png)",
+        "- Figures: [`fig1`](figures/fig1_hotsd_cand_5bucket_and_traps.png), [`fig2`](figures/fig2_period_amp_and_ultracompact_gw.png), [`fig3`](figures/fig3_top_ultracompact_and_hwvir_showcase.png), [`fig4`](figures/fig4_cmd_dereddening_and_vsx_benchmark.png)",
         "- Offline unit tests (**36 tests**): `pytest c019_hotsd_candidates_megasweep/tests -q`",
         "",
         "## Resumen en Español",
         "",
-        f"Barrido de 4 motores (`2 min – 30 d`) sobre **`{summary['n_total']:,}` candidatas `hotsd`** de Culpan+22 disjuntas de `c016` (embudo verificado: `{p1['n_raw_hotsd_allsky']:,} → {p1['n_ztf_visible_before_c016_excl']:,} → -{p1['n_excluded_c016_overlap']:,} → {summary['n_total']:,}`, `0` errores ZTF). Encuentra **`{summary['n_clean_discoveries']:,}` descubrimientos limpios** (**`{summary['n_clean_absent_from_indep_vsx']:,}`** ausentes de VSX independiente, **`0` CVs, `0` pulsantes clásicas y `0` `M_G` fuera de `[2, 7]`**): **`{n_b1}`** candidatas ultracompactas `sdB+WD` de ondas gravitacionales (`4470568614447387776` `72,14 m` y `NADA-V123` `108,72 m`, `c019_ultracompact_gw_candidates.csv`; `τ_GW = NaN` fuera de B1), **`{fp['exact_1x']}/{fp['compared']}` (`{100*fp['exact_1x']/max(fp['compared'],1):.1f}%`)** periodos exactos `1,00×` (`CzeV1431` exacta a `0,193448 d`), y **`{summary['n_trap18_chance_dip_rejected']}/{summary['n_trap18_sparse_tested']}`** falsos tránsitos rechazados por la **Trampa #18** (mediana `p_chance = {summary['trap18_median_perm_fap']:.3f}`).",
+        f"Barrido de 4 motores (`2 min – 30 d`) sobre **`{summary['n_total']:,}` candidatas `hotsd`** de Culpan+22 disjuntas de `c016` (embudo verificado: `{p1['n_raw_hotsd_allsky']:,} → {p1['n_ztf_visible_before_c016_excl']:,} → -{p1['n_excluded_c016_overlap']:,} → {summary['n_total']:,}`, `0` errores ZTF). Encuentra **`{summary['n_clean_discoveries']:,}` descubrimientos limpios** (**`{summary['n_clean_absent_from_indep_vsx']:,}`** ausentes de VSX independiente; `0` CVs/pulsantes clásicas conocidas *tras higiene VSX post-benchmark*, con `~{hyg_pct:.1f}%` de contaminación residual esperada en no listadas; `{n_mg_miss}` sin `M_G` por `plx S/N < 2`): **`{n_b1}`** ultracompactas GW en B1 (`4470568614447387776` `72,14 m`, `ZTF J2228+4949` `28,56 m` `IBWD` y `NADA-V123` `108,72 m` `IBWD:`, `τ_GW = NaN` para `IBWD`/`IBWD:`), **`{fp['exact_1x']}/{fp['compared']}` (`{100*fp['exact_1x']/max(fp['compared'],1):.1f}%`)** periodos exactos `1,00×` (`CzeV1431`, `VSSP J220820`), y **`{summary['n_trap18_chance_dip_rejected']}/{summary['n_trap18_sparse_tested']}`** falsos tránsitos rechazados por la **Trampa #18**.",
     ]
     README_MD.write_text("\n".join(readme_lines) + "\n", encoding="utf-8")
 
@@ -649,7 +669,7 @@ def main() -> None:
 
     summary = json.loads(SUMMARY_JSON.read_text(encoding="utf-8"))
     p1 = json.loads(PHASE1_JSON.read_text(encoding="utf-8"))
-    df_all = pd.read_csv(MASTER_CSV, dtype={"source_id": str}, keep_default_na=False, na_values=SAFE_NA_VALUES)
+    df_all = pd.read_csv(MASTER_CSV, dtype={"source_id": str}, keep_default_na=False, na_values=SAFE_NA_VALUES, low_memory=False)
     df_clean = pd.read_csv(CLEAN_CSV, dtype={"source_id": str}, keep_default_na=False, na_values=SAFE_NA_VALUES)
 
     make_fig1(summary)

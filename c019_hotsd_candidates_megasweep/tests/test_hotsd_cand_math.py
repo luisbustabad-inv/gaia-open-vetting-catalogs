@@ -510,3 +510,16 @@ def test_trap18_strict_sparse_cutoff_and_cepheid_box_mimic():
     assert hm.classify_hotsd_cand(dict(base_lp, long_bls_n_nights=5, long_bls_perm_fap=0.080))[1] == "BLIND_FP_CHANCE_DIP_ALIGNMENT"
     ceph = dict(base_lp, long_bls_perm_fap=0.0, harm_r2=0.78, orb_amp_mag=0.35, long_bls_depth_mag=0.45)
     assert hm.classify_hotsd_cand(ceph)[1] == "BLIND_FP_PULSATOR_BOX_MIMIC"
+
+
+def test_long_bls_pk_resolved_skips_lunar_wing_veto():
+    """Strong P/k-resolved long-P eclipser (VSSP J220820 analog at 1.1197 d) must survive."""
+    vssp = {
+        "halo_class": "CLEAN", "n_ztf_tot": 250, "bp_rp": -0.17, "bprp0": -0.17, "bprp0_source": "GAIA_GSPPHOT",
+        "long_bls_period_d": 1.119666, "long_bls_dur_min": 77.9, "long_bls_depth_mag": 0.774,
+        "long_bls_snr_lono": 346.8, "long_bls_n_flat_core": 0, "long_bls_n_in_g": 29, "long_bls_n_in_r": 22,
+        "long_bls_n_nights": 42, "long_bls_near_dip4_frac": 0.53, "long_bls_n_dip5_near": 36,
+        "long_bls_divisor_k": 2, "long_bls_perm_fap": 0.0,
+    }
+    bkt, cls, _ = hm.classify_hotsd_cand(vssp)
+    assert bkt == hm.BUCKET_HW_VIR_OR_REFLECTION and cls == "BLIND_LONGP_DETACHED_ECLIPSER"

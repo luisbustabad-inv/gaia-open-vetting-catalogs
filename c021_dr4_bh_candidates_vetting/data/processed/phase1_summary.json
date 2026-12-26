@@ -1,0 +1,15 @@
+{
+  "total_rows": 126,
+  "unique_source_ids": 126,
+  "utf8_mojibake_repaired_rows": 3,
+  "elapsed_s": 774.5,
+  "download_errors": {
+    "neowise_errors": 0,
+    "ztf_errors": 0,
+    "vsx_errors": 0,
+    "allwise_errors": 0
+  },
+  "n_neowise_ge6_visits": 106,
+  "n_ztf_visible": 76,
+  "n_ztf_ge40_epochs": 63
+}
