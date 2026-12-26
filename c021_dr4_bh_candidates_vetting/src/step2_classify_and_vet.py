@@ -27,8 +27,8 @@ if str(SRC_DIR) not in sys.path:
 
 from dr4_bh_math import (
     ALL_BUCKETS,
-    BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED,
-    BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED,
+    BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED,
+    BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT,
     BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT,
     BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA,
     BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR,
@@ -92,8 +92,8 @@ def _find_prior_overlaps(source_ids: set[str]) -> dict[str, list[str]]:
 
 def _bucket_rank(b: str) -> int:
     order = {
-        BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED: 1,
-        BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED: 2,
+        BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED: 1,
+        BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT: 2,
         BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA: 3,
         BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR: 4,
         BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT: 5,
@@ -145,7 +145,7 @@ def main() -> None:
 
     # Priority follow-up table: Buckets 1 & 2 plus clean mass-gap NS/light-BH candidates from Bucket 3.
     mask_clean = (
-        df["final_bucket"].isin((BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED, BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED))
+        df["final_bucket"].isin((BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED, BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT))
         | (df["sub_class"] == "CLEAN_MASS_GAP_NS_OR_LIGHT_BH_CANDIDATE")
     )
     df_clean = df.loc[mask_clean].copy()
@@ -155,8 +155,10 @@ def main() -> None:
         "abs_g_mag_used", "bprp0_used", "teff1_est_k", "r1_est_rsun", "period", "eccentricity",
         "significance", "m1", "m2", "m2_lower", "m2_upper", "eff_single_ms_glare_ratio",
         "f_ratio_single_ms_585nm", "f_ratio_single_ms_860nm", "eff_inner_pair_glare_ratio",
-        "rules_out_single_ms", "rules_out_inner_ms_ms_triple", "r1_over_rl1", "pred_ellip_amp_mag",
-        "n_neo_visits", "neo_w1_range", "neo_w1_chi2_red", "n_ztf_clean", "ztf_chi2_trim",
+        "rules_out_single_ms", "rules_out_inner_ms_ms_triple", "luminous_host_marginal_glare",
+        "r1_over_rl1", "pred_ellip_amp_mag",
+        "n_neo_visits", "neowise_ir_vetted", "neowise_vetting_status", "neo_w1_saturated",
+        "neo_w1_intra_visit_iqr_med", "neo_w1_range", "neo_w1_chi2_red", "n_ztf_clean", "ztf_chi2_trim",
         "ztf_mag_range_98_02", "forced_amp_p2p_mag", "forced_lono_log10_fap", "halo_class",
         "nearest_nbr_arcsec", "nearest_nbr_gmag", "vsx_name", "vsx_type", "vsx_provenance",
         "prior_series_overlap", "evidence_tags", "notes_clean",
@@ -191,6 +193,14 @@ def main() -> None:
     p1_meta = json.loads(PHASE1_JSON.read_text(encoding="utf-8")) if PHASE1_JSON.exists() else {}
     n_overlap = int((df["prior_series_overlap"].astype(str).str.strip() != "").sum())
 
+    b1_df = df[df["final_bucket"] == BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED]
+    b2_df = df[df["final_bucket"] == BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT]
+    b12_df = df[df["final_bucket"].isin((BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED, BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT))]
+    neo_vetted_col = _bool_col(df, "neowise_ir_vetted")
+    neo_sat_col = _bool_col(df, "neo_w1_saturated")
+    b1_ir = _bool_col(b1_df, "neowise_ir_vetted")
+    b2_ir = _bool_col(b2_df, "neowise_ir_vetted")
+
     summary: dict[str, Any] = {
         "catalog_id": "c021",
         "catalog_name": "Gaia DR4 Black Hole Candidate Orbits Multi-Survey Audit",
@@ -218,19 +228,25 @@ def main() -> None:
             "unrefuted_total": int(len(unrefuted)),
             "unrefuted_level1": int((pd.to_numeric(unrefuted["confidence_level"]) == 1).sum()),
             "unrefuted_level2": int((pd.to_numeric(unrefuted["confidence_level"]) == 2).sum()),
-            "unrefuted_clean_bh_b1_b2": int(bucket_counts[BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED] + bucket_counts[BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED]),
+            "unrefuted_clean_bh_b1_b2": int(len(b12_df)),
+            "clean_ztf_and_ir_vetted": int(b1_ir.sum()),
+            "clean_ztf_only_no_ir": int((~b1_ir).sum()),
+            "clean_south_or_bright_ir_vetted": int(b2_ir.sum()),
+            "clean_gaia_glare_only_no_ztf_no_ir": int((~b2_ir).sum()),
             "unrefuted_glare_or_mass_gap_b3": int(bucket_counts[BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA]),
             "unrefuted_lpv_eb_triple_impostors_b4": int(bucket_counts[BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR]),
             "unrefuted_spurious_moved_to_b5": int(bucket_counts[BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT] - len(refuted)),
             "unrefuted_note_lpv_total": int(_bool_col(unrefuted, "note_is_lpv").sum()),
             "unrefuted_neo_ir_lpv_flagged": int(_bool_col(unrefuted, "neo_lpv_or_ir_var_flag").sum()),
+            "unrefuted_neo_w1_saturated": int(_bool_col(unrefuted, "neo_w1_saturated").sum()),
             "unrefuted_fails_glare_veto": int(_bool_col(unrefuted, "fails_ms_glare_veto").sum()),
             "unrefuted_m2_lower_nan": int(pd.to_numeric(unrefuted["m2_lower"], errors="coerce").isna().sum()),
             "unrefuted_mass_gap_1p4_to_3p0": int(
                 (pd.to_numeric(unrefuted["m2_lower"], errors="coerce").between(1.4, 3.0, inclusive="left")).sum()
             ),
-            "clean_b1_b2_rules_out_single_ms": int(_bool_col(df[df["final_bucket"].isin((BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED, BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED))], "rules_out_single_ms").sum()),
-            "clean_b1_b2_rules_out_inner_ms_ms_triple": int(_bool_col(df[df["final_bucket"].isin((BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED, BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED))], "rules_out_inner_ms_ms_triple").sum()),
+            "clean_b1_b2_rules_out_single_ms": int(_bool_col(b12_df, "rules_out_single_ms").sum()),
+            "clean_b1_b2_rules_out_inner_ms_ms_triple": int(_bool_col(b12_df, "rules_out_inner_ms_ms_triple").sum()),
+            "clean_b1_b2_min_glare_ratio": float(pd.to_numeric(b12_df["eff_single_ms_glare_ratio"], errors="coerce").min()),
         },
         "benchmark_refuted_level3": {
             "total_refuted": int(len(refuted)),
@@ -239,6 +255,9 @@ def main() -> None:
         },
         "survey_coverage": {
             "neowise_with_visits": int((pd.to_numeric(df["n_neo_visits"], errors="coerce").fillna(0) >= 6).sum()),
+            "neowise_ir_vetted_unsaturated": int(neo_vetted_col.sum()),
+            "neowise_w1_saturated": int(neo_sat_col.sum()),
+            "neowise_vetting_status_counts": {str(k): int(v) for k, v in df["neowise_vetting_status"].value_counts().items()} if "neowise_vetting_status" in df.columns else {},
             "neowise_total_frames": int(pd.to_numeric(df["n_neo_clean_frames"], errors="coerce").fillna(0).sum()),
             "ztf_visible_dec_gt_m28": int((pd.to_numeric(df["dec"], errors="coerce") > -28.0).sum()),
             "ztf_with_ge40_epochs": int((pd.to_numeric(df["n_ztf_clean"], errors="coerce").fillna(0) >= 40).sum()),
@@ -254,6 +273,9 @@ def main() -> None:
                 "in_nss_multiple_orbits": int(_bool_col(df, "in_nss_multiple_orbits").sum()),
                 "in_nss_vim_fl": int(_bool_col(df, "in_nss_vim_fl").sum()),
             },
+            "companion_tables_status": p1_meta.get("companion_tables_status", {}),
+            "n_companion_tables_ok": p1_meta.get("n_companion_tables_ok", 7),
+            "n_companion_tables_attempted": p1_meta.get("n_companion_tables_attempted", 8),
             "download_errors": p1_meta.get("download_errors", {}),
             "utf8_mojibake_repaired_rows": p1_meta.get("utf8_mojibake_repaired_rows", 0),
         },
@@ -284,7 +306,7 @@ def main() -> None:
     print("\nLevel x Bucket:")
     for lvl in (1, 2, 3):
         d = level_cross[f"level_{lvl}"]
-        print(f"  Level {lvl}: B1={d[BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED]:2d} B2={d[BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED]:2d} B3={d[BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA]:2d} B4={d[BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR]:2d} B5={d[BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT]:2d}")
+        print(f"  Level {lvl}: B1={d[BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED]:2d} B2={d[BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT]:2d} B3={d[BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA]:2d} B4={d[BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR]:2d} B5={d[BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT]:2d}")
     print(f"\nClean targets exported: {len(df_clean)} -> {CLEAN_TARGETS_CSV.name}")
     print(f"Refuted Level-3 rows independently flagged: {ref_with_indep_flag}/{len(refuted)}")
     print(f"Min nearest DR3 neighbor sep: {summary['survey_coverage']['min_nearest_dr3_nbr_arcsec']:.4f}\"")

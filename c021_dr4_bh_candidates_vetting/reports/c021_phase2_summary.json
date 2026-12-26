@@ -13,7 +13,7 @@
       "gaia_black_hole_candidate_id": "Gaia-BHOI-006",
       "confidence_level": 1,
       "series": "c019",
-      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED"
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_VETTED"
     },
     {
       "source_id": "2027584142692981504",
@@ -49,30 +49,30 @@
     }
   ],
   "bucket_counts": {
-    "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED": 12,
-    "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED": 18,
-    "LUMINOUS_HOST_GLARE_OR_MASS_GAP_NEEDING_SPECTRA": 12,
-    "LPV_PHOTOCENTER_JITTER_EB_OR_TRIPLE_IMPOSTOR": 12,
+    "CLEAN_DORMANT_BH_ZTF_VETTED": 12,
+    "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT": 14,
+    "LUMINOUS_HOST_GLARE_OR_MASS_GAP_NEEDING_SPECTRA": 20,
+    "LPV_PHOTOCENTER_JITTER_EB_OR_TRIPLE_IMPOSTOR": 8,
     "GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT": 72
   },
   "level_by_bucket": {
     "level_1": {
-      "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED": 12,
-      "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED": 13,
-      "LUMINOUS_HOST_GLARE_OR_MASS_GAP_NEEDING_SPECTRA": 0,
-      "LPV_PHOTOCENTER_JITTER_EB_OR_TRIPLE_IMPOSTOR": 1,
+      "CLEAN_DORMANT_BH_ZTF_VETTED": 12,
+      "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT": 13,
+      "LUMINOUS_HOST_GLARE_OR_MASS_GAP_NEEDING_SPECTRA": 1,
+      "LPV_PHOTOCENTER_JITTER_EB_OR_TRIPLE_IMPOSTOR": 0,
       "GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT": 0
     },
     "level_2": {
-      "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED": 0,
-      "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED": 5,
-      "LUMINOUS_HOST_GLARE_OR_MASS_GAP_NEEDING_SPECTRA": 12,
-      "LPV_PHOTOCENTER_JITTER_EB_OR_TRIPLE_IMPOSTOR": 11,
+      "CLEAN_DORMANT_BH_ZTF_VETTED": 0,
+      "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT": 1,
+      "LUMINOUS_HOST_GLARE_OR_MASS_GAP_NEEDING_SPECTRA": 19,
+      "LPV_PHOTOCENTER_JITTER_EB_OR_TRIPLE_IMPOSTOR": 8,
       "GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT": 1
     },
     "level_3": {
-      "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED": 0,
-      "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED": 0,
+      "CLEAN_DORMANT_BH_ZTF_VETTED": 0,
+      "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT": 0,
       "LUMINOUS_HOST_GLARE_OR_MASS_GAP_NEEDING_SPECTRA": 0,
       "LPV_PHOTOCENTER_JITTER_EB_OR_TRIPLE_IMPOSTOR": 0,
       "GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT": 71
@@ -80,16 +80,17 @@
   },
   "sub_class_counts": {
     "GAIA_REFUTED_BAD_BOOTSTRAP": 41,
-    "CLEAN_DORMANT_BH_CANDIDATE": 24,
+    "CLEAN_DORMANT_BH_CANDIDATE": 20,
     "GAIA_REFUTED_INCONSISTENT_WITH_RV": 16,
-    "LPV_PHOTOCENTER_JITTER_IMPOSTOR": 11,
-    "LUMINOUS_GIANT_SUPERGIANT_GLARE_AMBIGUOUS": 8,
+    "LUMINOUS_HOST_GLARE_AMBIGUOUS": 14,
+    "LPV_PHOTOCENTER_JITTER_IMPOSTOR": 7,
     "GAIA_REFUTED_ECLIPSING": 5,
     "PUBLISHED_BENCHMARK_DORMANT_BH": 3,
     "UNCONSTRAINED_MASS_M2_NAN": 3,
     "GAIA_REFUTED_NO_ASTROMETRIC_SIGNAL": 3,
     "GAIA_REFUTED_TOO_LARGE_SCAN_ANGLE_SIGNAL": 3,
     "EXOTIC_HOT_SUBDWARF_HOST_BH_CANDIDATE": 2,
+    "GAIA_LPV_FLAGGED_MODEST_AMP_NEEDING_SPECTRA": 2,
     "EXOTIC_WHITE_DWARF_HOST_BH_CANDIDATE": 1,
     "CLEAN_MASS_GAP_NS_OR_LIGHT_BH_CANDIDATE": 1,
     "ECLIPSING_BINARY_OR_TRIPLE_IMPOSTOR": 1,
@@ -99,9 +100,10 @@
     "GAIA_REFUTED_IMPLAUSIBLY_LARGE_ECCENTRICITY": 1
   },
   "host_type_counts": {
-    "MAIN_SEQUENCE": 75,
+    "MAIN_SEQUENCE": 72,
     "SUPERGIANT_OR_BRIGHT_GIANT": 31,
     "RED_GIANT_OR_SUBGIANT": 17,
+    "LUMINOUS_OB_STAR": 3,
     "HOT_SUBDWARF": 2,
     "WHITE_DWARF": 1
   },
@@ -109,21 +111,27 @@
     "unrefuted_total": 55,
     "unrefuted_level1": 26,
     "unrefuted_level2": 29,
-    "unrefuted_clean_bh_b1_b2": 30,
-    "unrefuted_glare_or_mass_gap_b3": 12,
-    "unrefuted_lpv_eb_triple_impostors_b4": 12,
+    "unrefuted_clean_bh_b1_b2": 26,
+    "clean_ztf_and_ir_vetted": 9,
+    "clean_ztf_only_no_ir": 3,
+    "clean_south_or_bright_ir_vetted": 11,
+    "clean_gaia_glare_only_no_ztf_no_ir": 3,
+    "unrefuted_glare_or_mass_gap_b3": 20,
+    "unrefuted_lpv_eb_triple_impostors_b4": 8,
     "unrefuted_spurious_moved_to_b5": 1,
     "unrefuted_note_lpv_total": 8,
-    "unrefuted_neo_ir_lpv_flagged": 4,
-    "unrefuted_fails_glare_veto": 17,
+    "unrefuted_neo_ir_lpv_flagged": 0,
+    "unrefuted_neo_w1_saturated": 14,
+    "unrefuted_fails_glare_veto": 22,
     "unrefuted_m2_lower_nan": 5,
     "unrefuted_mass_gap_1p4_to_3p0": 2,
-    "clean_b1_b2_rules_out_single_ms": 27,
-    "clean_b1_b2_rules_out_inner_ms_ms_triple": 26
+    "clean_b1_b2_rules_out_single_ms": 26,
+    "clean_b1_b2_rules_out_inner_ms_ms_triple": 26,
+    "clean_b1_b2_min_glare_ratio": 7.74405788763476
   },
   "benchmark_refuted_level3": {
     "total_refuted": 71,
-    "refuted_with_independent_impostor_flag": 17,
+    "refuted_with_independent_impostor_flag": 18,
     "refuted_reason_counts": {
       "bad bootstrap": 41,
       "inconsistent with RV": 16,
@@ -137,6 +145,17 @@
   },
   "survey_coverage": {
     "neowise_with_visits": 106,
+    "neowise_ir_vetted_unsaturated": 90,
+    "neowise_w1_saturated": 20,
+    "neowise_vetting_status_counts": {
+      "IR_VETTED_GE6_VISITS": 90,
+      "SATURATED_W1_LT_7": 17,
+      "NO_CLEAN_VISITS_CC_FLAG_HALO_OR_SPIKE": 10,
+      "NO_CLEAN_VISITS_NEIGHBOR_SEP_GT_3ARC": 3,
+      "NO_CLEAN_VISITS_FAINT_OR_SPARSE": 3,
+      "LIMITED_BY_CC_FLAG_HALO_OR_SPIKE": 2,
+      "NO_NEOWISE_DETECTION": 1
+    },
     "neowise_total_frames": 55233,
     "ztf_visible_dec_gt_m28": 76,
     "ztf_with_ge40_epochs": 63,
@@ -148,7 +167,7 @@
       "VSX_GAIA_AUTO": 3
     },
     "dr4_companion_table_hits": {
-      "in_vari_summary": 0,
+      "in_vari_summary": 58,
       "in_vari_classifier": 52,
       "in_vari_lpv": 15,
       "in_vari_eb": 1,
@@ -156,6 +175,42 @@
       "in_nss_multiple_orbits": 1,
       "in_nss_vim_fl": 0
     },
+    "companion_tables_status": {
+      "gaia_source": {
+        "status": "ok",
+        "rows": 126
+      },
+      "vari_summary": {
+        "status": "ok",
+        "rows": 58
+      },
+      "vari_classifier": {
+        "status": "ok",
+        "rows": 80
+      },
+      "vari_lpv": {
+        "status": "ok",
+        "rows": 15
+      },
+      "vari_eb": {
+        "status": "ok",
+        "rows": 1
+      },
+      "vari_compact": {
+        "status": "ok",
+        "rows": 0
+      },
+      "nss_multiple": {
+        "status": "ok",
+        "rows": 1
+      },
+      "nss_vim": {
+        "status": "ok",
+        "rows": 0
+      }
+    },
+    "n_companion_tables_ok": 8,
+    "n_companion_tables_attempted": 8,
     "download_errors": {
       "neowise_errors": 0,
       "ztf_errors": 0,
@@ -173,7 +228,7 @@
       "period_d": 185.4246044954436,
       "m2_msun": 8.687158,
       "m2_lower_msun": 8.487028,
-      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_VETTED",
       "sub_class": "PUBLISHED_BENCHMARK_DORMANT_BH",
       "evidence_tags": ""
     },
@@ -185,9 +240,9 @@
       "period_d": 1820.0839560858333,
       "m2_msun": 8.876704,
       "m2_lower_msun": 7.37992,
-      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_VETTED",
       "sub_class": "EXOTIC_HOT_SUBDWARF_HOST_BH_CANDIDATE",
-      "evidence_tags": ""
+      "evidence_tags": "NO_CLEAN_NEOWISE_IR_COVERAGE"
     },
     {
       "name": "Gaia-BH11",
@@ -197,7 +252,7 @@
       "period_d": 164.12983127361832,
       "m2_msun": 7.8688455,
       "m2_lower_msun": 6.9495482,
-      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_VETTED",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
       "evidence_tags": ""
     },
@@ -209,7 +264,7 @@
       "period_d": 1790.2544066225535,
       "m2_msun": 9.395685,
       "m2_lower_msun": 8.981961,
-      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
       "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
     },
@@ -221,7 +276,7 @@
       "period_d": 1147.3541687514355,
       "m2_msun": 6.029874,
       "m2_lower_msun": 4.932496,
-      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_VETTED",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
       "evidence_tags": ""
     },
@@ -233,9 +288,9 @@
       "period_d": 1236.9768570943604,
       "m2_msun": 9.742747,
       "m2_lower_msun": 9.016259,
-      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_VETTED",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
-      "evidence_tags": ""
+      "evidence_tags": "NO_CLEAN_NEOWISE_IR_COVERAGE"
     },
     {
       "name": "Gaia-BH15",
@@ -245,9 +300,9 @@
       "period_d": 2620.748263834227,
       "m2_msun": 37.395386,
       "m2_lower_msun": 35.678238,
-      "final_bucket": "LPV_PHOTOCENTER_JITTER_EB_OR_TRIPLE_IMPOSTOR",
-      "sub_class": "LPV_PHOTOCENTER_JITTER_IMPOSTOR",
-      "evidence_tags": "NOTE_LPV,DR4_VARI_LPV,DR4_ML_LPV"
+      "final_bucket": "LUMINOUS_HOST_GLARE_OR_MASS_GAP_NEEDING_SPECTRA",
+      "sub_class": "GAIA_LPV_FLAGGED_MODEST_AMP_NEEDING_SPECTRA",
+      "evidence_tags": "NOTE_LPV,DR4_VARI_LPV,DR4_ML_LPV,MS_GLARE_AMBIGUOUS,LUMINOUS_HOST_MARGINAL_GLARE"
     },
     {
       "name": "Gaia-BH16",
@@ -257,7 +312,7 @@
       "period_d": 925.4770915253154,
       "m2_msun": 7.588092,
       "m2_lower_msun": 6.705308,
-      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_VETTED",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
       "evidence_tags": ""
     },
@@ -269,9 +324,9 @@
       "period_d": 21.64912150625777,
       "m2_msun": 7.8150897,
       "m2_lower_msun": 6.5231714,
-      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_VETTED",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
-      "evidence_tags": ""
+      "evidence_tags": "NO_CLEAN_NEOWISE_IR_COVERAGE"
     },
     {
       "name": "Gaia-BH18",
@@ -281,7 +336,7 @@
       "period_d": 1901.8238849518546,
       "m2_msun": 17.23105,
       "m2_lower_msun": 16.54885,
-      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
       "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
     },
@@ -293,7 +348,7 @@
       "period_d": 621.985024183446,
       "m2_msun": 7.0453653,
       "m2_lower_msun": 6.3846383,
-      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
       "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
     },
@@ -305,7 +360,7 @@
       "period_d": 1276.854336727877,
       "m2_msun": 8.894641,
       "m2_lower_msun": 8.741115,
-      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT",
       "sub_class": "PUBLISHED_BENCHMARK_DORMANT_BH",
       "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
     },
@@ -317,7 +372,7 @@
       "period_d": 585.9535159532501,
       "m2_msun": 7.8173923,
       "m2_lower_msun": 7.102738,
-      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
       "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
     },
@@ -329,9 +384,9 @@
       "period_d": 172.77925480730752,
       "m2_msun": 10.23705,
       "m2_lower_msun": 9.510256,
-      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT",
       "sub_class": "EXOTIC_WHITE_DWARF_HOST_BH_CANDIDATE",
-      "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
+      "evidence_tags": "NO_CLEAN_NEOWISE_IR_COVERAGE,SOUTH_SKY_OUTSIDE_ZTF"
     },
     {
       "name": "Gaia-BH22",
@@ -341,7 +396,7 @@
       "period_d": 104.19881365015608,
       "m2_msun": 12.14025,
       "m2_lower_msun": 10.361019,
-      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
       "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
     },
@@ -353,7 +408,7 @@
       "period_d": 2143.7522400352677,
       "m2_msun": 7.4923944,
       "m2_lower_msun": 5.9523835,
-      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
       "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
     },
@@ -365,9 +420,9 @@
       "period_d": 2116.826869930318,
       "m2_msun": 9.158273,
       "m2_lower_msun": 8.028788,
-      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
-      "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
+      "evidence_tags": "NO_CLEAN_NEOWISE_IR_COVERAGE,SOUTH_SKY_OUTSIDE_ZTF"
     },
     {
       "name": "Gaia-BH25",
@@ -377,7 +432,7 @@
       "period_d": 1396.828594254107,
       "m2_msun": 7.373543,
       "m2_lower_msun": 6.767064,
-      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
       "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
     },
@@ -389,7 +444,7 @@
       "period_d": 1984.4368152145703,
       "m2_msun": 8.129649,
       "m2_lower_msun": 7.335252,
-      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_VETTED",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
       "evidence_tags": ""
     },
@@ -401,7 +456,7 @@
       "period_d": 4399.626539833355,
       "m2_msun": 31.10715,
       "m2_lower_msun": 30.504982,
-      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT",
       "sub_class": "PUBLISHED_BENCHMARK_DORMANT_BH",
       "evidence_tags": "ZTF_SATURATED_BRIGHT_G_LT_12P5"
     },
@@ -413,7 +468,7 @@
       "period_d": 1.8777949251220063,
       "m2_msun": 8.290957,
       "m2_lower_msun": 8.014464,
-      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
       "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
     },
@@ -425,7 +480,7 @@
       "period_d": 1174.4639366795275,
       "m2_msun": 12.835689,
       "m2_lower_msun": 8.035185,
-      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_VETTED",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
       "evidence_tags": ""
     },
@@ -437,7 +492,7 @@
       "period_d": 2950.6809583157064,
       "m2_msun": 9.79915,
       "m2_lower_msun": 8.225228,
-      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_VETTED",
       "sub_class": "EXOTIC_HOT_SUBDWARF_HOST_BH_CANDIDATE",
       "evidence_tags": ""
     },
@@ -449,7 +504,7 @@
       "period_d": 1821.131961715773,
       "m2_msun": 14.3046055,
       "m2_lower_msun": 12.7310915,
-      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_VETTED",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
       "evidence_tags": ""
     },
@@ -461,7 +516,7 @@
       "period_d": 1828.4829603380858,
       "m2_msun": 11.008167,
       "m2_lower_msun": 10.401339,
-      "final_bucket": "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_ZTF_VETTED",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
       "evidence_tags": ""
     },
@@ -473,9 +528,9 @@
       "period_d": 1333.2603608343106,
       "m2_msun": 10.227751,
       "m2_lower_msun": 7.908432,
-      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED",
+      "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
-      "evidence_tags": "ZTF_HALO_GAIA_WING_BLEND_6ARC"
+      "evidence_tags": "NO_CLEAN_NEOWISE_IR_COVERAGE,ZTF_HALO_GAIA_WING_BLEND_6ARC"
     }
   ]
 }

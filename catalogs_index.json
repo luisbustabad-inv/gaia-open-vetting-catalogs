@@ -6,11 +6,11 @@
   "license_code": "MIT",
   "license_data": "CC-BY-4.0",
   "total_catalogs": 21,
-  "total_unit_tests": 431,
+  "total_unit_tests": 435,
   "unique_audited_stars": 172527,
   "star_catalog_audits": 173636,
   "traps_documented": 21,
-  "notes": "c001 upgraded to v1.2, c002-c018 upgraded to v1.1, and c019-c020 finalized at v1.0 with external audit fixes (Trap #21 SNAD HMJD_UTC->BJD_TDB, 3000-trial Trap #18 in c015/c018, 1000-trial Trap #18 + NASA Exoplanet Archive cross-match in c020, Nagarajan+23 RV benchmark + manifest inside ZIP in c011, exact c008 ADQL provenance in c012, ZTF coverage split in c013, Guidry+21 subtypes in c014, ZTF J2130+4420 Roche-filling separation in c016, all-13 remnant CSV in c017, 26,955-row ledger in c019, and unified CODATA Peters prefactor in c018). Cross-release DR3->DR4 note: 12 sources across c001-c021 transition IDs within <4.14 mas between DR3 and DR4; c010 extragalactic QSOs remain explicitly documented alongside galactic interlopers.",
+  "notes": "c001 upgraded to v1.2, c002-c018 upgraded to v1.1, and c019-c021 finalized at v1.0 with external audit fixes (Trap #21 SNAD HMJD_UTC->BJD_TDB, 3000-trial Trap #18 in c015/c018, 1000-trial Trap #18 + NASA Exoplanet Archive cross-match in c020, c021 glare ratio >= 1.0 / luminous >= 3.0 margin + WISE W1 < 7.0 saturation guard + scalar vari_summary 8/8 DR4 companion tables + honest IR coverage split + byte-for-byte README/ZIP parity). Cross-release DR3->DR4 note: 12 sources across c001-c021 transition IDs within <4.14 mas between DR3 and DR4; c010 extragalactic QSOs remain explicitly documented alongside galactic interlopers.",
   "catalogs": [
     {
       "color": 1,
@@ -292,7 +292,7 @@
       "status": "draft_ready_for_zenodo",
       "zenodo_doi": null,
       "zenodo_concept_doi": null,
-      "unit_tests": 25,
+      "unit_tests": 29,
       "readme_path": "c021_dr4_bh_candidates_vetting/README.md"
     }
   ]

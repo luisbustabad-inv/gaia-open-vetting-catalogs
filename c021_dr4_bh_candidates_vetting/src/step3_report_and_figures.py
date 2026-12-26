@@ -27,8 +27,8 @@ if str(SRC_DIR) not in sys.path:
 
 from dr4_bh_math import (
     ALL_BUCKETS,
-    BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED,
-    BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED,
+    BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED,
+    BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT,
     BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT,
     BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA,
     BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR,
@@ -54,10 +54,10 @@ REPORT_MD = REPORTS_DIR / "c021_final_report.md"
 README_MD = C21_ROOT / "README.md"
 
 BUCKET_META: dict[str, tuple[str, str]] = {
-    BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED: ("Clean BH (ZTF + IR vetted)", "#1b7837"),
-    BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED: ("Clean BH (South/Bright, IR vetted)", "#5aae61"),
-    BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA: ("Glare / Unconstrained / Mass-Gap", "#e08214"),
-    BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR: ("LPV / EB / Be / Triple Impostor", "#d73027"),
+    BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED: ("Clean BH (ZTF-vetted)", "#1b7837"),
+    BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT: ("Clean BH (South / Bright)", "#5aae61"),
+    BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA: ("Glare / Sat. / Mass-Gap / Mod.-LPV", "#e08214"),
+    BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR: ("LPV / RVB / EB / Be Impostor", "#d73027"),
     BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT: ("Gaia Refuted / Spurious Orbit", "#636363"),
 }
 
@@ -208,7 +208,7 @@ def make_fig2(df: pd.DataFrame) -> None:
         ok = np.isfinite(c) & np.isfinite(m)
         if not ok.any():
             continue
-        sz = 75 if b in (BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED, BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED) else (55 if b == BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR else 38)
+        sz = 75 if b in (BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED, BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT) else (55 if b == BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR else 38)
         alpha = 0.92 if b != BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT else 0.45
         marker = "o" if b != BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT else "x"
         ax1.scatter(c[ok], m[ok], s=sz, c=BUCKET_META[b][1], marker=marker, alpha=alpha, edgecolors="#222222" if marker == "o" else None, linewidths=0.6, label=BUCKET_META[b][0])
@@ -218,7 +218,7 @@ def make_fig2(df: pd.DataFrame) -> None:
         ("4373465352415301632", "BH1", (14, -4)),
         ("5870569352746779008", "BH2", (10, -4)),
         ("4318465066420528000", "BH3\n(31 M☉)", (-46, 8)),
-        ("4144158418573343744", "BH15\n(LPV!)", (-48, -10)),
+        ("4144158418573343744", "BH15\n(Gaia LPV,\nmod. amp)", (-56, -12)),
         ("4967649197068254080", "BH21 (WD)", (16, 16)),
         ("482419939396318208", "BH6 (sdB)", (-14, 18)),
         ("2047645660063606144", "BH10 (sdB)", (-6, -22)),
@@ -234,8 +234,8 @@ def make_fig2(df: pd.DataFrame) -> None:
                              bbox=dict(boxstyle="round,pad=0.18", fc="white", ec="#888888", alpha=0.88, lw=0.6),
                              arrowprops=dict(arrowstyle="-", color="#666666", lw=0.6))
 
-    ax1.axhline(-2.0, color="#e08214", linestyle="--", lw=0.9, alpha=0.7)
-    ax1.text(-0.75, -2.35, "Supergiant / bright-giant glare zone", fontsize=7.6, color="#b35c00", ha="left")
+    ax1.axhline(0.0, color="#b35c00", linestyle="--", lw=0.9, alpha=0.7)
+    ax1.text(3.52, -0.35, "Luminous glare zone ($M_{G,0} < 0$: $F_2/F_1 \\geq 3.0$)", fontsize=7.2, color="#b35c00", ha="right")
     ax1.invert_yaxis()
     ax1.set_xlim(-0.8, 3.6)
     ax1.set_ylim(14.0, -9.2)
@@ -243,11 +243,11 @@ def make_fig2(df: pd.DataFrame) -> None:
     ax1.set_ylabel("Dereddened Absolute $M_{G,0}$ (mag)", fontsize=10)
     ax1.set_title("A. Dereddened Gaia DR4 CMD & Host Regimes", fontsize=11.5, fontweight="bold", pad=10)
     ax1.grid(linestyle="--", alpha=0.3)
-    ax1.legend(loc="upper right", fontsize=7.6, frameon=True, facecolor="white", edgecolor="#cccccc")
+    ax1.legend(loc="upper right", fontsize=7.2, frameon=True, facecolor="white", edgecolor="#cccccc")
 
     # Panel B: Dual-band Single-MS Glare Ratio vs m2_lower (unrefuted orbits)
     unr = df[df["final_bucket"] != BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT].copy()
-    for b in (BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED, BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED, BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA, BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR):
+    for b in (BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED, BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT, BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA, BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR):
         sub = unr[unr["final_bucket"] == b]
         m2l = pd.to_numeric(sub["m2_lower"], errors="coerce")
         fr = pd.to_numeric(sub["eff_single_ms_glare_ratio"], errors="coerce")
@@ -255,8 +255,8 @@ def make_fig2(df: pd.DataFrame) -> None:
         if ok.any():
             ax2.scatter(m2l[ok], fr[ok], s=62, c=BUCKET_META[b][1], edgecolors="#222222", linewidths=0.6, alpha=0.92, label=BUCKET_META[b][0])
 
-    ax2.axhline(0.50, color="#e08214", linestyle="--", lw=1.2, label="Glare gate (F₂/F₁ = 0.50)")
-    ax2.axhline(1.00, color="#1b7837", linestyle=":", lw=1.3, label="Strict single-MS exclusion (1.0)")
+    ax2.axhline(1.00, color="#1b7837", linestyle="--", lw=1.2, label="Strict single-MS exclusion (F₂/F₁ = 1.0)")
+    ax2.axhline(3.00, color="#e08214", linestyle=":", lw=1.3, label="Luminous M_G<0 safety margin (3.0)")
     ax2.axvline(3.00, color="#444444", linestyle="-.", lw=1.0, alpha=0.75, label="TOV BH threshold (3.0 M☉)")
     ax2.set_yscale("log")
     ax2.set_xscale("log")
@@ -266,12 +266,12 @@ def make_fig2(df: pd.DataFrame) -> None:
     ax2.set_ylabel("Max Single-MS Glare Ratio $F_{2,\\mathrm{MS}} / F_1$ (585 / 860 nm)", fontsize=10)
     ax2.set_title("B. Dual-Band Planck Single-MS Glare Test (Unrefuted)", fontsize=11.5, fontweight="bold", pad=10)
     ax2.grid(which="both", linestyle="--", alpha=0.25)
-    ax2.legend(loc="upper left", fontsize=7.6, frameon=True, facecolor="white", edgecolor="#cccccc")
+    ax2.legend(loc="upper left", fontsize=7.2, frameon=True, facecolor="white", edgecolor="#cccccc")
 
-    # Annotate Gaia-BH21 (WD) and Gaia-BH15 (LPV) on glare panel
+    # Annotate key objects on glare panel
     for sid, lbl, oxy in [
         ("4967649197068254080", "BH21 (WD+BH)", (-24, 18)),
-        ("4144158418573343744", "BH15 (LPV)", (-54, 24)),
+        ("4144158418573343744", "BH15\n(2.33×, LPV)", (-66, 22)),
         ("5476577876477650944", "BHOI-099", (8, -16)),
     ]:
         row = unr[unr["source_id"] == sid]
@@ -279,7 +279,7 @@ def make_fig2(df: pd.DataFrame) -> None:
             rr = row.iloc[0]
             mx, fy = float(rr["m2_lower"]), float(rr["eff_single_ms_glare_ratio"])
             if math.isfinite(mx) and math.isfinite(fy) and fy > 0:
-                ax2.annotate(lbl, (mx, fy), xytext=oxy, textcoords="offset points", fontsize=8.0, fontweight="bold",
+                ax2.annotate(lbl, (mx, fy), xytext=oxy, textcoords="offset points", fontsize=7.8, fontweight="bold",
                              bbox=dict(boxstyle="round,pad=0.18", fc="white", ec="#888888", alpha=0.88, lw=0.6),
                              arrowprops=dict(arrowstyle="-", color="#666666", lw=0.6))
 
@@ -290,36 +290,41 @@ def make_fig2(df: pd.DataFrame) -> None:
 
 
 def make_fig3(df: pd.DataFrame) -> None:
-    # Pick 3 headline clean BHs (with ZTF or NEOWISE) + 3 dramatic impostors (Gaia-BH15 first!).
-    clean_pool = df[df["final_bucket"] == BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED].copy()
+    # Top row: 3 clean BHs (ZTF+IR vetted: BH1, BH6, BH16/BH8).
+    # Bottom row: (1) Gaia-BH15 (Level-1 Gaia-LPV, modest amp -> Bucket 3),
+    #             (2) Gaia-BHOI-085 / FY Car (VSX RVB real variable -> Bucket 4),
+    #             (3) Gaia-BHOI-109 (WISE W1=5.08 SATURATED -> cautionary artifact, NOT LPV!).
+    clean_pool = df[df["final_bucket"] == BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED].copy()
     pick_clean_ids = []
-    for preferred in ("4373465352415301632", "482419939396318208", "4306674419080509312", "2047645660063606144"):
+    for preferred in ("4373465352415301632", "482419939396318208", "2047645660063606144"):
         if preferred in set(clean_pool["source_id"]) and len(pick_clean_ids) < 3:
             pick_clean_ids.append(preferred)
     for sid in clean_pool["source_id"].tolist():
         if sid not in pick_clean_ids and len(pick_clean_ids) < 3:
             pick_clean_ids.append(sid)
 
-    imp_pool = df[df["final_bucket"] == BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR].copy()
-    imp_pool["_neo_rng"] = pd.to_numeric(imp_pool["neo_w1_range"], errors="coerce").fillna(-1.0)
-    imp_pool = imp_pool.sort_values("_neo_rng", ascending=False)
-    pick_imp_ids = []
-    if "4144158418573343744" in set(imp_pool["source_id"]):
-        pick_imp_ids.append("4144158418573343744")
-    for sid in imp_pool["source_id"].tolist():
-        if sid not in pick_imp_ids and len(pick_imp_ids) < 3:
-            pick_imp_ids.append(sid)
+    panels: list[tuple[str, str, str]] = [(sid, "#1b7837", "CLEAN") for sid in pick_clean_ids[:3]]
+    cautionary = [
+        ("4144158418573343744", "#e08214", "B3: GAIA-LPV, MODEST AMP"),
+        ("5241913370370766848", "#d73027", "B4: VSX RVB (FY Car)"),
+        ("5864991527100180992", "#762a83", "B3: WISE W1 SAT. (NOT LPV!)"),
+    ]
+    # Look up Gaia-BHOI-109 dynamically so we never hardcode its source_id.
+    r109 = df[df["gaia_black_hole_candidate_id"] == "Gaia-BHOI-109"]
+    sid109 = str(r109.iloc[0]["source_id"]) if len(r109) == 1 else ""
+    cautionary[2] = (sid109, "#762a83", "B3: WISE W1 SAT. (NOT LPV!)")
+    for sid, col, tag in cautionary:
+        if sid and sid in set(df["source_id"]):
+            panels.append((sid, col, tag))
 
-    panels = [(sid, True) for sid in pick_clean_ids[:3]] + [(sid, False) for sid in pick_imp_ids[:3]]
-    fig, axes = plt.subplots(2, 3, figsize=(15.0, 7.6))
+    fig, axes = plt.subplots(2, 3, figsize=(15.2, 7.8))
     fig.patch.set_facecolor("white")
 
-    for ax, (sid, is_clean) in zip(axes.flat, panels):
+    for ax, (sid, col, tag) in zip(axes.flat, panels):
         row = df[df["source_id"] == sid].iloc[0]
         name = _clean_str(row["gaia_black_hole_name"])
         if name == "—":
             name = _clean_str(row["gaia_black_hole_candidate_id"])
-        col = "#1b7837" if is_clean else "#d73027"
         vt, vw, ve = _load_neo_visits(sid, float(row["ra"]), float(row["dec"]), float(row["pmra"] or 0.0), float(row["pmdec"] or 0.0))
         zdf = _load_ztf_clean(sid)
 
@@ -327,14 +332,15 @@ def make_fig3(df: pd.DataFrame) -> None:
         if len(vt) >= 3:
             yr_n = 2000.0 + (vt - 51544.5) / 365.25
             d_w1_lbl = _fmt(row["neo_w1_range"], 2)
-            if d_w1_lbl == "—":
-                d_w1_lbl = f"{float(np.ptp(vw)):.2f}"
-            ax.errorbar(yr_n, vw - float(np.median(vw)), yerr=ve, fmt="s-", color=col, markersize=4.5, lw=1.2, alpha=0.92, label=f"NEOWISE W1 (Δ={d_w1_lbl} mag)")
+            sat_note = ", SAT." if str(row.get("neo_w1_saturated", "")).lower() == "true" else ""
+            ax.errorbar(
+                yr_n, vw - float(np.median(vw)), yerr=ve, fmt="s-", color=col, markersize=4.5, lw=1.2, alpha=0.92,
+                label=f"NEOWISE W1={_fmt(row['neo_w1_med'],1)} (Δ={d_w1_lbl}{sat_note})",
+            )
             plotted = True
-        if len(zdf) >= 15 and not bool(row.get("ztf_saturated_bright")):
+        if len(zdf) >= 15 and str(row.get("ztf_saturated_bright", "")).lower() != "true":
             yr_z = 2000.0 + (zdf["mjd"].to_numpy(dtype=np.float64) - 51544.5) / 365.25
             yz = zdf["y_rel"].to_numpy(dtype=np.float64)
-            # Clip extreme single-frame outliers visually only for display clarity (raw curve stays unclipped).
             p01, p99 = float(np.percentile(yz, 1)), float(np.percentile(yz, 99))
             yz_disp = np.clip(yz, p01 - 0.06, p99 + 0.06)
             off = 0.0
@@ -344,17 +350,17 @@ def make_fig3(df: pd.DataFrame) -> None:
             ax.scatter(yr_z, yz_disp + off, s=7, color="#2b83ba", alpha=0.42, label=f"ZTF DR (n={len(zdf)}, χ²ₜ={_fmt(row['ztf_chi2_trim'],1)})")
             plotted = True
         if not plotted:
-            ax.text(0.5, 0.5, "No NEOWISE/ZTF epochs", ha="center", va="center", transform=ax.transAxes)
+            ax.text(0.5, 0.5, "No clean NEOWISE/ZTF epochs\n(optical/IR coverage noted in tags)", ha="center", va="center", fontsize=8.5, transform=ax.transAxes)
 
         ax.invert_yaxis()
-        tag = "CLEAN" if is_clean else _clean_str(row["sub_class"]).replace("_IMPOSTOR", "")
-        ax.set_title(f"{name} | P={_fmt(row['period'],0)} d, M₂={_fmt(row['m2_lower'],1)} M☉\n[{tag}]", fontsize=9.2, fontweight="bold", color=col)
+        ax.set_title(f"{name} | P={_fmt(row['period'],0)} d, M₂={_fmt(row['m2_lower'],1)} M☉\n[{tag}]", fontsize=9.0, fontweight="bold", color=col)
         ax.set_xlabel("Year (MJD / 365.25)", fontsize=8.5)
         ax.set_ylabel("Δ mag (rel. median)", fontsize=8.5)
         ax.grid(linestyle="--", alpha=0.3)
-        ax.legend(loc="best", fontsize=7.2, frameon=True, facecolor="white", edgecolor="#dddddd")
+        if plotted:
+            ax.legend(loc="best", fontsize=7.0, frameon=True, facecolor="white", edgecolor="#dddddd")
 
-    fig.suptitle("10.5-Year NEOWISE-R (W1, sep ≤ 3.0\") & Unclipped ZTF DR Showcase: Clean BHs vs. Trap #20 Impostors", fontsize=13.0, fontweight="bold", y=0.98)
+    fig.suptitle("10.5-Yr NEOWISE-R (W1, sep ≤ 3.0\") & ZTF DR Showcase: Clean BHs, Modest-Amp LPV, RVB & WISE Saturation", fontsize=12.6, fontweight="bold", y=0.98)
     fig.tight_layout(rect=[0, 0, 1, 0.94])
     fig.savefig(FIG_DIR / "fig3_clean_bhs_vs_impostors_lightcurves.png", dpi=260, bbox_inches="tight")
     plt.close(fig)
@@ -371,7 +377,7 @@ def make_fig4(df: pd.DataFrame) -> None:
         ok = np.isfinite(per) & np.isfinite(m2l) & (per > 0) & (m2l > 0)
         if not ok.any():
             continue
-        sz = 85 if b in (BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED, BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED) else 52
+        sz = 85 if b in (BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED, BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT) else 52
         marker = "o" if b != BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT else "x"
         alpha = 0.92 if marker == "o" else 0.35
         ax.scatter(per[ok], m2l[ok], s=sz, c=BUCKET_META[b][1], marker=marker, alpha=alpha,
@@ -386,7 +392,7 @@ def make_fig4(df: pd.DataFrame) -> None:
         ("482419939396318208", "Gaia-BH6\n(sdB+BH)", (-56, -24)),
         ("5870569352746779008", "Gaia-BH2", (-52, -16)),
         ("4318465066420528000", "Gaia-BH3\n(30.5 M☉)", (-58, -14)),
-        ("4144158418573343744", "Gaia-BH15\n(35.7 M☉ LPV!)", (-92, -4)),
+        ("4144158418573343744", "Gaia-BH15\n(35.7 M☉, Gaia LPV\nmodest amp)", (-108, -6)),
         ("5476577876477650944", "BHOI-099\n(M-dwarf, 1.97 M☉)", (10, -6)),
     ]
     for sid, lbl, oxy in ann:
@@ -452,6 +458,21 @@ def _write_reports(df: pd.DataFrame, js: dict[str, Any]) -> None:
         ov_lines.append(f"- `{ov['source_id']}` ({nm}, Level {ov['confidence_level']}) — overlaps **`{ov['series']}`** → `{ov['final_bucket']}`")
     ov_block = "\n".join(ov_lines) if ov_lines else "- None"
 
+    n_comp_ok = int(sc.get("n_companion_tables_ok", 7))
+    n_comp_att = int(sc.get("n_companion_tables_attempted", 8))
+    comp_en = (
+        f"{n_comp_ok} Gaia DR4 companion tables"
+        if n_comp_ok == n_comp_att
+        else f"{n_comp_ok} / {n_comp_att} Gaia DR4 companion tables (`gaiadr4.vari_summary` unavailable on ESA TAP; `in_vari_summary = False` for all 126 rows)"
+    )
+    comp_es = (
+        f"{n_comp_ok} tablas compañeras"
+        if n_comp_ok == n_comp_att
+        else f"{n_comp_ok}/{n_comp_att} tablas compañeras (`gaiadr4.vari_summary` no disponible en ESA TAP; `in_vari_summary = False` para las 126 filas)"
+    )
+    nvs = sc.get("neowise_vetting_status_counts", {})
+    nvs_line = ", ".join(f"`{k}`: {v}" for k, v in sorted(nvs.items()))
+
     report = f"""# Color #21: All-Sky Multi-Survey Audit of All 126 Gaia DR4 Black Hole Candidate Orbits (`v1.0`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))  
@@ -466,20 +487,21 @@ def _write_reports(df: pd.DataFrame, js: dict[str, Any]) -> None:
 
 | Final Bucket | Total | Level 1 (`26`) | Level 2 (`29`) | Level 3 (`71`) | Share |
 |---|---:|---:|---:|---:|---:|
-| `{BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED}` | **{bc[BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED]}** | {lc['level_1'][BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED]} | {lc['level_2'][BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED]} | {lc['level_3'][BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED]} | {100.0*bc[BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED]/126:.1f}% |
-| `{BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED}` | **{bc[BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED]}** | {lc['level_1'][BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED]} | {lc['level_2'][BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED]} | {lc['level_3'][BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED]} | {100.0*bc[BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED]/126:.1f}% |
+| `{BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED}` | **{bc[BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED]}** | {lc['level_1'][BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED]} | {lc['level_2'][BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED]} | {lc['level_3'][BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED]} | {100.0*bc[BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED]/126:.1f}% |
+| `{BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT}` | **{bc[BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT]}** | {lc['level_1'][BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT]} | {lc['level_2'][BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT]} | {lc['level_3'][BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT]} | {100.0*bc[BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT]/126:.1f}% |
 | `{BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA}` | **{bc[BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA]}** | {lc['level_1'][BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA]} | {lc['level_2'][BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA]} | {lc['level_3'][BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA]} | {100.0*bc[BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA]/126:.1f}% |
 | `{BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR}` | **{bc[BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR]}** | {lc['level_1'][BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR]} | {lc['level_2'][BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR]} | {lc['level_3'][BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR]} | {100.0*bc[BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR]/126:.1f}% |
 | `{BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT}` | **{bc[BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT]}** | {lc['level_1'][BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT]} | {lc['level_2'][BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT]} | {lc['level_3'][BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT]} | {100.0*bc[BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT]/126:.1f}% |
 
 **Trap #20 Summary (Inside the `55` Unrefuted Level 1 + Level 2 Orbits):**
-- Clean `M2,lower ≥ 3.0 M☉` dormant BH candidates (Buckets 1 + 2): **`{t20['unrefuted_clean_bh_b1_b2']}`** (`{t20['clean_b1_b2_rules_out_single_ms']}` strictly rule out a *single* MS star at `585/860 nm`, and `{t20['clean_b1_b2_rules_out_inner_ms_ms_triple']}` also rule out an equal-mass inner `MS+MS` binary triple!).
-- Luminous-host glare (`LB-1`/supergiant style), unconstrained mass (`m2_lower = NaN`), or mass-gap (`1.4–3.0 M☉`) needing spectroscopy (Bucket 3): **`{t20['unrefuted_glare_or_mass_gap_b3']}`** (`{t20['unrefuted_fails_glare_veto']}` glare-ambiguous, `{t20['unrefuted_m2_lower_nan']}` `m2_lower = NaN`, `{t20['unrefuted_mass_gap_1p4_to_3p0']}` mass-gap `1.4–3.0 M☉`).
-- LPV photocenter-jitter, EB, Be, or triple impostors (Bucket 4): **`{t20['unrefuted_lpv_eb_triple_impostors_b4']}`** (`{t20['unrefuted_note_lpv_total']}` Gaia-flagged LPVs incl. Level-1 **`Gaia-BH15`**, `{t20['unrefuted_neo_ir_lpv_flagged']}` flagged by 10.5-yr NEOWISE-R!).
-- Spurious unrefuted orbits moved to Bucket 5 (e.g. `e = 0.990`, `fluxratio = -0.231`): **`{t20['unrefuted_spurious_moved_to_b5']}`**.
+- Clean `M2,lower ≥ 3.0 M☉` dormant BH candidates (Buckets 1 + 2): **`{t20['unrefuted_clean_bh_b1_b2']}`** — **exact optical/IR vetting split:** `{t20['clean_ztf_and_ir_vetted']}` ZTF+IR vetted, `{t20['clean_ztf_only_no_ir']}` ZTF-only (no clean NEOWISE), `{t20['clean_south_or_bright_ir_vetted']}` South/bright IR-vetted, `{t20['clean_gaia_glare_only_no_ztf_no_ir']}` Gaia+glare-only (neither ZTF nor clean NEOWISE). **All `{t20['clean_b1_b2_rules_out_single_ms']}/{t20['unrefuted_clean_bh_b1_b2']}`** strictly rule out a *single* MS star (`min F₂,MS/F₁ = {t20['clean_b1_b2_min_glare_ratio']:.2f}`), and **`{t20['clean_b1_b2_rules_out_inner_ms_ms_triple']}`** also rule out an equal-mass inner `MS+MS` binary triple.
+- Glare-ambiguous (`F₂/F₁ < 1.0`, or `< 3.0` for luminous `M_G,0 < 0` hosts incl. hot B-stars `BHOI-039`, `BHOI-059`), WISE-saturated giants needing optical/spectral checks (`BHOI-096`, `BHOI-109`), unconstrained mass (`m2_lower = NaN`), mass-gap (`1.4–3.0 M☉`), or modest-amplitude Gaia-LPV (`Gaia-BH15`, `BHOI-057`) needing spectroscopy (Bucket 3): **`{t20['unrefuted_glare_or_mass_gap_b3']}`** (`{t20['unrefuted_fails_glare_veto']}` glare-ambiguous, `{t20['unrefuted_m2_lower_nan']}` `m2_lower = NaN`, `{t20['unrefuted_mass_gap_1p4_to_3p0']}` mass-gap `1.4–3.0 M☉`).
+- Confirmed/multi-flag LPV photocenter-jitter, `RVB` (`FY Car`), `EB`, `ACYG`, or `PVTELI` impostors (Bucket 4): **`{t20['unrefuted_lpv_eb_triple_impostors_b4']}`**.
+- Spurious unrefuted orbits moved to Bucket 5 (`Gaia-BHOI-027`, `e = 0.990`, `sig = 5.35`): **`{t20['unrefuted_spurious_moved_to_b5']}`**.
 - Official Level-3 refutations independently corroborated by our multi-survey flags: **`{br['refuted_with_independent_impostor_flag']} / {br['total_refuted']}`**.
-- **Inner `MS+MS` triple caveat:** Even where a single MS companion is ruled out (`F₂,MS/F₁ ≥ 1.0`), a tight equal-mass binary of two `M₂/2` MS stars is substantially fainter; both ratios (`eff_single_ms_glare_ratio` and `eff_inner_pair_glare_ratio`) are published per row.
-- **Nuance on `Gaia-BH15` vs. Level-2 dusty LPVs:** Although Level-1 **`Gaia-BH15`** (`37.4 M☉` claimed, `M_G,0 = -3.16`) is flagged as an `LPV` by three Gaia DR4 pipelines (`NOTE_LPV`, `DR4_VARI_LPV`, `DR4_ML_LPV`), its 10.5-year NEOWISE-R (`ΔW1 = 0.052 mag`) and ZTF DR (`0.098 mag`, `χ²ₜ = 1.54`) amplitudes are modest compared to the extreme Level-2 dusty pulsators — notably unflagged **`Gaia-BHOI-109`** (`ΔW1 = 1.06 mag`, `P = 726.8 d`, `R² = 0.817`, absent from DR4 notes and VSX!) and **`Gaia-BHOI-085` (`FY Car`, `RVB`)** (`ΔW1 = 1.06 mag`).
+- **WISE W1 saturation caution (`W1 < 7.0 mag` or intra-visit IQR ≥ `0.30 mag`):** Bright giants such as **`Gaia-BHOI-096`** (`W1 = 3.25`, `intra-visit IQR = 0.46 mag`) and **`Gaia-BHOI-109`** (`W1 = 5.08`, `intra-visit IQR = 0.53 mag`) sit deep inside WISE's profile-fit saturation regime where artificial `0.5–1.1 mag` scatter mimics LPV variability. They are flagged `NEOWISE_W1_SATURATED`, **never** trigger `neo_lpv_or_ir_var_flag`, and are routed to Bucket 3 (requiring spectra/optical monitoring) rather than falsely labeled confirmed LPV impostors.
+- **Glare-model & inner `MS+MS` triple caveats:** Glare ratios use ZAMS mass–luminosity and Planck blackbody approximations at `585` / `860 nm`. To protect against model uncertainty in the LB-1 / HR 6819 stripped-B regime, we enforce `F₂/F₁ ≥ 1.0` for all clean candidates and a **`3.0×` safety margin for luminous `M_G,0 < 0` hosts** (moving `BHOI-039`, `BHOI-059`, `BHOI-065`, and `BHOI-126` into Bucket 3). Both single-MS and equal-mass inner `MS+MS` ratios are published per row.
+- **Nuance on `Gaia-BH15` (`Level 1`, `37.4 M☉`, `M_G,0 = -3.16`, `F₂/F₁ = 2.33`):** Flagged as an LPV by Gaia DR4 (`score_lpv = 1`, `model_phot_num_frequencies = 0`), yet both unsaturated NEOWISE-R (`ΔW1 = 0.052 mag`) and ZTF DR (`0.098 mag`, `χ²ₜ = 1.54`) show only modest amplitudes. It is therefore placed in Bucket 3 (`GAIA_LPV_FLAGGED_MODEST_AMP_NEEDING_SPECTRA`) pending spectroscopic RV verification rather than declared a confirmed LPV impostor.
 
 ![5-bucket and Trap #20 breakdown](../figures/fig1_dr4_bh_5bucket_and_trap20.png)
 
@@ -487,7 +509,8 @@ def _write_reports(df: pd.DataFrame, js: dict[str, Any]) -> None:
 
 ## 2. Survey Coverage & Integrity
 
-- **NEOWISE-R (10.5 yr, `sep ≤ 3.0"` per frame, W2 UL-safe, sub-Nyquist `[366, 1000] d` LS):** `{sc['neowise_with_visits']} / 126` with `≥ 6` visits (`{sc['neowise_total_frames']:,}` clean exposures; `0` download errors if `neowise_errors = 0`: `{sc['download_errors'].get('neowise_errors', 0)}`).
+- **Gaia DR4 companion tables:** {comp_en}.
+- **NEOWISE-R (10.5 yr, `sep ≤ 3.0"` per frame, W2 UL-safe, sub-Nyquist `[366, 1000] d` LS, `W1 < 7.0` saturation guard):** `{sc['neowise_with_visits']} / 126` with `≥ 6` clean visits (`{sc['neowise_ir_vetted_unsaturated']}` unsaturated & IR-vetted, `{sc['neowise_w1_saturated']}` W1-saturated, `{sc['neowise_total_frames']:,}` clean exposures; `neowise_errors = {sc['download_errors'].get('neowise_errors', 0)}`). `125 / 126` targets returned raw IRSA exposures (only `Gaia-BH14` has `0` IRSA detections); stars with `< 6` clean visits are limited by `cc_flags` halos/diffraction spikes, crowded neighbors (`sep > 3.0"`), or faintness — status breakdown: {nvs_line}.
 - **ZTF DR unclipped (`dec > -28°`):** `{sc['ztf_visible_dec_gt_m28']}` visible, `{sc['ztf_with_ge40_epochs']}` with `≥ 40` clean epochs, `{sc['ztf_saturated_bright_lt_12p5']}` saturated bright (`G < 12.5`), errors = `{sc['download_errors'].get('ztf_errors', 0)}`.
 - **Gaia DR3 `≤ 30"` neighbor cones (propagated `2017.5 → 2016.0`, split-ID self-match excluded):** `min(nearest_nbr_arcsec) = {sc['min_nearest_dr3_nbr_arcsec']:.4f}"` (`0` self-matches!).
 - **ESA TAP UTF-8 mojibake rows repaired:** `{sc['utf8_mojibake_repaired_rows']}`.
@@ -520,11 +543,11 @@ def _write_reports(df: pd.DataFrame, js: dict[str, Any]) -> None:
 
 ## 5. Resumen en Español
 
-Esta auditoría **Color #21** revisa el **100 %** de las **`126` órbitas candidatas a agujero negro** de **Gaia DR4** (`gaiadr4.bh_two_body_orbit`: `26` de Nivel 1 `Gaia-BH1..26`, `29` de Nivel 2 sin refutar y `71` de Nivel 3 refutadas por Gaia) cruzando **Gaia DR4** (con decodificación UTF-8 explícita y 8 tablas compañeras), conos **Gaia DR3 `≤ 30″`** (sin auto-emparejamientos), **AAVSO VSX**, **AllWISE**, curvas **NEOWISE-R de 10,5 años** (`sep ≤ 3,0″`, sub-Nyquist `[366, 1000] d`, seguras frente a límites superiores en `W2`) y curvas ópticas **ZTF DR sin recortar**:
+Esta auditoría **Color #21** revisa el **100 %** de las **`126` órbitas candidatas a agujero negro** de **Gaia DR4** (`gaiadr4.bh_two_body_orbit`: `26` de Nivel 1 `Gaia-BH1..26`, `29` de Nivel 2 sin refutar y `71` de Nivel 3 refutadas por Gaia) cruzando **Gaia DR4** (con decodificación UTF-8 explícita y {comp_es}), conos **Gaia DR3 `≤ 30″`** (sin auto-emparejamientos), **AAVSO VSX**, **AllWISE**, curvas **NEOWISE-R de 10,5 años** (`sep ≤ 3,0″`, sub-Nyquist `[366, 1000] d`, seguras frente a límites superiores en `W2` y con guarda de saturación **`W1 < 7,0 mag`**) y curvas ópticas **ZTF DR sin recortar**:
 
-- **Candidatos limpios a BH latente (`M₂,low ≥ 3,0 M☉`):** **`{bc[BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED]}`** validados simultáneamente en ZTF + IR (Bucket 1) y **`{bc[BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED]}`** limpios en IR/astrometría del hemisferio sur o brillantes `G < 12,5` (Bucket 2), sumando **`{t20['unrefuted_clean_bh_b1_b2']}`** en total (incluidos `Gaia-BH1/2/3`, las exóticas `Gaia-BH21` `WD+BH`, `Gaia-BH6/10` `sdB+BH` y las cortas `Gaia-BH4` `1,88 d` y `Gaia-BH17` `21,65 d`).
-- **Deslumbramiento de gigantes/supergigantes, masa sin acotar (`M₂,low = NaN`) o *mass-gap* (`1,4–3,0 M☉`):** **`{bc[BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA]}`** (Bucket 3).
-- **Impostores LPV / EB / Be / triples (Trampa #20):** **`{bc[BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR]}`** (Bucket 4), incluyendo **`Gaia-BH15`** (`37,4 M☉` declaradas alrededor de una gigante/AGB LPV de `M_G,0 = -3,16`).
+- **Candidatos limpios a BH latente (`M₂,low ≥ 3,0 M☉`, todos con `F₂/F₁ ≥ {t20['clean_b1_b2_min_glare_ratio']:.2f}`):** **`{bc[BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED]}`** validados en ZTF (Bucket 1: `{t20['clean_ztf_and_ir_vetted']}` con ZTF+IR y `{t20['clean_ztf_only_no_ir']}` solo ZTF sin IR limpio) y **`{bc[BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT]}`** del hemisferio sur o brillantes `G < 12,5` (Bucket 2: `{t20['clean_south_or_bright_ir_vetted']}` con IR limpio y `{t20['clean_gaia_glare_only_no_ztf_no_ir']}` solo Gaia+glare sin ZTF ni IR limpio), sumando **`{t20['unrefuted_clean_bh_b1_b2']}`** en total.
+- **Necesitan espectroscopia (Bucket 3):** **`{bc[BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA]}`** sistemas — incluye anfitriones con deslumbramiento/margen insuficiente (`F₂/F₁ < 1,0`, o `< 3,0` para `M_G,0 < 0` como las estrellas B `BHOI-039` y `BHOI-059`), gigantes saturadas en WISE (`BHOI-096`, `BHOI-109`), masas sin acotar (`M₂,low = NaN`), *mass-gap* (`BHOI-099`, `1,97 M☉`) y **`Gaia-BH15`** (marcada como LPV por Gaia DR4 pero de amplitud modesta en NEOWISE `ΔW1 = 0,052` y ZTF `0,098 mag`).
+- **Impostores LPV / RVB / EB / Be (Bucket 4, Trampa #20):** **`{bc[BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR]}`** (incl. `FY Car` `RVB`, `V0455 Cep` `ACYG`, `V0426 Car` `PVTELI`, `ASAS J133426-6352.4` `EC`).
 - **Refutadas por Gaia DR4 o artefactos orbitales (`e = 0,990`):** **`{bc[BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT]}`** (Bucket 5; `{br['refuted_with_independent_impostor_flag']}/{br['total_refuted']}` corroboradas por nuestras banderas independientes).
 - **Solapamientos con `c001`–`c020`:** **`{js['prior_series_overlap_count']}`** estrellas compartidas (`{js['new_unique_stars']}` estrellas nuevas añadidas a la serie).
 """
@@ -532,7 +555,7 @@ Esta auditoría **Color #21** revisa el **100 %** de las **`126` órbitas candid
 
     readme = f"""# Color #21 — Gaia DR4 Black Hole Candidate Orbits Multi-Survey Audit (`v1.0`)
 
-Complete, reproducible, unit-tested open-data audit of **all 126 official Gaia DR4 black hole candidate orbits** (`gaiadr4.bh_two_body_orbit`: `26` Level-1 `Gaia-BH1..26`, `29` Level-2 unrefuted unnamed, `71` Level-3 officially refuted) using Gaia DR4 companion tables, DR3 `≤ 30″` neighbor cones, Harvard VizieR **AAVSO VSX** & **AllWISE**, **10.5-year NEOWISE-R** (`sep ≤ 3.0″`, sub-Nyquist `[366, 1000] d`, W2 upper-limit safe), and unclipped dual-band **SNAD ZTF DR** light curves.
+Complete, reproducible, unit-tested open-data audit of **all 126 official Gaia DR4 black hole candidate orbits** (`gaiadr4.bh_two_body_orbit`: `26` Level-1 `Gaia-BH1..26`, `29` Level-2 unrefuted unnamed, `71` Level-3 officially refuted) using {comp_en}, DR3 `≤ 30″` neighbor cones, Harvard VizieR **AAVSO VSX** & **AllWISE**, **10.5-year NEOWISE-R** (`sep ≤ 3.0″`, sub-Nyquist `[366, 1000] d`, W2 upper-limit safe, WISE `W1 < 7.0` saturation guard), and unclipped dual-band **SNAD ZTF DR** light curves.
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353)) · **License:** MIT (code) / CC-BY 4.0 (data, figures, reports)
 
@@ -540,13 +563,14 @@ Complete, reproducible, unit-tested open-data audit of **all 126 official Gaia D
 
 | Bucket | Count | Share |
 |---|---:|---:|
-| `{BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED}` | **{bc[BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED]}** | {100.0*bc[BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED]/126:.1f}% |
-| `{BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED}` | **{bc[BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED]}** | {100.0*bc[BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED]/126:.1f}% |
+| `{BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED}` | **{bc[BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED]}** | {100.0*bc[BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED]/126:.1f}% |
+| `{BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT}` | **{bc[BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT]}** | {100.0*bc[BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT]/126:.1f}% |
 | `{BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA}` | **{bc[BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA]}** | {100.0*bc[BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA]/126:.1f}% |
 | `{BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR}` | **{bc[BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR]}** | {100.0*bc[BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR]/126:.1f}% |
 | `{BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT}` | **{bc[BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT]}** | {100.0*bc[BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT]/126:.1f}% |
 
-- **Trap #20 exposed inside the `55` unrefuted Level 1+2 orbits:** **`{t20['unrefuted_lpv_eb_triple_impostors_b4']}`** LPV/EB/Be/triple impostors (including Level-1 **`Gaia-BH15`**!), **`{t20['unrefuted_glare_or_mass_gap_b3']}`** glare/unconstrained/mass-gap systems (`{t20['unrefuted_fails_glare_veto']}` glare-ambiguous, `{t20['unrefuted_m2_lower_nan']}` `m2_lower = NaN`, `{t20['unrefuted_mass_gap_1p4_to_3p0']}` mass-gap `1.4–3.0 M☉`), and **`{t20['unrefuted_spurious_moved_to_b5']}`** spurious extreme-`e`/negative-`fluxratio` orbits — leaving **`{t20['unrefuted_clean_bh_b1_b2']}`** clean `M₂,lower ≥ 3.0 M☉` dormant BH candidates.
+- **Clean dormant BHs (`{t20['unrefuted_clean_bh_b1_b2']}` total, all `F₂/F₁ ≥ {t20['clean_b1_b2_min_glare_ratio']:.2f}`):** `{t20['clean_ztf_and_ir_vetted']}` ZTF+IR vetted, `{t20['clean_ztf_only_no_ir']}` ZTF-only (no clean NEOWISE), `{t20['clean_south_or_bright_ir_vetted']}` South/bright IR-vetted, `{t20['clean_gaia_glare_only_no_ztf_no_ir']}` Gaia+glare-only.
+- **Trap #20 & saturation audit inside the `55` unrefuted Level 1+2 orbits:** **`{t20['unrefuted_lpv_eb_triple_impostors_b4']}`** LPV/RVB/EB/Be impostors, **`{t20['unrefuted_glare_or_mass_gap_b3']}`** needing spectra (glare-ambiguous incl. B-stars `BHOI-039`/`059`, WISE-saturated giants `BHOI-096`/`109`, `m2_lower = NaN`, mass-gap `BHOI-099`, and modest-amplitude Gaia-LPV `Gaia-BH15`), and **`{t20['unrefuted_spurious_moved_to_b5']}`** spurious extreme-`e` orbit (`BHOI-027`).
 - **Full report (EN + ES):** [`reports/c021_final_report.md`](reports/c021_final_report.md)
 - **Data tables:** [`data/processed/color21_dr4_bh_master.csv`](data/processed/color21_dr4_bh_master.csv) (`126` rows) & [`data/processed/c021_clean_dormant_bh_targets.csv`](data/processed/c021_clean_dormant_bh_targets.csv) (clean follow-up priority list).
 - **CSV loading note:** Always pass `dtype={{"source_id": str}}` and `keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"]`.
@@ -554,8 +578,9 @@ Complete, reproducible, unit-tested open-data audit of **all 126 official Gaia D
 ## Reproducing Offline Unit Tests
 
 ```bash
-pytest c021_dr4_bh_candidates_vetting/tests -q
+pytest tests -q
 ```
+(From monorepo root: `pytest c021_dr4_bh_candidates_vetting/tests -q`.)
 """
     README_MD.write_text(readme, encoding="utf-8")
 

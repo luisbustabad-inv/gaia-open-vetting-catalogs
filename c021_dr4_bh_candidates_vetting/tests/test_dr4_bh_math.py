@@ -18,8 +18,8 @@ if str(SRC_DIR) not in sys.path:
 
 from dr4_bh_math import (
     ALL_BUCKETS,
-    BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED,
-    BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED,
+    BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED,
+    BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT,
     BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT,
     BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA,
     BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR,
@@ -88,6 +88,7 @@ def test_vsx_provenance_and_na_preservation() -> None:
     assert classify_vsx_type_family("NA") == "CV_NOVA"
     assert classify_vsx_type_family("EA/WD") == "ECLIPSER"
     assert classify_vsx_type_family("SRB") == "LPV_MIRA_SR"
+    assert classify_vsx_type_family("RVB") == "LPV_MIRA_SR"
     assert classify_vsx_type_family("GCAS:") == "BE_GCAS"
 
 
@@ -246,19 +247,21 @@ def test_all_5_buckets_classification() -> None:
         "note_is_lpv": False, "in_vari_lpv": False, "note_is_eb": False, "in_vari_eb": False,
         "note_is_be_gcas": False, "note_is_stripped_be": False, "vari_best_class": "",
         "vari_best_class_prob": float("nan"), "neo_lpv_or_ir_var_flag": False,
+        "neo_w1_saturated": False, "neowise_ir_vetted": True, "n_neo_visits": 20, "neo_w1_range": 0.03,
         "n_ztf_clean": 120, "ztf_saturated_bright": False, "halo_class": "CLEAN_ISOLATED",
         "host_type": "MAIN_SEQUENCE", "ztf_bls_valid": False, "ztf_ls_valid": False,
         "ztf_chi2_trim": 1.1, "ztf_mag_range_98_02": 0.05, "gaia_vs_ztf_period_match": "NO_ZTF_PERIOD",
         "roche_overfill_flag": False, "vsx_provenance": "NOT_IN_VSX", "vsx_type": "",
-        "fails_ms_glare_veto": False, "note_is_published_bh": False, "dec": 15.0,
+        "fails_ms_glare_veto": False, "luminous_host_marginal_glare": False,
+        "note_is_published_bh": False, "dec": 15.0,
     }
     # Bucket 1
     b1, _, _ = classify_dr4_bh_candidate(base)
-    assert b1 == BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED
+    assert b1 == BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED
     # Bucket 2 (southern sky)
     r2 = dict(base, dec=-45.0, n_ztf_clean=0)
     b2, _, _ = classify_dr4_bh_candidate(r2)
-    assert b2 == BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED
+    assert b2 == BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT
     # Bucket 3a (supergiant glare)
     r3a = dict(base, host_type="SUPERGIANT_OR_BRIGHT_GIANT", fails_ms_glare_veto=True)
     b3a, sc3a, _ = classify_dr4_bh_candidate(r3a)
@@ -271,7 +274,7 @@ def test_all_5_buckets_classification() -> None:
     r3c = dict(base, m2_lower=float("nan"))
     b3c, _, _ = classify_dr4_bh_candidate(r3c)
     assert b3c == BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA
-    # Bucket 4 (Gaia-BH15-like LPV impostor!)
+    # Bucket 4 (LPV impostor corroborated by unsaturated IR variability)
     r4 = dict(base, note_is_lpv=True, neo_lpv_or_ir_var_flag=True)
     b4, sc4, tags4 = classify_dr4_bh_candidate(r4)
     assert b4 == BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR and "LPV" in sc4 and "NOTE_LPV" in tags4
@@ -285,7 +288,7 @@ def test_all_5_buckets_classification() -> None:
     assert b5b == BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT
     # Negative fluxratio posterior alone (e.g. Gaia-BH1: -0.10 [-0.23, +0.04]) is noise around 0, NOT spurious!
     r1_neg = dict(base, fluxratio=-0.101)
-    assert classify_dr4_bh_candidate(r1_neg)[0] == BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED
+    assert classify_dr4_bh_candidate(r1_neg)[0] == BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED
 
 
 def test_sanitize_json_strict() -> None:
@@ -305,10 +308,11 @@ def test_master_catalog_invariants_when_present() -> None:
     assert all(s.isdigit() and len(s) >= 15 for s in df["source_id"])
     assert pd.to_numeric(df["nearest_nbr_arcsec"], errors="coerce").min() > 0.35
     assert set(df["final_bucket"].unique()).issubset(set(ALL_BUCKETS))
-    # Verify Gaia-BH15 (37.4 Msun LPV) is caught as impostor in Bucket 4.
+    # Verify Gaia-BH15 (37.4 Msun, Gaia-flagged LPV but modest IR+ZTF amplitude) is in Bucket 3 needing spectra.
     bh15 = df[df["source_id"] == "4144158418573343744"]
     assert len(bh15) == 1
-    assert bh15.iloc[0]["final_bucket"] == BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR
+    assert bh15.iloc[0]["final_bucket"] == BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA
+    assert bh15.iloc[0]["sub_class"] == "GAIA_LPV_FLAGGED_MODEST_AMP_NEEDING_SPECTRA"
     # Verify strict RFC-8259 JSON summary matches master table counts.
     js = json.loads(summary_p.read_text(encoding="utf-8"))
     for b in ALL_BUCKETS:
@@ -317,7 +321,17 @@ def test_master_catalog_invariants_when_present() -> None:
     for bname in ("Gaia-BH1", "Gaia-BH2", "Gaia-BH3"):
         row = df[df["gaia_black_hole_name"] == bname]
         assert len(row) == 1
-        assert row.iloc[0]["final_bucket"] in (BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED, BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED)
+        assert row.iloc[0]["final_bucket"] in (BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED, BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT)
+    # Audit invariants: 100% of clean B1+B2 targets rule out single MS with ratio >= 3.0,
+    # ZERO saturated W1<7.0 stars carry neo_lpv_or_ir_var_flag=True, and README parity holds.
+    clean_b12 = df[df["final_bucket"].isin((BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED, BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT))]
+    assert (clean_b12["rules_out_single_ms"].astype(str).str.lower().isin(("true", "1"))).all()
+    assert (pd.to_numeric(clean_b12["eff_single_ms_glare_ratio"], errors="coerce") >= 3.0).all()
+    sat_rows = df[df["neo_w1_saturated"].astype(str).str.lower().isin(("true", "1"))]
+    assert int(sat_rows["neo_lpv_or_ir_var_flag"].astype(str).str.lower().isin(("true", "1")).sum()) == 0
+    rel_readme = C21_ROOT / "zenodo_release" / "README.md"
+    if rel_readme.exists():
+        assert (C21_ROOT / "README.md").read_bytes() == rel_readme.read_bytes()
 
 
 def test_ms_star_params_scaling_across_regimes() -> None:
@@ -441,6 +455,117 @@ def test_utf8_notes_and_zero_refuted_leaks_in_clean_table() -> None:
     assert "Â³ Cas" not in all_notes
     assert "Müller-Horn" in all_notes
     assert "γ Cas" in all_notes
-    clean_sub = df[df["final_bucket"].isin((BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED, BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED))]
+    clean_sub = df[df["final_bucket"].isin((BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED, BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT))]
     assert int(clean_sub["is_gaia_refuted"].astype(str).str.lower().isin(("true", "1")).sum()) == 0
     assert (pd.to_numeric(clean_sub["m2_lower"], errors="coerce") >= 3.0).all()
+
+
+def test_glare_veto_rejects_ratio_below_1_and_luminous_bstar_below_3() -> None:
+    # Hot B-star host with ratio < 1.0 must fail glare veto (no gap in [0.5, 1.0)).
+    g_b39 = compute_host_glare_and_roche_metrics(
+        phot_g_mean_mag=12.32, parallax_mas=0.17, abs_g_mag_dereddened=-1.54,
+        bp_rp=0.1, bp_rp_dereddened=-0.29,
+        m1_msun=10.0, m2_msun=7.0, m2_lower_msun=6.5, period_d=120.0, solution_type="Orbital",
+    )
+    assert g_b39["host_type"] == "LUMINOUS_OB_STAR"
+    assert g_b39["eff_single_ms_glare_ratio"] < 3.0
+    assert g_b39["fails_ms_glare_veto"] is True
+
+    # Slightly sub-unit giant ratio (0.7-0.96) must ALSO fail glare veto!
+    g_sub = compute_host_glare_and_roche_metrics(
+        phot_g_mean_mag=12.6, parallax_mas=0.22, abs_g_mag_dereddened=-0.72,
+        bp_rp=1.2, bp_rp_dereddened=1.16,
+        m1_msun=4.0, m2_msun=4.5, m2_lower_msun=4.2, period_d=250.0, solution_type="Orbital",
+    )
+    assert g_sub["fails_ms_glare_veto"] is True
+
+    # Luminous B-star with 1.0 <= ratio < 3.0 must fail via 3.0x safety margin & set marginal flag.
+    g_b59 = compute_host_glare_and_roche_metrics(
+        phot_g_mean_mag=11.57, parallax_mas=0.35, abs_g_mag_dereddened=-0.72,
+        bp_rp=0.0, bp_rp_dereddened=-0.18,
+        m1_msun=6.0, m2_msun=7.0, m2_lower_msun=6.8, period_d=180.0, solution_type="Orbital",
+    )
+    assert g_b59["host_type"] == "LUMINOUS_OB_STAR"
+    assert g_b59["fails_ms_glare_veto"] is True
+
+    # Main-sequence F/G star with ratio > 3.0 must pass cleanly.
+    g_ms = compute_host_glare_and_roche_metrics(
+        phot_g_mean_mag=11.5, parallax_mas=1.5, abs_g_mag_dereddened=2.43,
+        bp_rp=0.70, bp_rp_dereddened=0.67,
+        m1_msun=1.4, m2_msun=4.5, m2_lower_msun=4.0, period_d=90.0, solution_type="Orbital",
+    )
+    assert g_ms["fails_ms_glare_veto"] is False
+    assert g_ms["rules_out_single_ms"] is True
+
+
+def test_wise_w1_saturation_blocks_false_lpv_flag() -> None:
+    rows = []
+    mjd0 = 56700.0
+    for v in range(12):
+        t_v = mjd0 + v * 182.6
+        # Synthetic bright saturated giant (W1 ~ 4.5 mag) with 0.9 mag fake scatter & IQR ~ 0.45.
+        w1_base = 4.5 + 0.45 * math.sin(2.0 * math.pi * (t_v - mjd0) / 700.0)
+        for k, off in enumerate((-0.30, -0.22, 0.0, 0.22, 0.30)):
+            rows.append({
+                "ra": 180.0, "dec": -30.0, "mjd": t_v + 0.05 * k,
+                "w1mpro": w1_base + off, "w1sigmpro": 0.04,
+                "w2mpro": 4.2, "w2sigmpro": 0.04,
+                "qual_frame": 5, "qi_fact": 1, "saa_sep": 20, "moon_masked": "00", "cc_flags": "0000",
+            })
+    m = compute_neowise_bh_metrics(pd.DataFrame(rows), ra_2017p5=180.0, dec_2017p5=-30.0, allwise_w1=5.1)
+    assert m["neo_w1_saturated"] is True
+    assert m["neowise_ir_vetted"] is False
+    assert m["neo_lpv_or_ir_var_flag"] is False
+    assert m["neowise_vetting_status"] == "SATURATED_W1_LT_7"
+    assert m["neo_w1_intra_visit_iqr_med"] >= 0.30
+
+
+def test_clean_bh_without_neowise_gets_no_ir_tag_not_false_ir_label() -> None:
+    row = {
+        "is_gaia_refuted": False, "refute_reason_clean": "", "in_nss_vim_fl": False,
+        "eccentricity": 0.3, "significance": 20.0, "fluxratio": float("nan"), "m2_lower": 8.0,
+        "phot_g_mean_mag": 14.5, "nearest_nbr_arcsec": 6.0, "nearest_nbr_gmag": 18.0,
+        "note_is_lpv": False, "in_vari_lpv": False, "note_is_eb": False, "in_vari_eb": False,
+        "note_is_be_gcas": False, "note_is_stripped_be": False, "vari_best_class": "",
+        "vari_best_class_prob": float("nan"), "neo_lpv_or_ir_var_flag": False,
+        "neo_w1_saturated": False, "neowise_ir_vetted": False, "n_neo_visits": 0,
+        "n_ztf_clean": 120, "ztf_saturated_bright": False, "halo_class": "CLEAN_ISOLATED",
+        "host_type": "MAIN_SEQUENCE", "ztf_bls_valid": False, "ztf_ls_valid": False,
+        "ztf_chi2_trim": 1.0, "ztf_mag_range_98_02": 0.05, "gaia_vs_ztf_period_match": "NO_ZTF_PERIOD",
+        "roche_overfill_flag": False, "vsx_provenance": "NOT_IN_VSX", "vsx_type": "",
+        "fails_ms_glare_veto": False, "luminous_host_marginal_glare": False,
+        "note_is_published_bh": False, "dec": 15.0,
+    }
+    b, _, tags = classify_dr4_bh_candidate(row)
+    assert b == BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED
+    assert "NO_CLEAN_NEOWISE_IR_COVERAGE" in tags
+
+
+def test_gaia_lpv_flagged_modest_amp_routes_to_bucket3_while_vsx_rvb_routes_to_bucket4() -> None:
+    base = {
+        "is_gaia_refuted": False, "refute_reason_clean": "", "in_nss_vim_fl": False,
+        "eccentricity": 0.3, "significance": 25.0, "fluxratio": float("nan"), "m2_lower": 35.7,
+        "phot_g_mean_mag": 12.9, "nearest_nbr_arcsec": 6.0, "nearest_nbr_gmag": 18.0,
+        "note_is_lpv": True, "in_vari_lpv": True, "note_is_eb": False, "in_vari_eb": False,
+        "note_is_be_gcas": False, "note_is_stripped_be": False, "vari_best_class": "LPV",
+        "vari_best_class_prob": 0.8, "neo_lpv_or_ir_var_flag": False,
+        "neo_w1_saturated": False, "neowise_ir_vetted": True, "n_neo_visits": 21, "neo_w1_range": 0.052,
+        "n_ztf_clean": 852, "ztf_saturated_bright": False, "halo_class": "CLEAN_ISOLATED",
+        "host_type": "SUPERGIANT_OR_BRIGHT_GIANT", "ztf_bls_valid": False, "ztf_ls_valid": False,
+        "ztf_chi2_trim": 1.54, "ztf_mag_range_98_02": 0.098, "gaia_vs_ztf_period_match": "NO_ZTF_PERIOD",
+        "roche_overfill_flag": False, "vsx_provenance": "NOT_IN_VSX", "vsx_type": "",
+        "fails_ms_glare_veto": True, "luminous_host_marginal_glare": True,
+        "note_is_published_bh": False, "dec": 10.0,
+    }
+    b_bh15, sc_bh15, _ = classify_dr4_bh_candidate(base)
+    assert b_bh15 == BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA
+    assert sc_bh15 == "GAIA_LPV_FLAGGED_MODEST_AMP_NEEDING_SPECTRA"
+
+    r_rvb = dict(
+        base, note_is_lpv=False, in_vari_lpv=False, vari_best_class="", vari_best_class_prob=float("nan"),
+        neo_w1_saturated=True, neowise_ir_vetted=False, n_ztf_clean=0,
+        vsx_provenance="VSX_INDEPENDENT", vsx_type="RVB", dec=-59.0,
+    )
+    b_rvb, sc_rvb, tags_rvb = classify_dr4_bh_candidate(r_rvb)
+    assert b_rvb == BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR
+    assert "LPV" in sc_rvb and "VSX_INDEP_LPV_MIRA_SR" in tags_rvb

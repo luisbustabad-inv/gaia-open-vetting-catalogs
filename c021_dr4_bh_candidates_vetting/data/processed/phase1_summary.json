@@ -2,7 +2,43 @@
   "total_rows": 126,
   "unique_source_ids": 126,
   "utf8_mojibake_repaired_rows": 3,
-  "elapsed_s": 774.5,
+  "elapsed_s": 281.8,
+  "companion_tables_status": {
+    "gaia_source": {
+      "status": "ok",
+      "rows": 126
+    },
+    "vari_summary": {
+      "status": "ok",
+      "rows": 58
+    },
+    "vari_classifier": {
+      "status": "ok",
+      "rows": 80
+    },
+    "vari_lpv": {
+      "status": "ok",
+      "rows": 15
+    },
+    "vari_eb": {
+      "status": "ok",
+      "rows": 1
+    },
+    "vari_compact": {
+      "status": "ok",
+      "rows": 0
+    },
+    "nss_multiple": {
+      "status": "ok",
+      "rows": 1
+    },
+    "nss_vim": {
+      "status": "ok",
+      "rows": 0
+    }
+  },
+  "n_companion_tables_ok": 8,
+  "n_companion_tables_attempted": 8,
   "download_errors": {
     "neowise_errors": 0,
     "ztf_errors": 0,
@@ -10,6 +46,17 @@
     "allwise_errors": 0
   },
   "n_neowise_ge6_visits": 106,
+  "n_neowise_ir_vetted": 90,
+  "n_neowise_w1_saturated": 20,
+  "neowise_vetting_status_counts": {
+    "IR_VETTED_GE6_VISITS": 90,
+    "SATURATED_W1_LT_7": 17,
+    "NO_CLEAN_VISITS_CC_FLAG_HALO_OR_SPIKE": 10,
+    "NO_CLEAN_VISITS_NEIGHBOR_SEP_GT_3ARC": 3,
+    "NO_CLEAN_VISITS_FAINT_OR_SPARSE": 3,
+    "LIMITED_BY_CC_FLAG_HALO_OR_SPIKE": 2,
+    "NO_NEOWISE_DETECTION": 1
+  },
   "n_ztf_visible": 76,
   "n_ztf_ge40_epochs": 63
 }

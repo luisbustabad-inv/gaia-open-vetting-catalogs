@@ -33,7 +33,7 @@ def _req(
     headers: dict[str, str],
     *,
     timeout: int = 240,
-    max_attempts: int = 6,
+    max_attempts: int = 8,
     **kwargs: Any,
 ) -> requests.Response:
     """Execute HTTP request with exponential backoff on transient 429/5xx/timeouts."""

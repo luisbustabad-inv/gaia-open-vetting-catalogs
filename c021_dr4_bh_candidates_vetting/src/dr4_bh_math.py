@@ -51,19 +51,22 @@ _HC_KB_585NM_K = _HC_KB_NM_K / 585.0
 _HC_KB_860NM_K = _HC_KB_NM_K / 860.0
 
 # Final 5 mutually exclusive vetting buckets for Color #21.
-BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED = "CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED"
-BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED = "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED"
+BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED = "CLEAN_DORMANT_BH_ZTF_VETTED"
+BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT = "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT"
 BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA = "LUMINOUS_HOST_GLARE_OR_MASS_GAP_NEEDING_SPECTRA"
 BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR = "LPV_PHOTOCENTER_JITTER_EB_OR_TRIPLE_IMPOSTOR"
 BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT = "GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT"
 
 ALL_BUCKETS: tuple[str, ...] = (
-    BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED,
-    BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED,
+    BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED,
+    BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT,
     BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA,
     BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR,
     BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT,
 )
+
+WISE_W1_SATURATION_MAG = 7.0
+WISE_INTRA_VISIT_IQR_SAT_MAG = 0.30
 
 # Empirical monotonic (BP - RP)_0 -> Teff (K) table calibrated from hot sdB through M-dwarfs.
 _BPRP_GRID = np.array([-0.60, -0.45, -0.30, -0.15, 0.00, 0.20, 0.40, 0.60, 0.82, 1.00, 1.20, 1.45, 1.75, 2.20, 2.80, 3.60, 5.00])
@@ -74,7 +77,7 @@ _BC_TEFF_GRID = np.array([2500.0, 3000.0, 3500.0, 4000.0, 4500.0, 5000.0, 5772.0
 _BC_G_GRID = np.array([-2.90, -1.95, -1.15, -0.62, -0.32, -0.15, -0.07, 0.02, 0.06, -0.25, -1.05, -1.95, -2.85, -3.65])
 
 _VSX_ECLIPSER_RE = re.compile(r"^(?:EA|EB|EW|EC|E|ED|ESD|EL|EP)(?:[:/+]|$)", re.IGNORECASE)
-_VSX_LPV_RE = re.compile(r"^(?:M|SR|SRA|SRB|SRC|SRD|SRS|L|LB|LC|LPV|MIRA)(?:[:/+]|$)", re.IGNORECASE)
+_VSX_LPV_RE = re.compile(r"^(?:M|SR|SRA|SRB|SRC|SRD|SRS|L|LB|LC|LPV|MIRA|RV|RVA|RVB)(?:[:/+]|$)", re.IGNORECASE)
 _VSX_BE_RE = re.compile(r"^(?:GCAS|BE|SDOR|WR|UVN)(?:[:/+]|$)", re.IGNORECASE)
 _VSX_CV_RE = re.compile(r"^(?:CV|UG|UGSU|UGSS|UGZ|NL|AM|DQ|EA/WD|NA|NB|NC|NR)(?:[:/+]|$)", re.IGNORECASE)
 _VSX_NON_EB_RE = re.compile(r"^(?:RR|RRAB|RRC|DSCT|HADS|SXPHE|CEP|DCEP|CW|BCEP|SPB|GDOR|BY|RS|ROT|ELL|ACV|ZZ)(?:[:/+]|$)", re.IGNORECASE)
@@ -365,6 +368,8 @@ def compute_host_glare_and_roche_metrics(
         host_type = "HOT_SUBDWARF"
     elif math.isfinite(mg0) and mg0 <= -2.0:
         host_type = "SUPERGIANT_OR_BRIGHT_GIANT"
+    elif math.isfinite(mg0) and (-2.0 < mg0 < 0.0) and math.isfinite(bprp0) and bprp0 <= 0.15:
+        host_type = "LUMINOUS_OB_STAR"
     elif math.isfinite(mg0) and (
         (-2.0 < mg0 < 2.8 and math.isfinite(bprp0) and bprp0 >= 0.75)
         or (mg0 < 1.0 and math.isfinite(bprp0) and bprp0 > 0.35)
@@ -408,12 +413,18 @@ def compute_host_glare_and_roche_metrics(
         eff_pair_ratio = max(vals_p) if vals_p else float("nan")
 
     # Evolved/luminous hosts can hide a bright MS companion in glare (LB-1 / HR 6819 / NGC 1850 BH1).
-    is_luminous_evolved = (
-        host_type in ("SUPERGIANT_OR_BRIGHT_GIANT", "RED_GIANT_OR_SUBGIANT")
-        or (math.isfinite(mg0) and mg0 < 2.5 and host_type not in ("WHITE_DWARF", "HOT_SUBDWARF"))
+    # Require eff_single_ratio >= 1.0 for ALL hosts (no gap between 0.50 and 1.0), and enforce a
+    # 3.0x ZAMS-blackbody safety margin on luminous M_G,0 < 0.0 hosts (supergiants & hot O/B stars).
+    is_luminous_m_lt_0 = (
+        host_type in ("SUPERGIANT_OR_BRIGHT_GIANT", "LUMINOUS_OB_STAR")
+        or (math.isfinite(mg0) and mg0 < 0.0 and host_type not in ("WHITE_DWARF", "HOT_SUBDWARF"))
     )
     fails_ms_glare_veto = bool(
-        is_luminous_evolved and math.isfinite(eff_single_ratio) and eff_single_ratio < 0.50
+        math.isfinite(eff_single_ratio)
+        and (eff_single_ratio < 1.0 or (is_luminous_m_lt_0 and eff_single_ratio < 3.0))
+    )
+    luminous_host_marginal_glare = bool(
+        is_luminous_m_lt_0 and math.isfinite(eff_single_ratio) and 1.0 <= eff_single_ratio < 3.0
     )
     rules_out_single_ms = bool(math.isfinite(eff_single_ratio) and eff_single_ratio >= 1.0)
     rules_out_single_ms_585 = bool(math.isfinite(f_s_585) and f_s_585 >= 1.0)
@@ -453,6 +464,7 @@ def compute_host_glare_and_roche_metrics(
         "eff_single_ms_glare_ratio": eff_single_ratio,
         "eff_inner_pair_glare_ratio": eff_pair_ratio,
         "fails_ms_glare_veto": fails_ms_glare_veto,
+        "luminous_host_marginal_glare": luminous_host_marginal_glare,
         "rules_out_single_ms": rules_out_single_ms,
         "rules_out_single_ms_585nm": rules_out_single_ms_585,
         "rules_out_single_ms_860nm": rules_out_single_ms_860,
@@ -503,23 +515,30 @@ def compute_neowise_bh_metrics(
     pmra_masyr: float = 0.0,
     pmdec_masyr: float = 0.0,
     max_sep_arcsec: float = 3.0,
+    allwise_w1: float = float("nan"),
 ) -> dict[str, Any]:
-    """Compute AUDITOR-verified 10.5-yr NEOWISE-R visit metrics (W2 UL-safe, ``sep <= 3.0"``, sub-Nyquist LS)."""
+    """Compute AUDITOR-verified 10.5-yr NEOWISE-R visit metrics (W2 UL-safe, ``sep <= 3.0"``, sub-Nyquist LS, W1 sat guard)."""
+    aw1 = _to_float(allwise_w1)
     out: dict[str, Any] = {
         "n_neo_clean_frames": 0,
         "n_neo_visits": 0,
         "neo_w1_med": float("nan"),
         "neo_w1_range": float("nan"),
         "neo_w1_chi2_red": float("nan"),
+        "neo_w1_intra_visit_iqr_med": float("nan"),
         "neo_w1w2_med": float("nan"),
         "neo_ls_period_d": float("nan"),
         "neo_ls_r2": float("nan"),
         "neo_ls_amp_p2p_mag": float("nan"),
+        "neo_w1_saturated": bool(math.isfinite(aw1) and aw1 < WISE_W1_SATURATION_MAG),
+        "neowise_ir_vetted": False,
+        "neowise_vetting_status": "NO_NEOWISE_DETECTION",
         "neo_lpv_or_ir_var_flag": False,
     }
     if df_neo is None or len(df_neo) == 0:
         return out
 
+    n_raw = int(len(df_neo))
     df = df_neo.copy()
     for col in ("ra", "dec", "mjd", "w1mpro", "w1sigmpro", "w2mpro", "w2sigmpro", "qual_frame", "qi_fact", "saa_sep"):
         if col in df.columns:
@@ -528,7 +547,7 @@ def compute_neowise_bh_metrics(
             df[col] = np.nan
 
     # Base W1 quality mask — NEVER drop frames with missing w2sigmpro (W2 upper limits!).
-    ok = (
+    ok_base = (
         np.isfinite(df["mjd"].to_numpy())
         & np.isfinite(df["w1mpro"].to_numpy())
         & np.isfinite(df["w1sigmpro"].to_numpy())
@@ -538,33 +557,44 @@ def compute_neowise_bh_metrics(
         & np.isfinite(df["dec"].to_numpy())
     )
     if "qual_frame" in df_neo.columns:
-        ok &= df["qual_frame"].fillna(0.0).to_numpy() > 0.0
+        ok_base &= df["qual_frame"].fillna(0.0).to_numpy() > 0.0
     if "qi_fact" in df_neo.columns:
-        ok &= df["qi_fact"].fillna(0.0).to_numpy() > 0.0
+        ok_base &= df["qi_fact"].fillna(0.0).to_numpy() > 0.0
     if "saa_sep" in df_neo.columns:
-        ok &= df["saa_sep"].fillna(0.0).to_numpy() > 0.0
+        ok_base &= df["saa_sep"].fillna(0.0).to_numpy() > 0.0
     if "moon_masked" in df_neo.columns:
-        ok &= np.array([_is_unmasked_moon(v) for v in df["moon_masked"].tolist()], dtype=bool)
+        ok_base &= np.array([_is_unmasked_moon(v) for v in df["moon_masked"].tolist()], dtype=bool)
+    n_after_base_no_cc = int(np.sum(ok_base))
+
+    ok = ok_base.copy()
     if "cc_flags" in df_neo.columns:
         ok &= np.array([str(v).strip()[:1] in ("", "0") for v in df["cc_flags"].tolist()], dtype=bool)
+    n_after_cc = int(np.sum(ok))
 
     df = df.loc[ok].copy()
-    if len(df) == 0:
-        return out
+    n_after_sep = 0
+    if len(df) > 0:
+        # Propagate Gaia DR4 (2017.5) position to each exposure's MJD and enforce sep <= 3.0".
+        epoch_yr = J2000_EPOCH_YEAR + (df["mjd"].to_numpy(dtype=np.float64) - J2000_MJD) / DAYS_PER_JULIAN_YEAR
+        ra_exp, dec_exp = propagate_ra_dec(
+            np.full(len(df), ra_2017p5, dtype=np.float64),
+            np.full(len(df), dec_2017p5, dtype=np.float64),
+            np.full(len(df), pmra_masyr if math.isfinite(_to_float(pmra_masyr)) else 0.0, dtype=np.float64),
+            np.full(len(df), pmdec_masyr if math.isfinite(_to_float(pmdec_masyr)) else 0.0, dtype=np.float64),
+            from_epoch_yr=GAIA_DR4_EPOCH_YEAR,
+            to_epoch_yr=epoch_yr,
+        )
+        sep = angular_sep_arcsec(ra_exp, dec_exp, df["ra"].to_numpy(dtype=np.float64), df["dec"].to_numpy(dtype=np.float64))
+        df = df.loc[sep <= float(max_sep_arcsec)].copy()
+        n_after_sep = int(len(df))
 
-    # Propagate Gaia DR4 (2017.5) position to each exposure's MJD and enforce sep <= 3.0".
-    epoch_yr = J2000_EPOCH_YEAR + (df["mjd"].to_numpy(dtype=np.float64) - J2000_MJD) / DAYS_PER_JULIAN_YEAR
-    ra_exp, dec_exp = propagate_ra_dec(
-        np.full(len(df), ra_2017p5, dtype=np.float64),
-        np.full(len(df), dec_2017p5, dtype=np.float64),
-        np.full(len(df), pmra_masyr if math.isfinite(_to_float(pmra_masyr)) else 0.0, dtype=np.float64),
-        np.full(len(df), pmdec_masyr if math.isfinite(_to_float(pmdec_masyr)) else 0.0, dtype=np.float64),
-        from_epoch_yr=GAIA_DR4_EPOCH_YEAR,
-        to_epoch_yr=epoch_yr,
-    )
-    sep = angular_sep_arcsec(ra_exp, dec_exp, df["ra"].to_numpy(dtype=np.float64), df["dec"].to_numpy(dtype=np.float64))
-    df = df.loc[sep <= float(max_sep_arcsec)].copy()
     if len(df) == 0:
+        if n_after_base_no_cc >= 20 and n_after_cc < 0.2 * n_after_base_no_cc:
+            out["neowise_vetting_status"] = "NO_CLEAN_VISITS_CC_FLAG_HALO_OR_SPIKE"
+        elif n_after_cc >= 20 and n_after_sep < 10:
+            out["neowise_vetting_status"] = "NO_CLEAN_VISITS_NEIGHBOR_SEP_GT_3ARC"
+        elif n_raw > 0:
+            out["neowise_vetting_status"] = "NO_CLEAN_VISITS_FAINT_OR_SPARSE"
         return out
     out["n_neo_clean_frames"] = int(len(df))
 
@@ -575,7 +605,7 @@ def compute_neowise_bh_metrics(
     visit_id = np.cumsum(gaps > 45.0)
     df["visit_id"] = visit_id
 
-    v_t, v_w1, v_e1, v_w1w2 = [], [], [], []
+    v_t, v_w1, v_e1, v_iqr, v_w1w2 = [], [], [], [], []
     for _, grp in df.groupby("visit_id", sort=True):
         if len(grp) < 3:
             continue
@@ -583,10 +613,12 @@ def compute_neowise_bh_metrics(
         e1 = grp["w1sigmpro"].to_numpy(dtype=np.float64)
         w1_med = float(np.median(w1))
         scatter = float(1.4826 * np.median(np.abs(w1 - w1_med))) if len(w1) > 1 else 0.0
+        iqr_v = float(np.percentile(w1, 75) - np.percentile(w1, 25)) if len(w1) >= 3 else 0.0
         err_visit = max(float(np.median(e1)) / math.sqrt(len(w1)), scatter / math.sqrt(len(w1)), 0.015)
         v_t.append(float(np.median(grp["mjd"].to_numpy(dtype=np.float64))))
         v_w1.append(w1_med)
         v_e1.append(err_visit)
+        v_iqr.append(iqr_v)
 
         # W2 visit median uses ONLY frames with finite positive w2sigmpro (never drops W1 frames!).
         w2 = grp["w2mpro"].to_numpy(dtype=np.float64)
@@ -598,13 +630,21 @@ def compute_neowise_bh_metrics(
     n_vis = len(v_t)
     out["n_neo_visits"] = int(n_vis)
     if n_vis == 0:
+        if n_after_base_no_cc >= 20 and n_after_cc < 0.2 * n_after_base_no_cc:
+            out["neowise_vetting_status"] = "NO_CLEAN_VISITS_CC_FLAG_HALO_OR_SPIKE"
+        elif n_after_cc >= 20 and n_after_sep < 10:
+            out["neowise_vetting_status"] = "NO_CLEAN_VISITS_NEIGHBOR_SEP_GT_3ARC"
+        else:
+            out["neowise_vetting_status"] = "NO_CLEAN_VISITS_FAINT_OR_SPARSE"
         return out
 
     vt = np.asarray(v_t, dtype=np.float64)
     vw1 = np.asarray(v_w1, dtype=np.float64)
     ve1 = np.asarray(v_e1, dtype=np.float64)
     med_w1 = float(np.median(vw1))
+    iqr_med = float(np.median(np.asarray(v_iqr, dtype=np.float64)))
     out["neo_w1_med"] = med_w1
+    out["neo_w1_intra_visit_iqr_med"] = iqr_med
     if len(v_w1w2) > 0:
         out["neo_w1w2_med"] = float(np.median(np.asarray(v_w1w2, dtype=np.float64)))
     if n_vis >= 2:
@@ -628,9 +668,27 @@ def compute_neowise_bh_metrics(
             out["neo_ls_r2"] = r2
             out["neo_ls_amp_p2p_mag"] = amp_p2p
 
+    neo_sat = bool(
+        (math.isfinite(med_w1) and med_w1 < WISE_W1_SATURATION_MAG)
+        or (math.isfinite(aw1) and aw1 < WISE_W1_SATURATION_MAG)
+        or (math.isfinite(iqr_med) and iqr_med >= WISE_INTRA_VISIT_IQR_SAT_MAG)
+    )
+    ir_vetted = bool(n_vis >= 6 and not neo_sat)
+    out["neo_w1_saturated"] = neo_sat
+    out["neowise_ir_vetted"] = ir_vetted
+    if ir_vetted:
+        out["neowise_vetting_status"] = "IR_VETTED_GE6_VISITS"
+    elif neo_sat:
+        out["neowise_vetting_status"] = "SATURATED_W1_LT_7"
+    elif n_after_base_no_cc >= 20 and n_after_cc < 0.3 * n_after_base_no_cc:
+        out["neowise_vetting_status"] = "LIMITED_BY_CC_FLAG_HALO_OR_SPIKE"
+    else:
+        out["neowise_vetting_status"] = "FEWER_THAN_6_CLEAN_VISITS"
+
     r2_val = _to_float(out["neo_ls_r2"])
+    # Never raise an IR LPV impostor flag in the WISE W1 saturation regime!
     out["neo_lpv_or_ir_var_flag"] = bool(
-        n_vis >= 6
+        ir_vetted
         and (
             (w1_rng >= 0.40 and chi2 >= 8.0)
             or (n_vis >= 8 and w1_rng >= 0.25 and math.isfinite(r2_val) and r2_val >= 0.68)
@@ -1140,6 +1198,8 @@ def classify_dr4_bh_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
     v_prob = _to_float(row.get("vari_best_class_prob"))
     if v_cls in ("LPV", "MIRA_SR", "ECL", "BE_GCAS_SXARI") and math.isfinite(v_prob) and v_prob >= 0.50:
         tags.append(f"DR4_ML_{v_cls}")
+    if _is_true(row.get("neo_w1_saturated")):
+        tags.append("NEOWISE_W1_SATURATED")
     if _is_true(row.get("neo_lpv_or_ir_var_flag")):
         tags.append("NEOWISE_IR_LPV_VAR")
 
@@ -1176,6 +1236,8 @@ def classify_dr4_bh_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
 
     if _is_true(row.get("fails_ms_glare_veto")):
         tags.append("MS_GLARE_AMBIGUOUS")
+    if _is_true(row.get("luminous_host_marginal_glare")):
+        tags.append("LUMINOUS_HOST_MARGINAL_GLARE")
     if math.isfinite(ecc) and ecc >= 0.95 and (not math.isfinite(sig) or sig < 8.0):
         tags.append("EXTREME_ECC_LOW_SIG")
     if math.isfinite(nb_sep) and nb_sep <= 2.0 and math.isfinite(nb_g) and math.isfinite(tg) and nb_g <= tg + 2.0:
@@ -1198,14 +1260,38 @@ def classify_dr4_bh_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
     if math.isfinite(nb_sep) and nb_sep <= 2.0 and math.isfinite(nb_g) and math.isfinite(tg) and nb_g <= tg + 2.0:
         return BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT, "SEVERE_2ARC_ASTROMETRIC_BLEND", ",".join(tags)
 
+    # Resolve IR-vetted flag cleanly (honors explicit column or falls back safely for synthetic dicts).
+    neo_sat = _is_true(row.get("neo_w1_saturated"))
+    n_neo_vis_val = _to_float(row.get("n_neo_visits"))
+    n_neo_vis = int(n_neo_vis_val) if math.isfinite(n_neo_vis_val) else 0
+    if "neowise_ir_vetted" in row and row.get("neowise_ir_vetted") is not None and str(row.get("neowise_ir_vetted")).strip() != "":
+        ir_ok = _is_true(row.get("neowise_ir_vetted"))
+    else:
+        ir_ok = (n_neo_vis >= 6) and (not neo_sat)
+
     # Bucket 4: Unrefuted LPV photocenter jitter, EB, Be/stripped-star, or Trap #16 triple impostors.
+    # Exception: stars flagged ONLY by Gaia DR4 LPV flags (no VSX, no unsaturated IR LPV, no ZTF LPV/EB)
+    # whose independent unsaturated NEOWISE (ΔW1 < 0.20) AND clean ZTF (rng < 0.25, χ²_trim < 10)
+    # are both modest-amplitude are routed to Bucket 3 needing spectroscopic confirmation (e.g. Gaia-BH15).
     impostor_prefixes = (
         "NOTE_LPV", "DR4_VARI_LPV", "DR4_VARI_EB", "NOTE_BE_GCAS", "NOTE_STRIPPED_BE",
         "DR4_ML_", "NEOWISE_IR_LPV_VAR", "ZTF_ECLIPSING_BINARY", "ZTF_LPV_PULSATION",
         "TRAP16_INNER_BINARY_TRIPLE", "ROCHE_LOBE_OVERFILL", "VSX_INDEP_",
     )
+    gaia_lpv_only_tags = {"NOTE_LPV", "DR4_VARI_LPV", "DR4_ML_LPV"}
     imp_hits = [t for t in tags if t.startswith(impostor_prefixes)]
     if imp_hits:
+        nw_rng = _to_float(row.get("neo_w1_range"))
+        ztf_rng = _to_float(row.get("ztf_mag_range_98_02"))
+        ztf_chi2 = _to_float(row.get("ztf_chi2_trim"))
+        modest_dual_regime = (
+            set(imp_hits).issubset(gaia_lpv_only_tags)
+            and ir_ok and math.isfinite(nw_rng) and nw_rng < 0.20
+            and ztf_clean_ok and math.isfinite(ztf_rng) and ztf_rng < 0.25
+            and math.isfinite(ztf_chi2) and ztf_chi2 < 10.0
+        )
+        if modest_dual_regime:
+            return BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA, "GAIA_LPV_FLAGGED_MODEST_AMP_NEEDING_SPECTRA", ",".join(tags)
         if any("LPV" in t for t in imp_hits):
             sub = "LPV_PHOTOCENTER_JITTER_IMPOSTOR"
         elif any("EB" in t or "ECLIPSER" in t or "ECLIPSING" in t for t in imp_hits):
@@ -1224,7 +1310,7 @@ def classify_dr4_bh_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
         tags.append("MASS_GAP_1P4_TO_3P0_MSUN")
         return BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA, "CLEAN_MASS_GAP_NS_OR_LIGHT_BH_CANDIDATE", ",".join(tags)
     if _is_true(row.get("fails_ms_glare_veto")):
-        return BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA, "LUMINOUS_GIANT_SUPERGIANT_GLARE_AMBIGUOUS", ",".join(tags)
+        return BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA, "LUMINOUS_HOST_GLARE_AMBIGUOUS", ",".join(tags)
 
     # Buckets 1 & 2: Clean dormant >= 3.0 Msun black hole candidates!
     is_pub = _is_true(row.get("note_is_published_bh"))
@@ -1235,8 +1321,11 @@ def classify_dr4_bh_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
     else:
         sub = "CLEAN_DORMANT_BH_CANDIDATE"
 
+    if not ir_ok:
+        tags.append("NO_CLEAN_NEOWISE_IR_COVERAGE")
+
     if ztf_clean_ok:
-        return BUCKET_CLEAN_DORMANT_BH_ZTF_IR_VETTED, sub, ",".join(tags)
+        return BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED, sub, ",".join(tags)
 
     if _to_float(row.get("dec")) <= -28.0:
         tags.append("SOUTH_SKY_OUTSIDE_ZTF")
@@ -1246,4 +1335,4 @@ def classify_dr4_bh_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
         tags.append(f"ZTF_HALO_{halo_cls}")
     else:
         tags.append("ZTF_LT_40_EPOCHS")
-    return BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED, sub, ",".join(tags)
+    return BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT, sub, ",".join(tags)

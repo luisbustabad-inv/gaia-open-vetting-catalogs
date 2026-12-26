@@ -13,10 +13,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import zipfile
 from pathlib import Path
 
 C21_ROOT = Path(__file__).resolve().parents[1]
+REPO_README = C21_ROOT / "README.md"
 REL_DIR = C21_ROOT / "zenodo_release"
 ZIP_PATH = REL_DIR / "gaia_dr4_bh_candidates_vetting_v1.0.zip"
 META_PATH = REL_DIR / "zenodo_metadata_v1.0.json"
@@ -31,45 +33,25 @@ def _sha256_bytes(data: bytes) -> str:
 
 def main() -> None:
     REL_DIR.mkdir(parents=True, exist_ok=True)
+    if not REPO_README.exists():
+        raise FileNotFoundError(f"Missing canonical README: {REPO_README}")
+    # Guarantee 100% byte-for-byte parity between c021/README.md, zenodo_release/README.md, and ZIP README.md.
+    readme_txt = REPO_README.read_text(encoding="utf-8")
+    if "](../" in readme_txt:
+        raise ValueError("Canonical c021/README.md contains '../' links that escape the standalone Zenodo ZIP!")
+    shutil.copyfile(REPO_README, REL_README)
+
     js = json.loads(PHASE2_JSON.read_text(encoding="utf-8"))
     bc = js["bucket_counts"]
     t20 = js["trap20_unrefuted_audit"]
-
-    rel_readme = f"""# Complete All-Sky Multi-Survey Audit of All 126 Gaia DR4 Black Hole Candidate Orbits (v1.0)
-
-**Author:** Luis Bustabad Alonso (ORCID: 0009-0007-7015-0353)  
-**Licenses:** MIT (Python code & offline unit tests) · CC-BY 4.0 (catalogs, reports, figures)
-
-This standalone open-data release audits 100% of `gaiadr4.bh_two_body_orbit` (126 candidate rows:
-26 Confidence Level 1 `Gaia-BH1..26`, 29 Level 2 unrefuted unnamed, 71 Level 3 officially refuted)
-across Gaia DR4 companion tables, Gaia DR3 `<= 30"` neighbor cones (propagated from `2017.5` to
-`2016.0`, zero self-matches), AAVSO VSX, AllWISE, 10.5-year NEOWISE-R (`sep <= 3.0"` per exposure,
-W2 upper-limit safe, sub-Nyquist `[366, 1000] d` LS), and unclipped dual-band SNAD ZTF DR light curves.
-
-## Summary Counts
-
-- **Clean dormant BH candidates (ZTF + IR vetted):** {bc['CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED']}
-- **Clean dormant BH candidates (South/Bright, IR vetted):** {bc['CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED']}
-- **Glare-ambiguous / unconstrained mass / mass-gap (1.4–3.0 Msun):** {bc['LUMINOUS_HOST_GLARE_OR_MASS_GAP_NEEDING_SPECTRA']}
-- **LPV / EB / Be / triple impostors (incl. Gaia-BH15):** {bc['LPV_PHOTOCENTER_JITTER_EB_OR_TRIPLE_IMPOSTOR']}
-- **Gaia DR4 refuted / spurious extreme-e orbits:** {bc['GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT']}
-- **Trap #20 unrefuted LPV/EB/Be/triple impostors:** {t20['unrefuted_lpv_eb_triple_impostors_b4']}
-
-## CSV Loading Warning
-
-Always load CSV tables with `dtype={{"source_id": str}}` and
-`keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"]` to preserve 19-digit Gaia
-`source_id` integers and legitimate AAVSO VSX `"NA"` (Fast Classical Nova) classifications.
-
-## Offline Verification
-
-```bash
-pytest tests -q
-```
-
-Verify checksums against `MANIFEST_SHA256.txt` before reuse.
-"""
-    REL_README.write_text(rel_readme, encoding="utf-8")
+    sc = js["survey_coverage"]
+    n_comp_ok = int(sc.get("n_companion_tables_ok", 7))
+    n_comp_att = int(sc.get("n_companion_tables_attempted", 8))
+    comp_note = (
+        f"{n_comp_ok} Gaia DR4 companion tables"
+        if n_comp_ok == n_comp_att
+        else f"{n_comp_ok}/{n_comp_att} Gaia DR4 companion tables (vari_summary unavailable on ESA TAP)"
+    )
 
     # Collect files to pack cleanly into ZIP.
     include_rel = [
@@ -122,6 +104,7 @@ Verify checksums against `MANIFEST_SHA256.txt` before reuse.
             got_h = _sha256_bytes(zf.read(arcname))
             if got_h != exp_h:
                 raise RuntimeError(f"SHA-256 mismatch for {arcname}")
+        assert zf.read("README.md") == REPO_README.read_bytes(), "README parity check failed!"
 
     zip_bytes = ZIP_PATH.read_bytes()
     zip_md5 = hashlib.md5(zip_bytes).hexdigest()
@@ -135,17 +118,21 @@ Verify checksums against `MANIFEST_SHA256.txt` before reuse.
             "description": (
                 f"<p>Reproducible, unit-tested open-data multi-survey vetting catalog auditing 100% of "
                 f"<code>gaiadr4.bh_two_body_orbit</code> (N = 126 unique Gaia DR4 source_ids: 26 Level-1 "
-                f"Gaia-BH1..26, 29 Level-2 unrefuted unnamed, 71 Level-3 officially refuted) using Gaia DR4 "
-                f"companion tables (explicit UTF-8 decode), Gaia DR3 &le;30&Prime; neighbor cones (ref_epoch "
+                f"Gaia-BH1..26, 29 Level-2 unrefuted unnamed, 71 Level-3 officially refuted) using {comp_note} "
+                f"(explicit UTF-8 decode), Gaia DR3 &le;30&Prime; neighbor cones (ref_epoch "
                 f"2017.5 &rarr; 2016.0, zero self-matches), AAVSO VSX, AllWISE, 10.5-year NEOWISE-R "
-                f"(sep &le; 3.0&Prime; per exposure, W2 upper-limit safe, sub-Nyquist [366, 1000] d Lomb-Scargle), "
-                f"and unclipped dual-band SNAD ZTF DR light curves.</p>"
-                f"<p><b>5-Bucket Summary:</b> {bc['CLEAN_DORMANT_BH_ZTF_AND_IR_VETTED']} clean dormant BHs "
-                f"(ZTF+IR vetted), {bc['CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT_IR_VETTED']} clean dormant BHs "
-                f"(South/bright, IR vetted), {bc['LUMINOUS_HOST_GLARE_OR_MASS_GAP_NEEDING_SPECTRA']} "
-                f"glare-ambiguous/unconstrained/mass-gap (1.4&ndash;3.0 Msun), "
-                f"{bc['LPV_PHOTOCENTER_JITTER_EB_OR_TRIPLE_IMPOSTOR']} LPV/EB/Be/triple impostors "
-                f"(incl. Level-1 Gaia-BH15, 37.4 Msun claimed around an M_G,0 = -3.16 LPV), and "
+                f"(sep &le; 3.0&Prime; per exposure, W2 upper-limit safe, sub-Nyquist [366, 1000] d Lomb-Scargle, "
+                f"WISE W1 &lt; 7.0 mag saturation guard), and unclipped dual-band SNAD ZTF DR light curves.</p>"
+                f"<p><b>5-Bucket Summary:</b> {bc['CLEAN_DORMANT_BH_ZTF_VETTED']} clean dormant BHs "
+                f"(ZTF-vetted: {t20['clean_ztf_and_ir_vetted']} ZTF+IR, {t20['clean_ztf_only_no_ir']} ZTF-only), "
+                f"{bc['CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT']} clean dormant BHs "
+                f"(South/bright: {t20['clean_south_or_bright_ir_vetted']} IR-vetted, "
+                f"{t20['clean_gaia_glare_only_no_ztf_no_ir']} Gaia+glare-only; all {t20['unrefuted_clean_bh_b1_b2']} "
+                f"have F2/F1 &ge; {t20['clean_b1_b2_min_glare_ratio']:.2f}), "
+                f"{bc['LUMINOUS_HOST_GLARE_OR_MASS_GAP_NEEDING_SPECTRA']} glare-ambiguous (incl. B-stars &amp; "
+                f"WISE-saturated giants)/unconstrained/mass-gap (1.4&ndash;3.0 Msun)/modest-amplitude Gaia-LPV "
+                f"(incl. Level-1 Gaia-BH15, &Delta;W1=0.052 mag) needing spectra, "
+                f"{bc['LPV_PHOTOCENTER_JITTER_EB_OR_TRIPLE_IMPOSTOR']} LPV/RVB/EB impostors, and "
                 f"{bc['GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT']} Gaia DR4 refuted or spurious extreme-e orbits.</p>"
             ),
             "creators": [{"name": "Bustabad Alonso, Luis", "orcid": "0009-0007-7015-0353"}],

@@ -1,33 +1,28 @@
-# Complete All-Sky Multi-Survey Audit of All 126 Gaia DR4 Black Hole Candidate Orbits (v1.0)
+# Color #21 — Gaia DR4 Black Hole Candidate Orbits Multi-Survey Audit (`v1.0`)
 
-**Author:** Luis Bustabad Alonso (ORCID: 0009-0007-7015-0353)  
-**Licenses:** MIT (Python code & offline unit tests) · CC-BY 4.0 (catalogs, reports, figures)
+Complete, reproducible, unit-tested open-data audit of **all 126 official Gaia DR4 black hole candidate orbits** (`gaiadr4.bh_two_body_orbit`: `26` Level-1 `Gaia-BH1..26`, `29` Level-2 unrefuted unnamed, `71` Level-3 officially refuted) using 8 Gaia DR4 companion tables, DR3 `≤ 30″` neighbor cones, Harvard VizieR **AAVSO VSX** & **AllWISE**, **10.5-year NEOWISE-R** (`sep ≤ 3.0″`, sub-Nyquist `[366, 1000] d`, W2 upper-limit safe, WISE `W1 < 7.0` saturation guard), and unclipped dual-band **SNAD ZTF DR** light curves.
 
-This standalone open-data release audits 100% of `gaiadr4.bh_two_body_orbit` (126 candidate rows:
-26 Confidence Level 1 `Gaia-BH1..26`, 29 Level 2 unrefuted unnamed, 71 Level 3 officially refuted)
-across Gaia DR4 companion tables, Gaia DR3 `<= 30"` neighbor cones (propagated from `2017.5` to
-`2016.0`, zero self-matches), AAVSO VSX, AllWISE, 10.5-year NEOWISE-R (`sep <= 3.0"` per exposure,
-W2 upper-limit safe, sub-Nyquist `[366, 1000] d` LS), and unclipped dual-band SNAD ZTF DR light curves.
+**Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353)) · **License:** MIT (code) / CC-BY 4.0 (data, figures, reports)
 
-## Summary Counts
+## Headline Results (`N = 126`)
 
-- **Clean dormant BH candidates (ZTF + IR vetted):** 12
-- **Clean dormant BH candidates (South/Bright, IR vetted):** 18
-- **Glare-ambiguous / unconstrained mass / mass-gap (1.4–3.0 Msun):** 12
-- **LPV / EB / Be / triple impostors (incl. Gaia-BH15):** 12
-- **Gaia DR4 refuted / spurious extreme-e orbits:** 72
-- **Trap #20 unrefuted LPV/EB/Be/triple impostors:** 12
+| Bucket | Count | Share |
+|---|---:|---:|
+| `CLEAN_DORMANT_BH_ZTF_VETTED` | **12** | 9.5% |
+| `CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT` | **14** | 11.1% |
+| `LUMINOUS_HOST_GLARE_OR_MASS_GAP_NEEDING_SPECTRA` | **20** | 15.9% |
+| `LPV_PHOTOCENTER_JITTER_EB_OR_TRIPLE_IMPOSTOR` | **8** | 6.3% |
+| `GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT` | **72** | 57.1% |
 
-## CSV Loading Warning
+- **Clean dormant BHs (`26` total, all `F₂/F₁ ≥ 7.74`):** `9` ZTF+IR vetted, `3` ZTF-only (no clean NEOWISE), `11` South/bright IR-vetted, `3` Gaia+glare-only.
+- **Trap #20 & saturation audit inside the `55` unrefuted Level 1+2 orbits:** **`8`** LPV/RVB/EB/Be impostors, **`20`** needing spectra (glare-ambiguous incl. B-stars `BHOI-039`/`059`, WISE-saturated giants `BHOI-096`/`109`, `m2_lower = NaN`, mass-gap `BHOI-099`, and modest-amplitude Gaia-LPV `Gaia-BH15`), and **`1`** spurious extreme-`e` orbit (`BHOI-027`).
+- **Full report (EN + ES):** [`reports/c021_final_report.md`](reports/c021_final_report.md)
+- **Data tables:** [`data/processed/color21_dr4_bh_master.csv`](data/processed/color21_dr4_bh_master.csv) (`126` rows) & [`data/processed/c021_clean_dormant_bh_targets.csv`](data/processed/c021_clean_dormant_bh_targets.csv) (clean follow-up priority list).
+- **CSV loading note:** Always pass `dtype={"source_id": str}` and `keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"]`.
 
-Always load CSV tables with `dtype={"source_id": str}` and
-`keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"]` to preserve 19-digit Gaia
-`source_id` integers and legitimate AAVSO VSX `"NA"` (Fast Classical Nova) classifications.
-
-## Offline Verification
+## Reproducing Offline Unit Tests
 
 ```bash
 pytest tests -q
 ```
-
-Verify checksums against `MANIFEST_SHA256.txt` before reuse.
+(From monorepo root: `pytest c021_dr4_bh_candidates_vetting/tests -q`.)

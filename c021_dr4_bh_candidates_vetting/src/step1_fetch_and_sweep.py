@@ -155,7 +155,7 @@ def _run_esa_async_utf8(query: str, label: str, max_retries: int = 8) -> str:
     raise RuntimeError(f"{label} failed after {max_retries} attempts")
 
 
-def _ensure_bh_and_companions() -> tuple[pd.DataFrame, dict[str, pd.DataFrame], int]:
+def _ensure_bh_and_companions() -> tuple[pd.DataFrame, dict[str, pd.DataFrame], int, dict[str, dict[str, Any]]]:
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     COMP_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -198,7 +198,13 @@ def _ensure_bh_and_companions() -> tuple[pd.DataFrame, dict[str, pd.DataFrame], 
             f"SELECT source_id, ref_epoch, ra, dec, l, b, parallax, parallax_error, pmra, pmdec, "
             f"phot_g_mean_mag, bp_rp, ruwe FROM gaiadr4.gaia_source WHERE source_id IN ({id_sql})",
         ),
-        "vari_summary": (COMP_DIR / "vari_summary.csv", f"SELECT * FROM gaiadr4.vari_summary WHERE source_id IN ({id_sql})"),
+        "vari_summary": (
+            COMP_DIR / "vari_summary.csv",
+            f"SELECT source_id, num_selected_g_fov, mean_mag_g_fov, median_mag_g_fov, "
+            f"range_mag_g_fov, trimmed_range_mag_g_fov, std_dev_mag_g_fov, "
+            f"iqr_mag_g_fov, abbe_mag_g_fov "
+            f"FROM gaiadr4.vari_summary WHERE source_id IN ({id_sql})",
+        ),
         "vari_classifier": (
             COMP_DIR / "vari_classifier_result.csv",
             f"SELECT source_id, classifier_name, classifier_best_class_name, classifier_best_class_prob "
@@ -212,6 +218,7 @@ def _ensure_bh_and_companions() -> tuple[pd.DataFrame, dict[str, pd.DataFrame], 
     }
 
     comps: dict[str, pd.DataFrame] = {}
+    companion_status: dict[str, dict[str, Any]] = {}
     for key, (path, q) in tables.items():
         if not path.exists() or path.stat().st_size == 0:
             try:
@@ -227,12 +234,17 @@ def _ensure_bh_and_companions() -> tuple[pd.DataFrame, dict[str, pd.DataFrame], 
                 _log(f"  [WARN] Companion '{key}' fetch failed ({exc}); writing empty marker.")
                 path.write_text("source_id\n", encoding="utf-8")
         raw_txt = path.read_text(encoding="utf-8").strip()
-        if not raw_txt or len(raw_txt.splitlines()) <= 1:
+        lines = raw_txt.splitlines() if raw_txt else []
+        hdr_line = lines[0].strip() if lines else ""
+        if not raw_txt or len(lines) <= 1:
             comps[key] = pd.DataFrame(columns=["source_id"])
+            status = "failed_empty_marker" if hdr_line in ("", "source_id") else "ok"
+            companion_status[key] = {"status": status, "rows": 0}
         else:
             cdf = pd.read_csv(io.StringIO(raw_txt), dtype={"source_id": str}, keep_default_na=False, na_values=SAFE_NA_VALUES)
             cdf["source_id"] = cdf["source_id"].astype(str).str.strip()
             comps[key] = cdf
+            companion_status[key] = {"status": "ok", "rows": int(len(cdf))}
 
     # Rescue any source_id missing from gaiadr4.gaia_source via DR3.
     gs = comps["gaia_source"]
@@ -251,7 +263,7 @@ def _ensure_bh_and_companions() -> tuple[pd.DataFrame, dict[str, pd.DataFrame], 
         except Exception as exc:
             _log(f"  [WARN] DR3 rescue skipped ({exc})")
 
-    return df_bh, comps, repaired_rows
+    return df_bh, comps, repaired_rows, companion_status
 
 
 def _fetch_irsa_halos(df_bh: pd.DataFrame) -> pd.DataFrame:
@@ -696,7 +708,7 @@ def _fetch_all_ztf(df_bh: pd.DataFrame) -> int:
 def main() -> None:
     t0 = time.monotonic()
     PROC_DIR.mkdir(parents=True, exist_ok=True)
-    df_bh, comps, repaired_rows = _ensure_bh_and_companions()
+    df_bh, comps, repaired_rows, companion_status = _ensure_bh_and_companions()
     df_halo = _fetch_irsa_halos(df_bh)
     df_vsx, df_aw, viz_errs = _fetch_vsx_and_allwise(df_bh)
     neo_err = _fetch_all_neowise(df_bh)
@@ -766,8 +778,15 @@ def main() -> None:
                 df_neo = pd.DataFrame()
         else:
             df_neo = pd.DataFrame()
+        aw1 = _to_f(aw_map.get(sid, {}).get("allwise_w1"))
         neo_m = compute_neowise_bh_metrics(
-            df_neo, ra_2017p5=ra, dec_2017p5=dec, pmra_masyr=pmra, pmdec_masyr=pmdec, max_sep_arcsec=3.0
+            df_neo,
+            ra_2017p5=ra,
+            dec_2017p5=dec,
+            pmra_masyr=pmra,
+            pmdec_masyr=pmdec,
+            max_sep_arcsec=3.0,
+            allwise_w1=aw1,
         )
 
         # ZTF DR unclipped optical forced + blind sweep.
@@ -800,11 +819,16 @@ def main() -> None:
     df_out = pd.DataFrame(out_rows)
     df_out.to_csv(PHASE1_CSV, index=False, encoding="utf-8")
 
+    n_comp_ok = sum(1 for v in companion_status.values() if v["status"] == "ok")
+    neo_status_counts = {str(k): int(v) for k, v in df_out["neowise_vetting_status"].value_counts().items()}
     summary = {
         "total_rows": int(len(df_out)),
         "unique_source_ids": int(df_out["source_id"].nunique()),
         "utf8_mojibake_repaired_rows": int(repaired_rows),
         "elapsed_s": round(time.monotonic() - t0, 1),
+        "companion_tables_status": companion_status,
+        "n_companion_tables_ok": int(n_comp_ok),
+        "n_companion_tables_attempted": int(len(companion_status)),
         "download_errors": {
             "neowise_errors": int(neo_err),
             "ztf_errors": int(ztf_err),
@@ -812,6 +836,9 @@ def main() -> None:
             "allwise_errors": int(viz_errs["allwise_errors"]),
         },
         "n_neowise_ge6_visits": int((pd.to_numeric(df_out["n_neo_visits"], errors="coerce").fillna(0) >= 6).sum()),
+        "n_neowise_ir_vetted": int(df_out["neowise_ir_vetted"].astype(bool).sum()),
+        "n_neowise_w1_saturated": int(df_out["neo_w1_saturated"].astype(bool).sum()),
+        "neowise_vetting_status_counts": neo_status_counts,
         "n_ztf_visible": int((pd.to_numeric(df_out["dec"], errors="coerce") > -28.0).sum()),
         "n_ztf_ge40_epochs": int((pd.to_numeric(df_out["n_ztf_clean"], errors="coerce").fillna(0) >= 40).sum()),
     }
