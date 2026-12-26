@@ -25,6 +25,7 @@ from c010_gaia_agn_interlopers.src.agn_interloper_math import (
     classify_vsx_source,
     classify_wise_ir_regime,
     compute_abs_mag_g,
+    compute_pm_chi2_2d,
     compute_pm_snr,
     compute_trimmed_chi2_red,
     is_diurnal_alias,
@@ -361,3 +362,40 @@ def test_clean_wd_overrides_desi_redrock_qso() -> None:
     bucket, reason = classify_color10_final(wd_row)
     assert bucket == BUCKET_GALACTIC_EXOTIC_CV
     assert reason == "ASTRO_WD_OVERRIDES_DESI_REDROCK_QSO"
+
+
+def test_compute_pm_chi2_2d_with_covariance() -> None:
+    """Verify 2D Mahalanobis Q = mu^T C^-1 mu reduces to z_a^2 + z_d^2 at rho=0 and accounts for rho."""
+    # Uncorrelated: (3, 4) -> 9 + 16 = 25
+    assert compute_pm_chi2_2d(3.0, 4.0, 1.0, 1.0, 0.0) == pytest.approx(25.0, abs=1e-9)
+    # Positively correlated same-sign motion reduces Q relative to uncorrelated
+    q_pos = compute_pm_chi2_2d(3.0, 3.0, 1.0, 1.0, 0.6)
+    assert q_pos == pytest.approx((9.0 + 9.0 - 2.0 * 0.6 * 9.0) / 0.64, abs=1e-9)
+    assert q_pos < compute_pm_chi2_2d(3.0, 3.0, 1.0, 1.0, 0.0)
+    # Opposite-sign motion with positive correlation increases Q
+    assert compute_pm_chi2_2d(3.0, -3.0, 1.0, 1.0, 0.6) > 18.0
+    # Degenerate |rho| >= 1 or NaN rho falls back to diagonal
+    assert compute_pm_chi2_2d(3.0, 4.0, 1.0, 1.0, float("nan")) == pytest.approx(25.0, abs=1e-9)
+    assert compute_pm_chi2_2d(3.0, 4.0, 1.0, 1.0, 1.0) == pytest.approx(25.0, abs=1e-9)
+    assert math.isnan(compute_pm_chi2_2d(3.0, 4.0, 0.0, 1.0, 0.0))
+
+
+def test_exact_integer_id_csv_roundtrip_c010() -> None:
+    """Verify processed Color #10 CSVs preserve exact integer ID strings if present."""
+    from pathlib import Path
+    p_raw = Path(__file__).resolve().parents[1] / "data" / "raw" / "desi_dr1_matched.csv"
+    if not p_raw.exists():
+        pytest.skip("Raw DESI cache absent in standalone ZIP test")
+    df_raw = pd.read_csv(p_raw, dtype=str, keep_default_na=False)
+    hit = df_raw[df_raw["source_id"] == "2534988314843345536"]
+    assert len(hit) == 1
+    assert hit.iloc[0]["desi_targetid"] == "39627791091638583"
+    p_master = Path(__file__).resolve().parents[1] / "data" / "processed" / "color10_master.csv"
+    if p_master.exists():
+        df_m = pd.read_csv(p_master, dtype=str, keep_default_na=False)
+        for col in ("source_id", "desi_targetid", "ls_id"):
+            if col in df_m.columns:
+                vals = [v for v in df_m[col].tolist() if v]
+                assert all(v.isdigit() for v in vals), f"Non-integer formatting found in {col}"
+        m_hit = df_m[df_m["source_id"] == "2534988314843345536"]
+        assert m_hit.iloc[0]["desi_targetid"] == "39627791091638583"

@@ -47,6 +47,8 @@ from c005_highlat_yso_vetting.src.yso_vetting_math import (
     analyze_ztf_lightcurve,
     angular_separation_arcsec,
     classify_highlat_yso_final,
+    classify_yso_v1_1_evidence,
+    clean_int_id_str,
     compute_neowise_variability_metrics,
     measure_w3_centroid_from_array,
     propagate_ra_dec,
@@ -429,10 +431,20 @@ def main() -> None:
     # Final 5-bucket classification
     f_cls = pd.DataFrame([classify_highlat_yso_final(rec) for rec in yso.to_dict(orient="records")])
     yso = pd.concat([yso.reset_index(drop=True), f_cls.reset_index(drop=True)], axis=1)
+    ev_cls = pd.DataFrame([classify_yso_v1_1_evidence(rec) for rec in yso.to_dict(orient="records")])
+    yso = pd.concat([yso.reset_index(drop=True), ev_cls.reset_index(drop=True)], axis=1)
+    for _id_col in ("source_id", "ls_objid"):
+        if _id_col in yso.columns:
+            yso[_id_col] = yso[_id_col].map(clean_int_id_str)
     assert len(yso) == 533 and yso["source_id"].nunique() == 533 and yso["final_bucket"].notna().all()
 
     c_cls = pd.DataFrame([classify_highlat_yso_final({**rec, "ztf_var_class": ""}) for rec in ctrl.to_dict(orient="records")])
     ctrl = pd.concat([ctrl.reset_index(drop=True), c_cls.reset_index(drop=True)], axis=1)
+    c_ev = pd.DataFrame([classify_yso_v1_1_evidence(rec) for rec in ctrl.to_dict(orient="records")])
+    ctrl = pd.concat([ctrl.reset_index(drop=True), c_ev.reset_index(drop=True)], axis=1)
+    for _id_col in ("source_id", "ls_objid"):
+        if _id_col in ctrl.columns:
+            ctrl[_id_col] = ctrl[_id_col].map(clean_int_id_str)
 
     # Independent VSX period benchmark (G >= 13.0 with published vsx_period)
     vsx_bench = yso[(yso["vsx_is_independent"] == True) & (yso["phot_g_mean_mag"] >= 13.0) & yso["vsx_period"].notna()].copy()

@@ -1,10 +1,10 @@
 {
   "metadata": {
-    "title": "Independent Multi-Survey Vetting of Gaia DR3 ML Symbiotic Star Candidates (v1.0)",
+    "title": "Independent Multi-Survey Vetting of Gaia DR3 ML Symbiotic Star Candidates (v1.1)",
     "upload_type": "dataset",
-    "version": "1.0",
-    "publication_date": "2026-12-21",
-    "description": "<p><strong>English:</strong> Reproducible, unit-tested open-data vetting catalog auditing all <strong>302</strong> ZTF-visible (dec &gt; -28&deg;) Gaia DR3 machine-learning Symbiotic Star (SYST) candidates (<em>gaiadr3.vari_classifier_result</em>; 135 in Akras et al. 2019, 51 in Belczynski et al. 2000, 300/302 in AAVSO VSX) using unclipped ZTF DR light curves, 10.5-year NEOWISE-R, AllWISE+2MASS, GALEX AIS UV, and DESI Legacy Survey. <strong>5-bucket classification:</strong> 155 (51.3%) confirmed/strong symbiotics, 63 (20.9%) candidates needing spectroscopy, 55 (18.2%) likely LPV/Mira/SR contaminants, 26 (8.6%) flat/blended/insufficient, and 3 (1.0%) short-period/hot non-symbiotics.</p><p><strong>Espa&ntilde;ol:</strong> Cat&aacute;logo abierto y reproducible que audita y ordena en 5 grupos las <strong>302 candidatas a estrellas simbi&oacute;ticas (SYST)</strong> de Gaia DR3 visibles desde ZTF combinando ZTF DR, NEOWISE-R (10,5 a&ntilde;os), AllWISE+2MASS, GALEX UV, Legacy Survey, Akras+19, Belczynski+00 y VSX.</p>",
+    "version": "1.1",
+    "publication_date": "2026-12-26",
+    "description": "<p><strong>English:</strong> Reproducible, unit-tested open-data vetting catalog auditing all <strong>302</strong> ZTF-visible (dec &gt; -28&deg;) Gaia DR3 machine-learning Symbiotic Star (SYST) candidates (<em>gaiadr3.vari_classifier_result</em>; 135 in Akras et al. 2019, 51 in Belczynski et al. 2000, 300/302 in AAVSO VSX) using unclipped ZTF DR light curves, 10.5-year NEOWISE-R, AllWISE+2MASS, GALEX AIS UV, and DESI Legacy Survey. <strong>5-bucket classification:</strong> 155 (51.3%) confirmed/strong symbiotics, 63 (20.9%) candidates needing spectroscopy, 55 (18.2%) likely LPV/Mira/SR contaminants, 26 (8.6%) flat/blended/insufficient, and 3 (1.0%) short-period/hot non-symbiotics. v1.1 adds frozen catalog-free ablation (<code>blind_no_prior_bucket</code>), separates discrete outbursts from erratic variability (<code>variability_trigger_mode</code>), distinguishes non-detection inside GALEX AIS footprint from missing UV coverage (<code>uv_coverage_status</code>), and incorporates external spectroscopic validation from Merc et al. (2026, MNRAS, 10.1093/mnras/stag1344) confirming strong candidate ATO J315.3668+45.9271 (Gaia DR3 2163480206474053376) as a real symbiotic star.</p><p><strong>Espa&ntilde;ol:</strong> Cat&aacute;logo abierto y reproducible que audita y ordena en 5 grupos las <strong>302 candidatas a estrellas simbi&oacute;ticas (SYST)</strong> de Gaia DR3 visibles desde ZTF combinando ZTF DR, NEOWISE-R (10,5 a&ntilde;os), AllWISE+2MASS, GALEX UV, Legacy Survey, Akras+19, Belczynski+00 y VSX.</p>",
     "creators": [
       {
         "name": "Bustabad Alonso, Luis",
@@ -49,6 +49,11 @@
       {
         "identifier": "10.1051/0004-6361/202245353",
         "relation": "references",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.1093/mnras/stag1344",
+        "relation": "isSupplementedBy",
         "scheme": "doi"
       },
       {

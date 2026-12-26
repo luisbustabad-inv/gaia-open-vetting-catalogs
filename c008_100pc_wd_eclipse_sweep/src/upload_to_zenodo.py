@@ -24,8 +24,8 @@ import requests
 
 C8_DIR = Path(__file__).resolve().parents[1]
 REL_DIR = C8_DIR / "zenodo_release"
-DEFAULT_ZIP = REL_DIR / "gaia_dr3_100pc_wd_eclipse_sweep_v1.0.zip"
-DEFAULT_META = REL_DIR / "zenodo_metadata_v1.0.json"
+DEFAULT_ZIP = REL_DIR / "gaia_dr3_100pc_wd_eclipse_sweep_v1.1.zip"
+DEFAULT_META = REL_DIR / "zenodo_metadata_v1.1.json"
 ZENODO_DEPOSITIONS_URL = "https://zenodo.org/api/deposit/depositions"
 
 
@@ -98,6 +98,7 @@ def main() -> None:
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--new-draft", action="store_true", help="Crea un borrador nuevo.")
     group.add_argument("--draft-id", type=int, help="Actualiza un borrador existente (sin publicar).")
+    group.add_argument("--new-version", type=int, help="Crea o reutiliza una nueva versión (v1.1) a partir de un ID publicado.")
     parser.add_argument("--metadata-only", action="store_true", help="Actualiza solo los metadatos.")
     parser.add_argument("--zip", type=Path, default=DEFAULT_ZIP, help="Ruta al archivo ZIP a subir.")
     parser.add_argument("--metadata", type=Path, default=DEFAULT_META, help="Ruta al JSON de metadatos.")
@@ -136,6 +137,29 @@ def main() -> None:
         if r.status_code not in (200, 201):
             raise RuntimeError(f"Error creando borrador ({r.status_code}): {r.text}")
         dep = r.json()
+    elif args.new_version is not None:
+        print(f"Creando/recuperando nueva versión (v1.1) a partir de la publicación {args.new_version}...")
+        rv = request_with_retries("POST", f"{ZENODO_DEPOSITIONS_URL}/{args.new_version}/actions/newversion", headers=headers_auth)
+        if rv.status_code in (200, 201):
+            latest_draft = rv.json().get("links", {}).get("latest_draft")
+            if not latest_draft:
+                raise RuntimeError("Zenodo no devolvió links.latest_draft tras newversion.")
+            rg = request_with_retries("GET", latest_draft, headers=headers_auth)
+            if rg.status_code != 200:
+                raise RuntimeError(f"Error leyendo borrador v1.1 ({rg.status_code}): {rg.text}")
+            dep = rg.json()
+        else:
+            rg0 = request_with_retries("GET", f"{ZENODO_DEPOSITIONS_URL}/{args.new_version}", headers=headers_auth)
+            if rg0.status_code != 200:
+                raise RuntimeError(f"Error creando nueva versión ({rv.status_code}): {rv.text}")
+            latest_draft = rg0.json().get("links", {}).get("latest_draft")
+            if not latest_draft:
+                raise RuntimeError(f"Error creando nueva versión ({rv.status_code}): {rv.text}")
+            rg = request_with_retries("GET", latest_draft, headers=headers_auth)
+            if rg.status_code != 200:
+                raise RuntimeError(f"Error reutilizando borrador v1.1 ({rg.status_code}): {rg.text}")
+            dep = rg.json()
+            print(f"  Borrador v1.1 previo detectado en Zenodo (ID={dep['id']}); reutilizándolo...")
     else:
         dep_url = f"{ZENODO_DEPOSITIONS_URL}/{args.draft_id}"
         print(f"Obteniendo borrador existente {args.draft_id}...")

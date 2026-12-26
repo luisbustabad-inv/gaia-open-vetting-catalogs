@@ -405,3 +405,15 @@ def test_classify_phase2_final_all_buckets():
 
     r_out = classify_phase2_final({**base, "bucket": BUCKET_NON_MDWARF, "primary_reason": "distant_giant_mg_upper_lt_5"})
     assert r_out["final_bucket"] == FINAL_NON_MD_OR_OUT
+
+
+def test_v1_1_w3_quality_tier_and_clean_id():
+    """Verify v1.1 W3 quality tier thresholds and trailing '.0' ID cleanup."""
+    from c004_debris_disk_vetting.src.debris_vetting_math import classify_w3_quality_tier, clean_int_id_str
+
+    assert classify_w3_quality_tier(FINAL_GOLD, 6.2, 0.8) == "TIER_A_STRICT_HIGH_SNR_CENTERED"
+    assert classify_w3_quality_tier(FINAL_GOLD, 4.9, 0.8) == "TIER_B_MODERATE_LOW_SNR_OR_WIDE"
+    assert classify_w3_quality_tier(FINAL_GOLD, 8.0, 2.2) == "TIER_B_MODERATE_LOW_SNR_OR_WIDE"
+    assert classify_w3_quality_tier(FINAL_OFFSET_BG, 12.0, 0.5) == "NOT_GOLD"
+    assert clean_int_id_str("123456789012345678.0") == "123456789012345678"
+    assert clean_int_id_str(float("nan")) == ""

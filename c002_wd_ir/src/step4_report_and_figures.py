@@ -423,7 +423,7 @@ def write_final_report(
         "# Catálogo Complementario de Desmezclado y Censo de Excesos Infrarrojos en Enanas Blancas a 100 pc (Gaia DR3 + LS-DR10 Tractor + CatWISE2020 + NEOWISE-R 2014–2024 + ZTF)",
         "",
         "**Autor:** Bustabad Alonso, Luis",
-        "**Versión del paquete:** v1.0",
+        "**Versión del paquete:** v1.1 (censo completo de 18 franjas Gaia DR3 100 pc; escenarios condicionados a la huella `LS-DR10`)",
         "",
         "---",
         "",
@@ -507,7 +507,7 @@ def write_final_report(
             "### Complementariedad e Impacto Cuantitativo sobre Murillo-Ojeda et al. (2026)",
             "",
             f"Lejos de invalidar el catálogo de todo el cielo de Murillo-Ojeda et al. (2026), nuestra capa ortogonal permite **priorizar objetivos limpios** y cuantificar con precisión cómo afectan el desmezclado y el locus empírico a sus dos resultados principales:",
-            f"1. **Acotación constructiva de la tasa de incidencia (`5.9%–9.2%` $\\rightarrow$ `~{rel_a_pct:.1f}%–{tot_a_pct:.1f}%` o `~{rel_b_pct:.1f}%–{tot_b_pct:.1f}%`):** Dentro de `LS-DR10`, las fuentes ya conocidas de la literatura (`reliable` con referencia previa, `{n_rel_known}`) muestran un respaldo excelente (**{n_rel_known_conf}/{n_rel_known} = {100.0*n_rel_known_conf/n_rel_known:.1f}%** confirmadas y solo **{n_rel_known_firm}/{n_rel_known} = {100.0*n_rel_known_firm/n_rel_known:.1f}%** de contaminación dura). En el conjunto de `LS-DR10`, la contaminación dura (`HEAVY_BLEND` + `LS_ARTIFACT` + `PM_STATIC`) supone el **{100.0*n_rel_firm/n_rel_ls:.1f}% ({n_rel_firm}/{n_rel_ls})** de las `reliable` ({n_rel_new_firm}/{n_rel_new} = {100.0*n_rel_new_firm/n_rel_new:.1f}% entre las nuevas) y el **{100.0*n_tent_firm/n_tent_ls:.1f}% ({n_tent_firm}/{n_tent_ls})** de las `tentative` ({n_tent_new_firm}/{n_tent_new} = {100.0*n_tent_new_firm/n_tent_new:.1f}% entre las nuevas; además de `{n_pm_static_all}` fuentes estáticas por movimiento propio en todo el catálogo). Extrapolando sobre su denominador (`4,956` estrellas), su intervalo publicado (`5.9%–9.2%`) se acota a **`~{rel_a_pct:.1f}%–{tot_a_pct:.1f}%`** al descontar contaminación dura (o **`~{rel_b_pct:.1f}%–{tot_b_pct:.1f}%`** si se descuentan también los casos `SUBTLE`), convergiendo hacia el rango clásico de la literatura (`~2%–6%`).",
+            f"1. **Acotación constructiva de la tasa de incidencia (escenarios condicionados a la huella `LS-DR10` y a la selección fotométrica: `5.9%–9.2%` $\\rightarrow$ `~{rel_a_pct:.1f}%–{tot_a_pct:.1f}%` o `~{rel_b_pct:.1f}%–{tot_b_pct:.1f}%`):** Dentro de `LS-DR10`, las fuentes ya conocidas de la literatura (`reliable` con referencia previa, `{n_rel_known}`) muestran un respaldo excelente (**{n_rel_known_conf}/{n_rel_known} = {100.0*n_rel_known_conf/n_rel_known:.1f}%** confirmadas y solo **{n_rel_known_firm}/{n_rel_known} = {100.0*n_rel_known_firm/n_rel_known:.1f}%** de contaminación dura). En el conjunto de `LS-DR10`, la contaminación dura (`HEAVY_BLEND` + `LS_ARTIFACT` + `PM_STATIC`) supone el **{100.0*n_rel_firm/n_rel_ls:.1f}% ({n_rel_firm}/{n_rel_ls})** de las `reliable` ({n_rel_new_firm}/{n_rel_new} = {100.0*n_rel_new_firm/n_rel_new:.1f}% entre las nuevas) y el **{100.0*n_tent_firm/n_tent_ls:.1f}% ({n_tent_firm}/{n_tent_ls})** de las `tentative` ({n_tent_new_firm}/{n_tent_new} = {100.0*n_tent_new_firm/n_tent_new:.1f}% entre las nuevas; además de `{n_pm_static_all}` fuentes estáticas por movimiento propio en todo el catálogo). Extrapolando bajo la hipótesis de cobertura uniforme sobre su denominador (`4,956` estrellas) —es decir, como escenarios condicionados a la huella `LS-DR10` y no como una fracción absoluta de todo el cielo—, su intervalo publicado (`5.9%–9.2%`) se acota a **`~{rel_a_pct:.1f}%–{tot_a_pct:.1f}%`** al descontar contaminación dura (o **`~{rel_b_pct:.1f}%–{tot_b_pct:.1f}%`** si se descuentan también los casos `SUBTLE`), convergiendo hacia el rango clásico de la literatura (`~2%–6%`).",
             f"2. **Confirmación empírica de la cautela de Murillo-Ojeda et al. (2026) sobre las `non-DA` frías:** En el catálogo completo de Murillo-Ojeda et al. (2026) con $G_{{\\mathrm{{BP}}}} - G_{{\\mathrm{{RP}}}} \\ge 0.6$, el **{100.0*m26_red['is_nonda'].mean():.1f}% ({int(m26_red['is_nonda'].sum())}/{len(m26_red)})** son `non-DA` ($P_{{\\mathrm{{DA}}}} < 0.5$; **{100.0*m26_red_rel['is_nonda'].mean():.1f}%** en `reliable`, {int(m26_red_rel['is_nonda'].sum())}/{len(m26_red_rel)}), un aumento con el color rojo que los propios autores recomendaron interpretar *con cautela* por posibles incertidumbres en modelos atmosféricos sintéticos IR de helio frío. Nuestros datos verifican directamente esa hipótesis: entre las confirmadas por Tractor a $G_{{\\mathrm{{BP}}}} - G_{{\\mathrm{{RP}}}} \\ge 0.6$, la fracción `non-DA` cae al **{100.0*ls_conf_red['is_nonda'].mean():.1f}% ({int(ls_conf_red['is_nonda'].sum())}/{len(ls_conf_red)})** ({int(ls_clean_red['is_nonda'].sum())}/{len(ls_clean_red)} = {100.0*ls_clean_red['is_nonda'].mean():.1f}% en `DEBLENDED_CONFIRMED_CLEAN`). En cambio, en `TRACTOR_EXCESS_VANISHES_SUBTLE` ($\\ge 0.6$), **{int(ls_sub_red['is_nonda'].sum())}/{len(ls_sub_red)} ({100.0*ls_sub_red['is_nonda'].mean():.1f}%)** son `non-DA` (`{n_rel_new_sub}` `reliable` nuevas totales en `SUBTLE`, `100%` iniciadas en `WISE.W1`), con bajo mezclado (`fracflux_W1` mediano `{ls_sub_red['fracflux_w1'].median():.2f}`) y situadas directamente sobre el locus fotométrico empírico (`ex_gw1_ls` mediano `{ls_sub_red['ex_gw1_ls'].median():+.3f}` mag, `ex_gw2_ls` mediano `{ls_sub_red['ex_gw2_ls'].median():+.3f}` mag; $\\Sigma_{{GW1,\\mathrm{{CW}}}}$ mediano `{ls_sub_nonda['sigma_gw1_cw'].median():+.2f}` en las {len(ls_sub_nonda)} `SUBTLE non-DA`).",
             "",
             "### Sistemas Activos en NEOWISE-R (2014–2024) y ZTF dentro del Bloque 1",
@@ -604,13 +604,18 @@ def main() -> None:
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     REP_DIR.mkdir(parents=True, exist_ok=True)
 
-    master = pd.read_csv(PROC_DIR / "master_100pc_wds.csv", dtype={"ls_id": "Int64", "type": str}, low_memory=False)
+    master = pd.read_csv(PROC_DIR / "master_100pc_wds.csv", dtype={"source_id": str, "ls_id": str, "type": str}, low_memory=False)
+    master["source_id"] = master["source_id"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).astype("int64")
+    master["ls_id"] = pd.to_numeric(master["ls_id"], errors="coerce").astype("Int64")
     locus = pd.read_csv(PROC_DIR / "empirical_ir_locus.csv")
-    b1 = pd.read_csv(PROC_DIR / "block1_murillo2026_audit.csv", dtype={"ls_id": "Int64", "audit_class": str}, low_memory=False)
-    vet = pd.read_csv(PROC_DIR / "phase2_vetting_master.csv", dtype={"ls_id": "Int64", "lit_name": str, "final_vetting_status": str}, low_memory=False)
-    b2_cool = pd.read_csv(PROC_DIR / "block2_cool_wd_candidates.csv", dtype={"ls_id": "Int64"}, low_memory=False)
-    b2_rej = pd.read_csv(PROC_DIR / "block2_cool_wd_rejected_contaminants.csv", dtype={"ls_id": "Int64"}, low_memory=False)
-    b2_ultra = pd.read_csv(PROC_DIR / "block2_ultracool_beyond_locus.csv", dtype={"ls_id": "Int64"}, low_memory=False)
+    b1 = pd.read_csv(PROC_DIR / "block1_murillo2026_audit.csv", dtype={"source_id": str, "ls_id": str, "audit_class": str}, low_memory=False)
+    b1["source_id"] = b1["source_id"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).astype("int64")
+    vet = pd.read_csv(PROC_DIR / "phase2_vetting_master.csv", dtype={"source_id": str, "ls_id": str, "lit_name": str, "final_vetting_status": str}, low_memory=False)
+    vet["source_id"] = vet["source_id"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).astype("int64")
+    b2_cool = pd.read_csv(PROC_DIR / "block2_cool_wd_candidates.csv", dtype={"source_id": str, "ls_id": str}, low_memory=False)
+    b2_cool["source_id"] = b2_cool["source_id"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).astype("int64")
+    b2_rej = pd.read_csv(PROC_DIR / "block2_cool_wd_rejected_contaminants.csv", dtype={"source_id": str, "ls_id": str}, low_memory=False)
+    b2_ultra = pd.read_csv(PROC_DIR / "block2_ultracool_beyond_locus.csv", dtype={"source_id": str, "ls_id": str}, low_memory=False)
 
     p1_sum = json.loads((REP_DIR / "color2_phase1_summary.json").read_text(encoding="utf-8"))
     p2_sum = json.loads((REP_DIR / "color2_phase2_summary.json").read_text(encoding="utf-8"))

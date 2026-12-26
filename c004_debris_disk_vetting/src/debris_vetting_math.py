@@ -919,3 +919,30 @@ def classify_phase2_final(rec: dict[str, Any]) -> dict[str, str]:
         "final_reason": reason,
         "gold_subtype": subtype,
     }
+
+
+def classify_w3_quality_tier(final_bucket: str, w3_img_snr: float, w3_offset_arcsec: float) -> str:
+    """Assign v1.1 unWISE W3 (12 um) quality tier for GOLD warm-IR excess candidates.
+
+    TIER_A_STRICT_HIGH_SNR_CENTERED requires img SNR >= 5.0 and centroid offset <= 2.0 arcsec
+    (empirical off-center blank-control confusion drops from 4.20% at SNR>=2.5 to 0.22% at SNR>=5.0).
+    """
+    if str(final_bucket) != FINAL_GOLD:
+        return "NOT_GOLD"
+    snr = _to_float(w3_img_snr)
+    off = _to_float(w3_offset_arcsec)
+    if np.isfinite(snr) and snr >= 5.0 and np.isfinite(off) and off <= 2.0:
+        return "TIER_A_STRICT_HIGH_SNR_CENTERED"
+    return "TIER_B_MODERATE_LOW_SNR_OR_WIDE"
+
+
+def clean_int_id_str(val: Any) -> str:
+    """Serialize nullable 64-bit integer IDs without trailing '.0' or 'nan' literals."""
+    if val is None or (isinstance(val, float) and np.isnan(val)):
+        return ""
+    s = str(val).strip()
+    if s.lower() in ("", "nan", "none", "<na>", "null"):
+        return ""
+    if s.endswith(".0") and s[:-2].lstrip("-").isdigit():
+        return s[:-2]
+    return s

@@ -1,0 +1,14 @@
+{
+  "catalog": "c008_100pc_wd_eclipse_sweep_v1.1",
+  "utc_timestamp": "2026-12-26T10:38:50.288988+00:00",
+  "parent_100pc_wds": 22932,
+  "strict_c008_cut_n": 14350,
+  "v1_0_11391_retained": 11391,
+  "v1_0_borderline_unioned": 0,
+  "v1_1_added_n": 2959,
+  "total_v1_1_sample": 14350,
+  "in_c012_c015_48k_n": 10012,
+  "boundary_shell_3sigma_relaxed_n": 6103,
+  "source_ids_sha256": "94258cc5bba8591ec33467de92013b4bbd7b2506c07b5c6d5f354c1e8f28a7b8",
+  "boundary_shell_adql": "SELECT COUNT(*) AS n\nFROM gaiadr3.gaia_source\nWHERE parallax >= 10.0\n  AND (parallax - 3.0 * parallax_error) < 10.0\n  AND parallax_over_error >= 10.0\n  AND phot_bp_mean_flux_over_error >= 10.0\n  AND phot_rp_mean_flux_over_error >= 10.0\n  AND bp_rp BETWEEN -0.8 AND 2.5\n  AND (phot_g_mean_mag + 5.0 * LOG10(parallax) - 10.0) > (6.0 + 5.0 * bp_rp)\n  AND dec > -28.0\n  AND phot_g_mean_mag BETWEEN 13.0 AND 20.5"
+}

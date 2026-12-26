@@ -199,10 +199,23 @@ def download_all_ztf(df: pd.DataFrame, max_workers: int = 12, force: bool = Fals
     return counts
 
 
+def _wilson_ci_95(k: int, n: int) -> list[float] | None:
+    """Compute exact Wilson score 95% confidence interval for proportion k/n."""
+    if n <= 0:
+        return None
+    z = 1.959963984540054
+    ph = k / n
+    denom = 1.0 + (z * z) / n
+    center = (ph + (z * z) / (2.0 * n)) / denom
+    half = (z * np.sqrt((ph * (1.0 - ph) + (z * z) / (4.0 * n)) / n)) / denom
+    return [round(float(max(0.0, center - half)), 4), round(float(min(1.0, center + half)), 4)]
+
+
 def compute_blind_desi_benchmark(master: pd.DataFrame) -> dict[str, Any]:
     """Compute blind photometric+astrometric confusion matrix against DESI DR1 ``zwarn == 0``.
 
     Excludes zero-redshift ``GALAXY`` mislabels (``z <= 0.005``) from the extragalactic truth set.
+    Explicitly reports abstentions (``BLENDED``, ``AMBIGUOUS``), binary coverage, and Wilson 95% CIs.
     """
     zwarn_num = pd.to_numeric(master.get("desi_zwarn"), errors="coerce")
     desi_z = pd.to_numeric(master.get("desi_z"), errors="coerce")
@@ -230,29 +243,40 @@ def compute_blind_desi_benchmark(master: pd.DataFrame) -> dict[str, Any]:
     tn_ext = int(((decided["true_grp"] == "EXTRAGAL") & (decided["pred_grp"] == "EXTRAGAL")).sum())
     fn_ext = int(((decided["true_grp"] == "STAR") & (decided["pred_grp"] == "EXTRAGAL")).sum())
     n_dec = len(decided)
+    n_blended = int((sub["pred_grp"] == "BLENDED").sum())
+    n_ambig = int((sub["pred_grp"] == "AMBIGUOUS").sum())
+    n_true_star = int((sub["true_grp"] == "STAR").sum())
 
     star_prec = tp_star / (tp_star + fp_star) if (tp_star + fp_star) > 0 else float("nan")
     star_rec = tp_star / (tp_star + fn_ext) if (tp_star + fn_ext) > 0 else float("nan")
+    star_rec_all = tp_star / n_true_star if n_true_star > 0 else float("nan")
     ext_prec = tn_ext / (tn_ext + fn_ext) if (tn_ext + fn_ext) > 0 else float("nan")
     ext_rec = tn_ext / (tn_ext + fp_star) if (tn_ext + fp_star) > 0 else float("nan")
     acc = (tp_star + tn_ext) / n_dec if n_dec > 0 else float("nan")
+    coverage = n_dec / len(sub) if len(sub) > 0 else float("nan")
 
     qso_hi_ruwe = int(
         ((sub["desi_spectype"].str.upper() == "QSO") & (pd.to_numeric(sub["ruwe"], errors="coerce") >= 1.4)).sum()
     )
     return {
         "n_desi_eval": int(len(sub)),
-        "n_desi_star": int((sub["true_grp"] == "STAR").sum()),
+        "n_desi_star": n_true_star,
         "n_desi_extragal": int((sub["true_grp"] == "EXTRAGAL").sum()),
         "n_decided_binary": int(n_dec),
+        "n_abstained_blended": n_blended,
+        "n_abstained_ambiguous": n_ambig,
+        "binary_coverage_frac": round(float(coverage), 4) if np.isfinite(coverage) else None,
         "confusion_matrix_by_pred": cm,
         "tp_star": tp_star,
         "fp_star": fp_star,
         "tn_extragal": tn_ext,
         "fn_star_missed": fn_ext,
         "accuracy_decided": round(float(acc), 4) if np.isfinite(acc) else None,
+        "accuracy_decided_wilson95": _wilson_ci_95(tp_star + tn_ext, n_dec),
         "star_precision_decided": round(float(star_prec), 4) if np.isfinite(star_prec) else None,
+        "star_precision_decided_wilson95": _wilson_ci_95(tp_star, tp_star + fp_star),
         "star_recall_decided": round(float(star_rec), 4) if np.isfinite(star_rec) else None,
+        "star_recall_incl_abstentions": round(float(star_rec_all), 4) if np.isfinite(star_rec_all) else None,
         "extragal_precision_decided": round(float(ext_prec), 4) if np.isfinite(ext_prec) else None,
         "extragal_recall_decided": round(float(ext_rec), 4) if np.isfinite(ext_rec) else None,
         "n_desi_qso_high_ruwe_ge_1p4": qso_hi_ruwe,
@@ -271,14 +295,30 @@ def main() -> None:
     p1_path = PROC_DIR / "color10_phase1_catalog.csv"
     master_path = PROC_DIR / "color10_master.csv"
     summary_path = REP_DIR / "color10_phase2_summary.json"
-    df = pd.read_csv(p1_path, low_memory=False)
+    df = pd.read_csv(
+        p1_path,
+        dtype={"source_id": str, "desi_targetid": str, "ls_id": str},
+        keep_default_na=False,
+        na_values=["", "null", "NULL", "nan", "NaN"],
+        low_memory=False,
+    )
     print(f"[Phase 2] Loaded {len(df)} targets from {p1_path.name}", flush=True)
 
     if args.reclassify_only and master_path.exists():
-        prev_master = pd.read_csv(master_path, low_memory=False)
+        prev_master = pd.read_csv(
+            master_path,
+            dtype={"source_id": str, "desi_targetid": str, "ls_id": str},
+            keep_default_na=False,
+            na_values=["", "null", "NULL", "nan", "NaN"],
+            low_memory=False,
+        )
         prev_sum = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.exists() else {}
         dl_counts = prev_sum.get("snad_download_counts", {"OK": 0, "EMPTY": 0, "CACHED": 0, "ERROR": 0})
-        ztf_cols = [c for c in prev_master.columns if c not in df.columns and c not in ("blind_bucket", "final_bucket", "decision_reason")]
+        ztf_cols = [
+            c
+            for c in prev_master.columns
+            if c not in df.columns and c not in ("blind_bucket", "final_bucket", "decision_reason", "post_audit_note")
+        ]
         lc_df = prev_master[["source_id"] + ztf_cols].drop_duplicates(subset=["source_id"]).copy()
         print(f"[Phase 2] Reclassify-only mode: reused ZTF metrics for {len(lc_df)} rows", flush=True)
     else:
@@ -314,23 +354,42 @@ def main() -> None:
 
         lc_df = pd.DataFrame(lc_rows)
 
-    df["source_id"] = df["source_id"].astype("int64")
-    lc_df["source_id"] = lc_df["source_id"].astype("int64")
+    df["source_id"] = df["source_id"].astype(str).str.strip().astype("int64")
+    lc_df["source_id"] = lc_df["source_id"].astype(str).str.strip().astype("int64")
     master = df.merge(lc_df, on="source_id", how="left")
+    for id_c in ("desi_targetid", "ls_id"):
+        if id_c in master.columns:
+            master[id_c] = master[id_c].fillna("").astype(str).str.strip()
+            bad = [v for v in master[id_c].tolist() if v and not v.isdigit()]
+            assert not bad, f"Non-integer IDs in {id_c}: {bad[:5]}"
 
     blind_list: list[str] = []
     final_list: list[str] = []
     reason_list: list[str] = []
+    note_list: list[str] = []
     for _, row in master.iterrows():
         rd = row.to_dict()
         blind_list.append(classify_blind_phot_astro(rd))
         fb, fr = classify_color10_final(rd)
         final_list.append(fb)
         reason_list.append(fr)
+        if str(row["source_id"]) == "2534988314843345536":
+            note_list.append(
+                "Gaia vari=AGN, DSC=whitedwarf, QSOC z=5.4493; DESI DR1 QSO z=1.569365 (ZWARN=0, sep=0.131 arcsec, "
+                "targetid=39627791091638583); requires spectrum inspection to distinguish featureless 141 pc DC WD misfit "
+                "vs 0.131 arcsec chance background QSO alignment"
+            )
+        else:
+            note_list.append("")
 
     master["blind_bucket"] = blind_list
     master["final_bucket"] = final_list
     master["decision_reason"] = reason_list
+    master["post_audit_note"] = note_list
+
+    # Assert exact DESI targetid round-trip integrity.
+    chk = master[master["source_id"] == 2534988314843345536]
+    assert len(chk) == 1 and chk.iloc[0]["desi_targetid"] == "39627791091638583"
 
     master.to_csv(master_path, index=False)
 

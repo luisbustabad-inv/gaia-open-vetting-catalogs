@@ -348,3 +348,33 @@ def test_analyze_ztf_flare_clipping_and_alias_rejection():
     r_slow = analyze_ztf_lightcurve(t_night, m_slow, e_night)
     if r_slow["ztf_var_class"] == "PERIODIC_ROTATOR":
         assert not is_diurnal_alias(r_slow["ztf_best_period_d"])
+
+
+def test_v1_1_yso_evidence_and_clean_id():
+    """Verify v1.1 IR support, W3 tier, tangential velocity status, and ID cleanup."""
+    from c005_highlat_yso_vetting.src.yso_vetting_math import classify_yso_v1_1_evidence, clean_int_id_str
+
+    ev_hi = classify_yso_v1_1_evidence({
+        "final_bucket": FINAL_DISK_YSO,
+        "has_w2_disk_excess": False,
+        "has_w3_excess": True,
+        "w3_img_snr": 38.5,
+        "w3_offset_arcsec": 0.20,
+        "v_tan_km_s": 83.06,
+    })
+    assert ev_hi["ir_excess_support"] == "W3_ONLY"
+    assert ev_hi["w3_association_tier"] == "TIER_A_STRICT"
+    assert ev_hi["youth_kinematic_status"] == "HIGH_VTAN_NEEDS_LI_HALPHA_KINEMATIC_CHECK"
+
+    ev_lo = classify_yso_v1_1_evidence({
+        "final_bucket": FINAL_DISK_YSO,
+        "has_w2_disk_excess": True,
+        "has_w3_excess": False,
+        "w3_img_snr": 3.1,
+        "w3_offset_arcsec": 1.8,
+        "v_tan_km_s": 12.0,
+    })
+    assert ev_lo["ir_excess_support"] == "W2_ONLY"
+    assert ev_lo["w3_association_tier"] == "TIER_B_TENTATIVE_W3"
+    assert ev_lo["youth_kinematic_status"] == "LOW_VTAN_NEEDS_LI_HALPHA_SPEC_AGE"
+    assert clean_int_id_str("9876543210123456.0") == "9876543210123456"

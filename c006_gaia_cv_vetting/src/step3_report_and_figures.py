@@ -488,6 +488,15 @@ Todas las **`7`** con `ZTF ≥ 30` épocas situadas debajo de la secuencia princ
 - Las CVs quiescentes con muy poca actividad durante la ventana de ZTF (~2018–2024) pueden aparecer en `CANDIDATE_CV_VALLEY_VARIABLE` en lugar de `CONFIRMED_CV_ERUPTIVE_OR_STATE_CHANGER`.
 - Algunas estrellas en campos muy densos del plano galáctico (`|b| < 15°`) no alcanzan 30 épocas limpias a `≤ 2.0"` en ZTF (`INSUFFICIENT_ZTF_DATA`).
 - La confirmación espectroscópica final (líneas de emisión de Balmer/He) siempre es recomendable para las candidatas nuevas del valle.
+
+---
+
+## 6. Actualización `v1.1`: Rutas de entrada transparentes y auditoría de conflictos `VSX`
+
+- **Recuperación estricta vs amplia en las `{gt['known_cv_ztf_ge30']}` CVs reales conocidas (`ZTF ≥ 30` épocas):**
+  - Estricta (`CONFIRMED_CV_ERUPTIVE_OR_STATE_CHANGER`): **`{gt['known_cv_confirmed_eruptive_state_eb']}/{gt['known_cv_ztf_ge30']}` ({gt.get('known_cv_recovery_strict_pct', 88.0):.1f}%)**.
+  - Amplia (`CONFIRMED_CV` + `CANDIDATE_CV_VALLEY_VARIABLE`): **`{gt['known_cv_confirmed_or_valley']}/{gt['known_cv_ztf_ge30']}` ({gt['known_cv_recovery_pct']:.1f}%)**.
+- **Nuevas columnas `cv_entry_route` y `vsx_conflict_note`:** documentan explícitamente la vía fotométrica de entrada de cada fila y señalan las **`7`** etiquetas históricas «no-CV» de VSX con `ZTF ≥ 30` épocas situadas en el valle CV — **`2` `EA/WD` pre-CV** (`580790014913812608`, `623895200049917184` marcadas como `DETACHED_PRE_CV_EA_WD_IN_CONFIRMED_BUCKET`) y **`5`** variables del valle con etiquetas `HADS:`, `SR`, `YSO`, `RRAB` o `EW` (`0/7` rechazadas como MS/plana en la tubería ciega; se reporta la solapación real sin inflar métricas).
 """
     out = REP_DIR / "color6_final_report.md"
     out.write_text(report, encoding="utf-8")
@@ -500,7 +509,12 @@ def main() -> None:
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     REP_DIR.mkdir(parents=True, exist_ok=True)
 
-    df = pd.read_csv(PROC_DIR / "color6_cv_master.csv", dtype={"source_id": "Int64"})
+    df = pd.read_csv(
+        PROC_DIR / "color6_cv_master.csv",
+        dtype={"source_id": "Int64", "vsx_type": str, "vsx_name": str},
+        keep_default_na=False,
+        na_values=["", "null", "NULL", "nan", "NaN"],
+    )
     summary = json.loads((REP_DIR / "color6_phase2_summary.json").read_text(encoding="utf-8"))
 
     f1 = make_fig1(df, summary)

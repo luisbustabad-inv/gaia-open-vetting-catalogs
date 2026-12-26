@@ -1,0 +1,27 @@
+{
+  "metadata": {
+    "title": "Clean Census of the Gaia DR3 H-R Diagram Valley and Six Confirmed Deep-Valley Eclipsing Binaries from ZTF (v1.2)",
+    "upload_type": "dataset",
+    "version": "1.2",
+    "publication_date": "2026-12-26",
+    "description": "v1.2 — Reproducible open-data catalog and vetting package isolating 312 photometrically and astrometrically clean stars inside the empirical valley between the Main Sequence and the White Dwarf cooling sequence in Gaia DR3 (d <= 250 pc, parallax/err >= 15, dec > -28 deg, |b| > 20 deg, BP-RP in [0.225, 1.575]). Analyzing unclipped ZTF DR light curves (catflags == 0) confirms 6 detached deep-valley eclipsing binaries absent from AAVSO VSX (all 6 crossmatch van Roestel 2026, 10.5281/zenodo.15007293; 0 baseline contaminants in the eclipse core; <0.10 s period agreement). v1.2 adds MANIFEST_SHA256.txt checksums, exact integer vsx_oid formatting, explicit fixed-ephemeris Monte Carlo estimator (k+1)/(N+1) plus one-sided 95% binomial upper bound (0.00597 for 0/500; 0.01821 for 4/500 on J1014), clarifies that sigma_period_d is the half-width of the deterministic zero-baseline geometric consistency interval (not a Gaussian 1-sigma error), and documents the 1-source IRSA 3-decimal phot_bp_rp_excess_factor rounding boundary (1.373 vs 1.3729024).",
+    "creators": [
+      {
+        "name": "Bustabad Alonso, Luis",
+        "orcid": "0009-0007-7015-0353"
+      }
+    ],
+    "access_right": "open",
+    "license": "cc-by-4.0",
+    "keywords": [
+      "astronomy",
+      "Gaia DR3",
+      "ZTF",
+      "eclipsing binaries",
+      "white dwarfs",
+      "post-common-envelope binaries",
+      "H-R diagram",
+      "open data"
+    ]
+  }
+}

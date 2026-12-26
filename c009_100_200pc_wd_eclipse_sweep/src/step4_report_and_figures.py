@@ -117,7 +117,7 @@ def make_fig1(df_m: pd.DataFrame, summary: dict[str, Any]) -> None:
         ax1.text(v + 70, b.get_y() + b.get_height() / 2, f"{v:,}", va="center", fontsize=8.3, fontweight="bold")
 
     fig.subplots_adjust(left=0.14, right=0.97, top=0.85, bottom=0.12)
-    fig.suptitle("Color #9 — 100–200 pc Gaia DR3 White Dwarf Unclipped ZTF DR Sweep (v1.0)", fontsize=12.5, fontweight="bold", y=0.97)
+    fig.suptitle("Color #9 — 100–200 pc Gaia DR3 White Dwarf Unclipped ZTF DR Sweep (v1.1)", fontsize=12.5, fontweight="bold", y=0.97)
     out = FIG_DIR / "fig1_200pc_wd_5bucket_breakdown.png"
     fig.savefig(out, dpi=300)
     plt.close(fig)
@@ -361,7 +361,7 @@ def write_report(df_m: pd.DataFrame, summary: dict[str, Any]) -> None:
             f"{float(r['oid_chi2_red']):.1f} | {vname} ({vtype}) |"
         )
 
-    md = f"""# Color #9 — Unclipped ZTF DR Eclipse & Variability Sweep of {n_tot:,} Gaia DR3 White Dwarfs in the 100–200 pc Shell (v1.0)
+    md = f"""# Color #9 — Unclipped ZTF DR Eclipse & Variability Sweep of {n_tot:,} Gaia DR3 White Dwarfs in the 100–200 pc Shell (v1.1)
 
 **Author:** Bustabad Alonso, Luis (`ORCID: 0009-0007-7015-0353`)  
 **Repository:** `gaia-open-vetting-catalogs` (`c009_100_200pc_wd_eclipse_sweep/`)  
@@ -371,7 +371,7 @@ def write_report(df_m: pd.DataFrame, summary: dict[str, Any]) -> None:
 
 ## English Abstract
 
-We extend our volume-complete unclipped ZTF DR white dwarf census (Color #8: `0–100 pc`, `11,391` WDs) into the strictly disjoint **`100 < d ≤ 200 pc`** shell (`5.0 ≤ parallax < 10.0` mas, `dec > -28°`, `13.0 ≤ G ≤ 20.5`), querying all **`{n_tot:,}` Gaia DR3 white dwarfs** (verified slice-by-slice against exact `COUNT(*)` to avoid silent TAP truncation) with **`0` download errors** (`39,041` with ≥40 ZTF epochs; **combined `0–200 pc` series: `{comb['n_total_wds']:,}` WDs**).
+We extend our volume-complete unclipped ZTF DR white dwarf census (Color #8 `v1.1`: `0–100 pc`, `14,350` WDs) into the strictly disjoint **`100 < d ≤ 200 pc`** shell (`5.0 ≤ parallax < 10.0` mas, `dec > -28°`, `13.0 ≤ G ≤ 20.5`), querying all **`{n_tot:,}` Gaia DR3 white dwarfs** (verified slice-by-slice against exact `COUNT(*)` to avoid silent TAP truncation) with **`0` download errors** (`39,041` with ≥40 ZTF epochs; **combined `0–200 pc` series: `{comb['n_total_wds']:,}` WDs**).
 
 All five Color #8 anti-artifact protections were embedded from epoch 1, and Phase 3 added a **6th forensic trap**: **trimmed reduced chi-squared (`χ²ₜᵣᵢₘ`, dropping the 2 largest outlier residuals)**, eliminating **`{n_glints}` single-frame cosmic-ray/satellite/asteroid glints** (e.g., `Gaia DR3 3414633145035091072`: `χ²ᵣ = 98.6 → χ²ₜᵣᵢₘ = 1.94`) that mimicked extreme outbursts. Out of **`{n_alerts:,}` raw non-flat alerts**, **`{fp_n:,}` (`{100.0 * fp_n / n_alerts:.1f}%`)** were rejected across six verified ZTF traps—including **`{rc['BRIGHT_STAR_HALO_GLARE_30ARC']}`** bright-star halos within `30″` (**`{n_sirius}` physical Sirius-like wide binaries** sharing the WD parallax; **`{comb['n_sirius_wide_binaries']}`** across `0–200 pc`!), **`{rc['GAIA_NEIGHBOR_BLEND_2P5ARC']}`** PSF blends within `2.5″` (catching the sole raw `ECLIPSE_STRONG` candidate `4124193765612826112` at `2.10″`!), and **`{rc['HETEROSCEDASTIC_LIMIT_BIAS']}`** faint-limit heteroscedastic noise alerts.
 
@@ -439,10 +439,10 @@ Durante la noche descargamos y auditamos **una por una las {n_tot:,} enanas blan
 
 | Métrica | Color #8 (`0–100 pc`) | Color #9 (`100–200 pc`) | Total combinado (`0–200 pc`) |
 |---|---:|---:|---:|
-| Enanas blancas Gaia DR3 barridas | 11,391 | {n_tot:,} | **{comb['n_total_wds']:,}** |
+| Enanas blancas Gaia DR3 barridas | 14,350 | {n_tot:,} | **{comb['n_total_wds']:,}** |
 | Errores de descarga ZTF DR | 0 | 0 | **0** |
-| Variables / dippers ultra-limpias | 44 | {n_conf} | **{comb['n_confirmed_total']}** |
-| Binarias anchas tipo Sirio cazadas (`≤ 30″`) | 61 | {n_sirius} | **{comb['n_sirius_wide_binaries']}** |
+| Variables / dippers ultra-limpias | 56 | {n_conf} | **{comb['n_confirmed_total']}** |
+| Binarias anchas tipo Sirio cazadas (`≤ 30″`) | 68 | {n_sirius} | **{comb['n_sirius_wide_binaries']}** |
 
 ---
 
@@ -451,6 +451,14 @@ Durante la noche descargamos y auditamos **una por una las {n_tot:,} enanas blan
 - ![Diagrama CMD y distribución de periodos](../figures/fig2_wd_cmd_and_volume_comparison.png)
 - ![Galería de cataclísmicas recuperadas y descubrimientos nuevos](../figures/fig3_confirmed_discoveries_showcase.png)
 - ![Pruebas forenses de trampas de ZTF DR](../figures/fig4_six_artifact_traps_forensics.png)
+
+---
+
+## Actualización `v1.1`: Higiene de IDs de 64 bits, periodos sin alias y separación señal/campo
+
+- **`brightest_halo_sid` exactos (19 dígitos):** reparadas las `553/553` filas de `gaia_neighbors_30arcsec_clean.csv` mediante **ESA Gaia DR3 TAP** (0 notación científica, 0 sufijos `.0`, 0 auto-emparejamientos).
+- **Periodos sin alias (`refine_periodic_wd_unaliased` y `solve_narrow_eclipser_period`):** barrido Nyquist `samples_per_peak=10, method="fast"` con duelo de alias en 4 submuestras (`zg`, `zr`, mitad 1, mitad 2) para variables periódicas, y solver BLS homoscedástico / plegado `P/k` (`k=2..5`) para eclipsantes estrechas (marcando `INDETERMINATE_SPARSE_DIPS` con `best_period_d = NaN` cuando no existe periodo único de línea base cero).
+- **Columnas desacopladas (`astrophysical_signal_class`, `field_quality_flag`, `period_method`):** preservan la señal fotométrica pre-vecinos junto con el flag exacto de contaminación (p. ej. `ZTF J2212+5347` = `2004624931143291648`: `CONFIRMED_ECLIPSING_WD`, `GAIA_WING_BLEND_6ARC`).
 """
     REPORT_MD.write_text(md, encoding="utf-8")
     print(f"  Saved {REPORT_MD.name}")

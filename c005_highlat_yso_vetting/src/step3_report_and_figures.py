@@ -560,7 +560,17 @@ Al juntar **Legacy Survey**, **AllWISE**, **centroides reales `unWISE W3` (12 µ
 
 ## 5. Notas de inspección visual
 
-{flare_note}{alias_flare_note}{blend_note}"""
+{flare_note}{alias_flare_note}{blend_note}
+---
+
+## 6. Actualización `v1.1`: Evidencia IR por bandas, niveles `W3` y cinemática
+
+- **Niveles `w3_association_tier` dentro de las `{fc[FINAL_DISK_YSO]}` `CONFIRMED_DISK_YSO_CANDIDATE`:**
+  - `TIER_A_STRICT` (`w3_img_snr >= 5.0` y `w3_offset_arcsec <= 1.25"`): **`{int((yso['w3_association_tier'] == 'TIER_A_STRICT').sum())}`** (`4397045032106451200`, `4399158877573028864`, `4399971622824372352` con exceso `W2+W3` y baja `v_tan = 8.3–16.3 km/s`, más **`4466400095283726080`** con `W3 SNR = 38.5`, `offset = 0.20"`, `v_tan = 83.06 km/s`, marcada explícitamente como `HIGH_VTAN_NEEDS_LI_HALPHA_KINEMATIC_CHECK`, candidata a estrella evolucionada / post-AGB o disco de escombros de alta velocidad).
+  - `TIER_B_TENTATIVE_W3`: **`{int((yso['w3_association_tier'] == 'TIER_B_TENTATIVE_W3').sum())}`** (solo exceso `W3` moderado; requieren seguimiento IR/espectroscópico antes de confirmar naturaleza YSO).
+- **Cinemática (`youth_kinematic_status`):** **`{int((yso['youth_kinematic_status'] == 'HIGH_VTAN_NEEDS_LI_HALPHA_KINEMATIC_CHECK').sum())}`** estrellas tienen `v_tan >= 50 km/s` (`HIGH_VTAN_NEEDS_LI_HALPHA_KINEMATIC_CHECK`), y **`{int((yso['youth_kinematic_status'] == 'LOW_VTAN_NEEDS_LI_HALPHA_SPEC_AGE').sum())}`** tienen `v_tan < 50 km/s` (`LOW_VTAN_NEEDS_LI_HALPHA_SPEC_AGE`; ninguna tiene edad de litio/Hα confirmada por fotometría sola).
+- **Higiene de IDs (`64 bits`):** `ls_objid` serializado como cadena entera exacta (sin `.0` ni notación científica).
+"""
     out = REP_DIR / "color5_final_report.md"
     out.write_text(report, encoding="utf-8")
     return out

@@ -79,6 +79,7 @@
     "known_cv_ztf_ge30": 300,
     "known_cv_confirmed_or_valley": 299,
     "known_cv_confirmed_eruptive_state_eb": 264,
+    "known_cv_recovery_strict_pct": 88.0,
     "known_cv_recovery_pct": 99.7,
     "known_cv_bucket_counts": {
       "CONFIRMED_CV_ERUPTIVE_OR_STATE_CHANGER": 264,
@@ -88,6 +89,8 @@
     "known_cv_qso_flag_n": 162,
     "known_non_cv_ztf_ge30": 7,
     "known_non_cv_rejected_as_non_cv": 0,
+    "known_non_cv_ea_wd_overlap_n": 2,
+    "known_non_cv_recovery_conflict_n": 7,
     "known_non_cv_rejection_pct": 0.0,
     "known_non_cv_bucket_counts": {
       "CONFIRMED_CV_ERUPTIVE_OR_STATE_CHANGER": 6,

@@ -76,35 +76,60 @@ def _clean_flag_str(series: pd.Series, width: int | None = None) -> pd.Series:
     return series.apply(_fmt)
 
 
+def _to_nullable_int64(series: pd.Series) -> pd.Series:
+    """Convert a string/object ID series into nullable pandas Int64 without float64 precision loss."""
+    vals = []
+    for v in series:
+        if pd.isna(v):
+            vals.append(pd.NA)
+            continue
+        s = str(v).strip()
+        if s.endswith(".0"):
+            s = s[:-2]
+        if s in ("", "nan", "NaN", "None", "<NA>"):
+            vals.append(pd.NA)
+        else:
+            vals.append(int(s))
+    return pd.Series(pd.array(vals, dtype="Int64"), index=series.index)
+
+
 def load_and_merge_master() -> pd.DataFrame:
     """Merge Gaia DR3, LS-DR10 Tractor, CatWISE2020, and M26 tables and compute derived metrics."""
     union_df = pd.read_csv(
         RAW_DIR / "union_gaia_sources.csv",
-        dtype={"control_name": str},
+        dtype={"source_id": str, "control_name": str},
     )
-    union_df["source_id"] = union_df["source_id"].astype("int64")
+    union_df["source_id"] = _to_nullable_int64(union_df["source_id"]).astype("int64")
     union_df["control_name"] = union_df["control_name"].fillna("")
+    v10_ids_p = RAW_DIR / "gaia_100pc_wds_v1_0_16385_ids.txt"
+    if v10_ids_p.exists():
+        v10_set = {int(l.strip()) for l in v10_ids_p.read_text(encoding="utf-8").splitlines() if l.strip()}
+        union_df["in_v1_0_16385"] = union_df["source_id"].isin(v10_set)
+    else:
+        union_df["in_v1_0_16385"] = True
 
     ls_df = pd.read_csv(
         RAW_DIR / "ls_dr10_tractor_matches.csv",
-        dtype={"ls_id": "Int64", "brickid": "Int64", "objid": "Int64", "ref_id": "Int64", "type": str, "ref_cat": str, "matched_via": str},
+        dtype={"source_id": str, "ls_id": str, "brickid": str, "objid": str, "ref_id": str, "type": str, "ref_cat": str, "matched_via": str},
     )
     if not ls_df.empty:
-        ls_df["source_id"] = ls_df["source_id"].astype("int64")
+        ls_df["source_id"] = _to_nullable_int64(ls_df["source_id"]).astype("int64")
+        for _idc in ("ls_id", "brickid", "objid", "ref_id"):
+            ls_df[_idc] = _to_nullable_int64(ls_df[_idc])
         ls_df = ls_df.rename(columns={"matched_via": "ls_matched_via"})
 
     cw_df = pd.read_csv(
         RAW_DIR / "catwise2020_matches.csv",
-        dtype={"ab_flags": str, "cc_flags": str, "cw_source_id": str, "matched_via": str},
+        dtype={"source_id": str, "ab_flags": str, "cc_flags": str, "cw_source_id": str, "matched_via": str},
     )
     if not cw_df.empty:
-        cw_df["source_id"] = cw_df["source_id"].astype("int64")
+        cw_df["source_id"] = _to_nullable_int64(cw_df["source_id"]).astype("int64")
         cw_df["ab_flags"] = _clean_flag_str(cw_df["ab_flags"], width=2)
         cw_df["cc_flags"] = _clean_flag_str(cw_df["cc_flags"], width=4)
         cw_df = cw_df.rename(columns={"matched_via": "cw_matched_via"})
 
-    m26_df = pd.read_csv(RAW_DIR / "murillo_ojeda_2026_wdw7.csv")
-    m26_df["source_id"] = m26_df["Gaia_id"].astype("int64")
+    m26_df = pd.read_csv(RAW_DIR / "murillo_ojeda_2026_wdw7.csv", dtype={"Gaia_id": str})
+    m26_df["source_id"] = _to_nullable_int64(m26_df["Gaia_id"]).astype("int64")
     m26_rename = {
         "Distance": "m26_distance",
         "G_abs": "m26_g_abs",
@@ -485,8 +510,8 @@ def query_optical_neighbors_6arcsec(targets_df: pd.DataFrame) -> pd.DataFrame:
         return pd.DataFrame(columns=cols)
 
     if NEIGHBOR_CACHE_PATH.exists():
-        cache_df = pd.read_csv(NEIGHBOR_CACHE_PATH, dtype={"nearest_neighbor_type": str})
-        cache_df["source_id"] = cache_df["source_id"].astype("int64")
+        cache_df = pd.read_csv(NEIGHBOR_CACHE_PATH, dtype={"source_id": str, "nearest_neighbor_type": str})
+        cache_df["source_id"] = _to_nullable_int64(cache_df["source_id"]).astype("int64")
         cached_ids = set(cache_df["source_id"].tolist())
     else:
         cache_df = pd.DataFrame(columns=cols)
@@ -497,86 +522,86 @@ def query_optical_neighbors_6arcsec(targets_df: pd.DataFrame) -> pd.DataFrame:
 
     new_rows = []
     if not needed.empty:
-        records = needed.to_dict("records")
-        batch_size = 20
-        batches = [records[i : i + batch_size] for i in range(0, len(records), batch_size)]
-        for idx, batch in enumerate(batches):
-            conds = []
-            for rec in batch:
-                ra0 = float(rec["ls_ra"])
-                dec0 = float(rec["ls_dec"])
-                box = 0.0025
-                d_ra = box / max(0.1, abs(np.cos(np.radians(dec0))))
-                if ra0 - d_ra < 0.0 or ra0 + d_ra >= 360.0:
-                    ra_c = f"(ra >= {(ra0 - d_ra) % 360.0} OR ra <= {(ra0 + d_ra) % 360.0})"
-                else:
-                    ra_c = f"(ra BETWEEN {ra0 - d_ra} AND {ra0 + d_ra})"
-                conds.append(f"({ra_c} AND dec BETWEEN {max(-90.0, dec0 - box)} AND {min(90.0, dec0 + box)})")
-            sql = (
-                "SELECT ls_id, ra, dec, type, flux_g, flux_r, flux_z, flux_w1 "
-                "FROM ls_dr10.tractor WHERE brick_primary = 1 AND (" + " OR ".join(conds) + ")"
-            )
-            raw_nb = None
+        from astropy.io import fits as _fits
+
+        ls_cat_url = "https://www.legacysurvey.org/viewer/ls-dr10/cat.fits"
+        for rec in needed.to_dict("records"):
+            sid = int(rec["source_id"])
+            tlid = int(rec["ls_id"])
+            tra = float(rec["ls_ra"])
+            tdec = float(rec["ls_dec"])
+            tfw1 = float(rec["flux_w1"]) if pd.notna(rec["flux_w1"]) else np.nan
+            half_box = 6.5 / 3600.0
+            d_ra = half_box / max(0.1, abs(np.cos(np.radians(tdec))))
+            nb_match = pd.DataFrame()
             for attempt in range(1, 5):
                 try:
-                    r = requests.post(
-                        DATALAB_TAP_URL,
-                        data={"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "csv", "QUERY": sql},
-                        timeout=45,
+                    r = requests.get(
+                        ls_cat_url,
+                        params={
+                            "ralo": f"{tra - d_ra:.6f}",
+                            "rahi": f"{tra + d_ra:.6f}",
+                            "declo": f"{max(-90.0, tdec - half_box):.6f}",
+                            "dechi": f"{min(90.0, tdec + half_box):.6f}",
+                        },
+                        timeout=30,
                     )
+                    if r.status_code == 204 or len(r.content) < 500:
+                        break
                     r.raise_for_status()
-                    if r.text.lstrip().startswith("<?xml"):
-                        raise RuntimeError(r.text[:250])
-                    raw_nb = pd.read_csv(io.StringIO(r.text), dtype={"ls_id": "Int64", "type": str})
+                    with _fits.open(io.BytesIO(r.content)) as hdul:
+                        if len(hdul) >= 2 and hdul[1].data is not None and len(hdul[1].data) > 0:
+                            dat = hdul[1].data
+                            if "brick_primary" in (hdul[1].columns.names or []):
+                                dat = dat[np.asarray(dat["brick_primary"], dtype=int) == 1]
+                            if len(dat) > 0:
+                                rel = np.asarray(dat["release"], dtype=np.int64)
+                                brk = np.asarray(dat["brickid"], dtype=np.int64)
+                                obj = np.asarray(dat["objid"], dtype=np.int64)
+                                lids = (rel << 40) | (brk << 20) | obj
+                                lra = np.asarray(dat["ra"], dtype=np.float64)
+                                ldec = np.asarray(dat["dec"], dtype=np.float64)
+                                seps = angular_separation_arcsec(tra, tdec, lra, ldec)
+                                mask_nb = (lids != tlid) & (seps <= 6.0)
+                                if np.any(mask_nb):
+                                    nb_match = pd.DataFrame({
+                                        "ls_id": lids[mask_nb],
+                                        "sep_arcsec": seps[mask_nb],
+                                        "type": [v.decode("utf-8", errors="replace").strip() if isinstance(v, (bytes, bytearray)) else str(v).strip() for v in dat["type"][mask_nb]],
+                                        "flux_w1": np.asarray(dat["flux_w1"][mask_nb], dtype=np.float64),
+                                    })
                     break
-                except Exception as exc:
-                    if attempt == 4:
-                        raise RuntimeError(f"Neighbor batch {idx} failed: {exc}") from exc
-                    time.sleep(2.0 * (2 ** (attempt - 1)))
-            assert raw_nb is not None
+                except Exception:
+                    if attempt < 4:
+                        time.sleep(1.5 * attempt)
 
-            for rec in batch:
-                sid = int(rec["source_id"])
-                tlid = int(rec["ls_id"])
-                tra = float(rec["ls_ra"])
-                tdec = float(rec["ls_dec"])
-                tfw1 = float(rec["flux_w1"]) if pd.notna(rec["flux_w1"]) else np.nan
-
-                if raw_nb.empty:
-                    nb_match = raw_nb.copy()
-                else:
-                    seps = angular_separation_arcsec(tra, tdec, raw_nb["ra"], raw_nb["dec"])
-                    mask_nb = (raw_nb["ls_id"].astype("int64") != tlid) & (seps <= 6.0)
-                    nb_match = raw_nb[mask_nb].copy()
-                    nb_match["sep_arcsec"] = seps[mask_nb]
-
-                n_nb = int(len(nb_match))
-                if n_nb == 0:
-                    new_rows.append(
-                        {
-                            "source_id": sid,
-                            "n_opt_neighbors_6arcsec": 0,
-                            "nearest_neighbor_arcsec": np.nan,
-                            "nearest_neighbor_type": "",
-                            "max_neighbor_w1_flux": np.nan,
-                            "neighbor_w1_to_target_ratio": 0.0,
-                        }
-                    )
-                else:
-                    nb_match = nb_match.sort_values("sep_arcsec")
-                    nearest = nb_match.iloc[0]
-                    max_w1 = float(nb_match["flux_w1"].max()) if nb_match["flux_w1"].notna().any() else np.nan
-                    ratio = float(max_w1 / tfw1) if (pd.notna(max_w1) and pd.notna(tfw1) and tfw1 > 0.0) else np.nan
-                    new_rows.append(
-                        {
-                            "source_id": sid,
-                            "n_opt_neighbors_6arcsec": n_nb,
-                            "nearest_neighbor_arcsec": float(nearest["sep_arcsec"]),
-                            "nearest_neighbor_type": str(nearest["type"]),
-                            "max_neighbor_w1_flux": max_w1,
-                            "neighbor_w1_to_target_ratio": ratio,
-                        }
-                    )
+            n_nb = int(len(nb_match))
+            if n_nb == 0:
+                new_rows.append(
+                    {
+                        "source_id": sid,
+                        "n_opt_neighbors_6arcsec": 0,
+                        "nearest_neighbor_arcsec": np.nan,
+                        "nearest_neighbor_type": "",
+                        "max_neighbor_w1_flux": np.nan,
+                        "neighbor_w1_to_target_ratio": 0.0,
+                    }
+                )
+            else:
+                nb_match = nb_match.sort_values("sep_arcsec")
+                nearest = nb_match.iloc[0]
+                max_w1 = float(nb_match["flux_w1"].max()) if nb_match["flux_w1"].notna().any() else np.nan
+                ratio = float(max_w1 / tfw1) if (pd.notna(max_w1) and pd.notna(tfw1) and tfw1 > 0.0) else np.nan
+                new_rows.append(
+                    {
+                        "source_id": sid,
+                        "n_opt_neighbors_6arcsec": n_nb,
+                        "nearest_neighbor_arcsec": float(nearest["sep_arcsec"]),
+                        "nearest_neighbor_type": str(nearest["type"]),
+                        "max_neighbor_w1_flux": max_w1,
+                        "neighbor_w1_to_target_ratio": ratio,
+                    }
+                )
 
         new_df = pd.DataFrame(new_rows, columns=cols)
         cache_df = pd.concat([cache_df, new_df], ignore_index=True).drop_duplicates(subset=["source_id"], keep="last")
@@ -701,10 +726,12 @@ def write_phase1_outputs(
     )
     for _, r in suspect_b1.head(30).iterrows():
         nb = int(r["n_opt_neighbors_6arcsec"]) if pd.notna(r.get("n_opt_neighbors_6arcsec")) else -1
+        s_cw = f"{r['sigma_gw1_cw']:.2f}" if pd.notna(r.get("sigma_gw1_cw")) else "—"
+        s_ls = f"{r['sigma_gw1_ls']:.2f}" if pd.notna(r.get("sigma_gw1_ls")) else "—"
         lines.append(
             f"| {int(r['source_id'])} | {r.get('m26_excess_type','')} | {r.get('m26_excess_beginning','')} | "
             f"`{r['audit_class']}` | {r.get('type','')} | {r['fracflux_w1']:.3f} | "
-            f"{r['sigma_gw1_cw']:.2f} | {r['sigma_gw1_ls']:.2f} | {r['pm_verdict']} | {nb} |"
+            f"{s_cw} | {s_ls} | {r['pm_verdict']} | {nb} |"
         )
 
     lines.extend(["", "## 5. Block 2A — Cool Clean 100 pc WDs (`BP-RP >= 0.86`, outside Murillo-Ojeda+26)"])

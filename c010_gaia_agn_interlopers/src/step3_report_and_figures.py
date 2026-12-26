@@ -242,7 +242,7 @@ def make_fig2(master: pd.DataFrame) -> None:
 def make_fig3(master: pd.DataFrame) -> None:
     """Plot 2x3 unclipped ZTF DR showcase of standout discoveries and caught artifacts."""
     specs = [
-        (2534988314843345536, "WD mislabeled 'QSO z=1.57'\n(plx=22.8σ, pm=135.4σ, M_G=13.4)", False),
+        (2534988314843345536, "WD vs. DESI QSO (z=1.57; QSOC=5.45)\n(plx=22.8σ, pm=135.4σ, sep=0.13\")", False),
         (3795715384071564288, "DESI-confirmed WD in vari_agn\n(BP-RP=0.03, plx=6.8σ, pm=38.0σ)", False),
         (3343402585604738432, "Uncatalogued short-P star\n(P = 0.1640 d = 3.94 h)", True),
         (141953960533257728, "Uncatalogued deep-dipper\n(24 dip pts, χ²_trim = 4.06)", False),
@@ -317,9 +317,9 @@ def make_fig4(master: pd.DataFrame, p1_sum: dict[str, Any], p2_sum: dict[str, An
             tcol = "white" if val > mat.max() * 0.55 else "#111111"
             ax1.text(j, i, notes[i][j], ha="center", va="center", fontsize=10, fontweight="bold", color=tcol)
     ax1.set_title(
-        f"Blind vs. DESI DR1 (decided N={bench['n_decided_binary']})\n"
-        f"Acc={100*bench['accuracy_decided']:.1f}% | Star Prec={100*bench['star_precision_decided']:.1f}% | Rec={100*bench['star_recall_decided']:.1f}%",
-        fontsize=9.8,
+        f"Blind vs. DESI DR1 ({bench['n_decided_binary']}/{bench['n_desi_eval']} decided; {bench.get('n_abstained_blended', 0)} blend, {bench.get('n_abstained_ambiguous', 0)} ambig)\n"
+        f"Acc={100*bench['accuracy_decided']:.1f}% | Star Prec={100*bench['star_precision_decided']:.1f}% | Rec={100*bench['star_recall_decided']:.1f}% ({100*bench.get('star_recall_incl_abstentions', 0):.1f}% incl. abst.)",
+        fontsize=9.0,
         fontweight="bold",
         pad=10,
     )
@@ -414,11 +414,17 @@ def write_report(master: pd.DataFrame, p1_sum: dict[str, Any], p2_sum: dict[str,
         )
         hr_lines.append(f"| `{int(r['source_id'])}` | {r['phot_g_mean_mag']:.2f} | {r['pm_snr']:.2f} | {r['ruwe']:.2f} | {w12} | `{lst}` | {dv} |")
 
-    report = f"""# Color #10 — Audit of 2,279 Gaia DR3 Variable AGN Candidates with Apparent Galactic Astrometry (v1.0)
+    report = f"""# Color #10 — Audit of 2,279 Gaia DR3 Variable AGN Candidates with Apparent Galactic Astrometry (v1.1)
 
 **Author:** Bustabad Alonso, Luis (`ORCID: 0009-0007-7015-0353`)  
 **Repository:** `gaia-open-vetting-catalogs` (`c010_gaia_agn_interlopers/`)  
 **Input archives:** Gaia DR3 via NOIRLab Astro Data Lab TAP (`10.1051/0004-6361/202243940`), ZTF DR via SNAD API (`10.1088/1538-3873/aaecbe`), DESI DR1 (`desi_dr1.zpix`), AllWISE, DESI Legacy Survey DR10, Harvard CfA VizieR AAVSO VSX (`B/vsx/vsx`) and GALEX AIS (`II/335/galex_ais`).
+
+## v1.1 Changelog (External Audit Fixes)
+1. **Exact 64-bit string IDs for `desi_targetid` (67 rows) and `ls_id` (982 rows):** Repaired `float64` rounding introduced when nullable ID columns merged with `NaN` rows (e.g., `2534988314843345536` now preserves exact `desi_targetid = 39627791091638583`).
+2. **2D covariance-aware proper-motion significance (`pm_chi2_2d`):** Added `Q = mu^T C^-1 mu` using Gaia DR3 `pmra_pmdec_corr` (fetched for all `2,279/2,279` rows) alongside `passes_pm_chi2_3sig` (`Q >= 11.829`, 2-DoF `p = 0.0027`).
+3. **Clarified `2534988314843345536` redshift & superposition note:** Both Gaia and DESI classify it as a QSO, but `z = 1.5694` (`ZWARN = 0`) is DESI DR1's redshift while Gaia `QSOC` reports `z = 5.4493` (and Gaia `DSC` assigns `whitedwarf`). Added `post_audit_note` leaving open both a featureless `141 pc` DC WD misfit to `redrock` and a rare `0.131"` chance background-QSO alignment pending direct spectrum inspection.
+4. **DESI DR1 benchmark with abstentions & Wilson 95% CIs:** Reports coverage (`{bench['n_decided_binary']}/{bench['n_desi_eval']} = {100*bench.get('binary_coverage_frac', 0):.1f}%` binary decisions; `{bench.get('n_abstained_blended', 0)}` blended, `{bench.get('n_abstained_ambiguous', 0)}` ambiguous) and Wilson 95% CIs (`{100*bench['accuracy_decided']:.1f}%` [{100*bench['accuracy_decided_wilson95'][0]:.1f}%, {100*bench['accuracy_decided_wilson95'][1]:.1f}%] binary accuracy; `{100*bench['star_recall_incl_abstentions']:.1f}%` end-to-end stellar recall counting abstentions).
 
 ---
 
@@ -432,9 +438,9 @@ Downloading unclipped dual-band ZTF DR light curves yielded **`0` download error
 - **`{BUCKET_AMBIGUOUS_INSUFF}`:** **{bc[BUCKET_AMBIGUOUS_INSUFF]:,}** (`{100.0 * bc[BUCKET_AMBIGUOUS_INSUFF] / n_tot:.1f}%`) — borderline `3σ–5σ` sources without decisive multi-survey proof.
 - **`{BUCKET_GENUINE_AGN_NOISE}`:** **{bc[BUCKET_GENUINE_AGN_NOISE]:,}** (`{100.0 * bc[BUCKET_GENUINE_AGN_NOISE] / n_tot:.1f}%`) — genuine extragalactic AGNs/blazars whose astrometry jitters due to jets, extended host galaxies, or noise (incl. **`MRK 501`** at `pm = 13.17σ, RUWE = 2.94`, **`MRK 421`** at `pm = 5.00σ`, and **`NGC 1275`** at `pm = 4.50σ, RUWE = 1.64`).
 - **`{BUCKET_GALACTIC_FIELD_STAR}`:** **{bc[BUCKET_GALACTIC_FIELD_STAR]:,}** (`{100.0 * bc[BUCKET_GALACTIC_FIELD_STAR] / n_tot:.1f}%`) — confirmed Galactic field/periodic stars hiding in `vari_agn` (up to `plx = 122.8σ`, `pm = 364.0σ`!).
-- **`{BUCKET_GALACTIC_EXOTIC_CV}`:** **{bc[BUCKET_GALACTIC_EXOTIC_CV]:,}** (`{100.0 * bc[BUCKET_GALACTIC_EXOTIC_CV] / n_tot:.1f}%`; **`{p2_sum['n_vsx_absent_exotic_galactic']}` absent from independent VSX**) — including **`Gaia DR3 2534988314843345536`** (a **`141 pc` cool white dwarf**, `plx = 22.83σ, pm = 135.40σ, RUWE = 1.005, M_G = 13.37`, `863` flat ZTF epochs, **mislabeled as a `z = 1.569` QSO by BOTH Gaia DR3 `vari_agn` AND DESI DR1 `redrock`!**), **`Gaia DR3 3795715384071564288`** (DESI-confirmed white dwarf `BP-RP = 0.03, M_G = 11.44`), dwarf nova **`ASASSN-17px`** (`UGSU`, `4.42 mag` outburst), and uncatalogued short-period **`Gaia DR3 3343402585604738432`** (`P = 0.1640 d`).
+- **`{BUCKET_GALACTIC_EXOTIC_CV}`:** **{bc[BUCKET_GALACTIC_EXOTIC_CV]:,}** (`{100.0 * bc[BUCKET_GALACTIC_EXOTIC_CV] / n_tot:.1f}%`; **`{p2_sum['n_vsx_absent_exotic_galactic']}` absent from independent VSX**) — including **`Gaia DR3 2534988314843345536`** (a **`141 pc` cool white dwarf**, `plx = 22.83σ, pm = 135.40σ, RUWE = 1.005, M_G = 13.37`, `863` flat ZTF epochs; classified as `QSO` by both Gaia `qso_candidates` [`QSOC z = 5.4493`, `DSC = whitedwarf`] and DESI DR1 `redrock` [`z = 1.5694`, `ZWARN = 0`, `sep = 0.131"`, `targetid = 39627791091638583`]), **`Gaia DR3 3795715384071564288`** (DESI-confirmed white dwarf `BP-RP = 0.03, M_G = 11.44`), dwarf nova **`ASASSN-17px`** (`UGSU`, `4.42 mag` outburst), and uncatalogued short-period **`Gaia DR3 3343402585604738432`** (`P = 0.1640 d`).
 
-In a strictly zero-leakage **blind DESI DR1 benchmark** (`N_eval = {bench['n_desi_eval']}`, `N_decided = {bench['n_decided_binary']}`), our photometric+astrometric classifier achieved **`{100*bench['accuracy_decided']:.1f}%` accuracy**, **`{100*bench['star_precision_decided']:.1f}%` star precision (`5/6`; `6/6 = 100%` after verifying WD `2534988314843345536`)**, **`{100*bench['star_recall_decided']:.1f}%` star recall**, and **`{100*bench['extragal_precision_decided']:.1f}%` extragalactic precision**.
+In a strictly zero-leakage **blind DESI DR1 benchmark** (`N_eval = {bench['n_desi_eval']}`: `{bench.get('n_abstained_blended', 0)}` blended, `{bench.get('n_abstained_ambiguous', 0)}` ambiguous, **`N_decided = {bench['n_decided_binary']}`** [`{100*bench.get('binary_coverage_frac', 0):.1f}%` coverage]), our photometric+astrometric classifier achieved **`{100*bench['accuracy_decided']:.1f}%` binary accuracy** (Wilson 95% CI `[{100*bench['accuracy_decided_wilson95'][0]:.1f}%, {100*bench['accuracy_decided_wilson95'][1]:.1f}%]`), **`{100*bench['star_precision_decided']:.1f}%` star precision** (`5/6`, Wilson 95% CI `[{100*bench['star_precision_decided_wilson95'][0]:.1f}%, {100*bench['star_precision_decided_wilson95'][1]:.1f}%]`), **`{100*bench['star_recall_decided']:.1f}%` decided star recall** (**`{100*bench['star_recall_incl_abstentions']:.1f}%` [`5/19`] end-to-end recall including abstentions**), and **`{100*bench['extragal_precision_decided']:.1f}%` extragalactic precision**.
 
 ---
 
@@ -444,7 +450,7 @@ En el **Color #6** descubrimos que Gaia DR3 confunde estrellas azules activas (v
 
 Además, durante la auditoría cazamos **dos trampas técnicas muy valiosas**:
 1. **Trampa PostgreSQL `NaN >= 3.0`:** la consulta SQL inicial devolvió `2.503` filas porque **`224` estrellas con datos `NaN` pasan el filtro `>= 3.0` como verdadero en PostgreSQL**. Se limpiaron explícitamente dejando las **`2.279`** genuinas.
-2. **El doble despiste de `Gaia DR3 2534988314843345536`:** una **enana blanca fría a solo `141 pc`** (`plx = 22,8σ`, `pm = 135,4σ`, `RUWE = 1,005`, `M_G = 13,37`, `863` medidas planas en ZTF) aparece clasificada como **cuásar a `z = 1,57`** tanto por **Gaia DR3** como por la tubería automática de **DESI DR1 (`redrock`)**. *(Si se tratara de una alineación casual rarísima de una estrella en primer plano exactamente delante de un cuásar dentro de la fibra de `1,5″` de DESI, una imagen de alta resolución o un nuevo espectro lo aclararía al instante.)*
+2. **El desacuerdo en `Gaia DR3 2534988314843345536`:** una **enana blanca fría a solo `141 pc`** (`plx = 22,8σ`, `pm = 135,4σ`, `RUWE = 1,005`, `M_G = 13,37`, `863` medidas planas en ZTF) aparece clasificada como **cuásar** tanto por **Gaia DR3** (que en `QSOC` da `z = 5,449` mientras `DSC` la clasifica como `whitedwarf`) como por la tubería automática de **DESI DR1 (`redrock`)**, que da **`z = 1,5694`** (`ZWARN = 0`, `sep = 0,131″`, `targetid = 39627791091638583`). Conviene inspeccionar directamente el espectro para distinguir entre un ajuste erróneo de una enana blanca DC sin líneas o una alineación casual de una estrella cercana delante de un cuásar de fondo.
 
 ### Hallazgos clave en cifras
 - **Sin errores de descarga ZTF DR:** `OK = 1.852`, `EMPTY = 651`, **`ERROR = 0`**.
@@ -473,10 +479,11 @@ Además, durante la auditoría cazamos **dos trampas técnicas muy valiosas**:
 ## Validación ciega contra DESI DR1 (`zwarn == 0`, sin `GALAXY` con `z ≤ 0.005`)
 
 - **Evaluadas con espectro real:** **`{bench['n_desi_eval']}`** (`{bench['n_desi_star']}` `STAR` + `{bench['n_desi_extragal']}` `QSO/GALAXY`)
-- **Decididas de forma binaria (sin mezclas ni ambiguas):** **`{bench['n_decided_binary']}`**
-  - `TP_star`: **{bench['tp_star']}** · `FP_star`: **{bench['fp_star']}** (*la única es `2534988314843345536`, WD a `141 pc`!*)
+- **Abstenciones explícitas:** `{bench.get('n_abstained_blended', 0)}` mezcladas (`BLENDED`) + `{bench.get('n_abstained_ambiguous', 0)}` ambiguas (`AMBIGUOUS`)
+- **Decididas de forma binaria:** **`{bench['n_decided_binary']}/{bench['n_desi_eval']}`** (`{100 * bench.get('binary_coverage_frac', 0):.1f}%` de cobertura)
+  - `TP_star`: **{bench['tp_star']}** · `FP_star`: **{bench['fp_star']}** (*la única es `2534988314843345536`, WD a `141 pc` vs. QSO a `0,131″`!*)
   - `TN_extragal`: **{bench['tn_extragal']}** · `FN_star_missed`: **{bench['fn_star_missed']}** (`2259097169279930368`, estrella K con `ls_type = REX`)
-  - **Exactitud global:** **`{100 * bench['accuracy_decided']:.1f}%`** · **Precisión `STAR`:** **`{100 * bench['star_precision_decided']:.1f}%`** (`6/6 = 100%` tras auditar la WD `2534988314843345536`) · **Exhaustividad `STAR`:** **`{100 * bench['star_recall_decided']:.1f}%`**
+  - **Exactitud binaria:** **`{100 * bench['accuracy_decided']:.1f}%`** (IC Wilson 95% `[{100 * bench['accuracy_decided_wilson95'][0]:.1f}%, {100 * bench['accuracy_decided_wilson95'][1]:.1f}%]`) · **Precisión `STAR`:** **`{100 * bench['star_precision_decided']:.1f}%`** (`[{100 * bench['star_precision_decided_wilson95'][0]:.1f}%, {100 * bench['star_precision_decided_wilson95'][1]:.1f}%]`) · **Exhaustividad `STAR` (decididas / total con abstenciones):** **`{100 * bench['star_recall_decided']:.1f}%`** / **`{100 * bench['star_recall_incl_abstentions']:.1f}%`** (`5/19`)
 
 ---
 
@@ -506,7 +513,14 @@ def main() -> None:
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     REP_DIR.mkdir(parents=True, exist_ok=True)
 
-    master = pd.read_csv(PROC_DIR / "color10_master.csv", low_memory=False)
+    master = pd.read_csv(
+        PROC_DIR / "color10_master.csv",
+        dtype={"source_id": str, "desi_targetid": str, "ls_id": str},
+        keep_default_na=False,
+        na_values=["", "null", "NULL", "nan", "NaN"],
+        low_memory=False,
+    )
+    master["source_id"] = master["source_id"].astype("int64")
     p1_sum = json.loads((PROC_DIR / "phase1_summary.json").read_text(encoding="utf-8"))
     p2_sum = json.loads((REP_DIR / "color10_phase2_summary.json").read_text(encoding="utf-8"))
 

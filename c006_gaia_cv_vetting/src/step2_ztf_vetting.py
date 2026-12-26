@@ -36,6 +36,7 @@ from c006_gaia_cv_vetting.src.cv_vetting_math import (
     analyze_cv_ztf_lightcurve,
     angular_separation_arcsec,
     classify_cv_candidate,
+    classify_cv_v1_1_audit_tags,
     propagate_ra_dec,
 )
 
@@ -192,7 +193,12 @@ def main() -> None:
     ZTF_DIR.mkdir(parents=True, exist_ok=True)
     REP_DIR.mkdir(parents=True, exist_ok=True)
 
-    df = pd.read_csv(PROC_DIR / "color6_cv_phase1.csv", dtype={"source_id": "Int64"})
+    df = pd.read_csv(
+        PROC_DIR / "color6_cv_phase1.csv",
+        dtype={"source_id": "Int64", "vsx_type": str, "vsx_name": str},
+        keep_default_na=False,
+        na_values=["", "null", "NULL", "nan", "NaN"],
+    )
     p1_sum = json.loads((PROC_DIR / "phase1_summary.json").read_text(encoding="utf-8"))
     jobs = df[["source_id", "ra", "dec", "pmra", "pmdec"]].to_dict(orient="records")
 
@@ -232,6 +238,8 @@ def main() -> None:
     merged = df.merge(ztf_df, on="source_id", how="left")
     cls_df = pd.DataFrame([classify_cv_candidate(rec) for rec in merged.to_dict(orient="records")])
     master = pd.concat([merged.reset_index(drop=True), cls_df.reset_index(drop=True)], axis=1)
+    audit_df = pd.DataFrame([classify_cv_v1_1_audit_tags(rec) for rec in master.to_dict(orient="records")])
+    master = pd.concat([master.reset_index(drop=True), audit_df.reset_index(drop=True)], axis=1)
     assert len(master) == 437 and master["source_id"].nunique() == 437 and master["final_bucket"].notna().all()
 
     # Period comparison vs Ritter & Kolb / independent VSX
@@ -281,11 +289,14 @@ def main() -> None:
             "known_cv_ztf_ge30": int(len(known_cv)),
             "known_cv_confirmed_or_valley": known_cv_rec,
             "known_cv_confirmed_eruptive_state_eb": known_cv_conf,
+            "known_cv_recovery_strict_pct": round(100.0 * known_cv_conf / max(1, len(known_cv)), 1),
             "known_cv_recovery_pct": round(100.0 * known_cv_rec / max(1, len(known_cv)), 1),
             "known_cv_bucket_counts": known_cv["final_bucket"].value_counts().to_dict(),
             "known_cv_qso_flag_n": known_cv_qso_flag,
             "known_non_cv_ztf_ge30": int(len(known_non_cv)),
             "known_non_cv_rejected_as_non_cv": known_non_cv_rej,
+            "known_non_cv_ea_wd_overlap_n": int((known_non_cv["vsx_type"].fillna("").astype(str).str.upper() == "EA/WD").sum()),
+            "known_non_cv_recovery_conflict_n": int(len(known_non_cv) - known_non_cv_rej),
             "known_non_cv_rejection_pct": round(100.0 * known_non_cv_rej / max(1, len(known_non_cv)), 1),
             "known_non_cv_bucket_counts": known_non_cv["final_bucket"].value_counts().to_dict(),
         },

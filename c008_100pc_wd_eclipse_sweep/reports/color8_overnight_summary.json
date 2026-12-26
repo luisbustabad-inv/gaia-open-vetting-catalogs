@@ -1,16 +1,16 @@
 {
-  "n_total": 11391,
+  "n_total": 14350,
   "sweep_class_counts": {
-    "FLAT_CONSTANT_WD": 8524,
-    "INSUFFICIENT_ZTF": 1248,
-    "PERIODIC_VARIABLE_WD": 595,
-    "CANDIDATE_DIPPER_OR_SPARSE_ECLIPSE": 529,
-    "STRONG_ECLIPSE_CANDIDATE": 407,
-    "OUTBURST_OR_IRREGULAR_WD": 88
+    "FLAT_CONSTANT_WD": 10166,
+    "INSUFFICIENT_ZTF": 1723,
+    "PERIODIC_VARIABLE_WD": 852,
+    "CANDIDATE_DIPPER_OR_SPARSE_ECLIPSE": 849,
+    "STRONG_ECLIPSE_CANDIDATE": 661,
+    "OUTBURST_OR_IRREGULAR_WD": 99
   },
   "download_errors": 0,
-  "ztf_ep_ge_40": 10143,
-  "strong_eclipsers_n": 407,
-  "strong_mc_fap_lt_0p01": 11,
-  "runtime_hours_last_session": 2.4
+  "ztf_ep_ge_40": 12627,
+  "strong_eclipsers_n": 661,
+  "strong_mc_fap_lt_0p01": 14,
+  "runtime_hours_last_session": 1.06
 }

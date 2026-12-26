@@ -1,5 +1,5 @@
-# Independent ZTF DR Vetting & Period-Cleaning Catalog of Nearby (d <= 200 pc) Gaia DR3 Eclipsing Binary Candidates (v1.0)
-# Limpieza y Clasificación Independiente con ZTF DR de las 456 Candidatas a Binarias Eclipsantes Cercanas de Gaia DR3 (v1.0)
+# Independent ZTF DR Vetting & Period-Cleaning Catalog of Nearby (d <= 200 pc) Gaia DR3 Eclipsing Binary Candidates (v1.1)
+# Limpieza y Clasificación Independiente con ZTF DR de las 456 Candidatas a Binarias Eclipsantes Cercanas de Gaia DR3 (v1.1)
 
 **Author / Autor:** Bustabad Alonso, Luis (ORCID: 0009-0007-7015-0353)  
 **License / Licencia:** CC-BY 4.0  
@@ -10,13 +10,13 @@
 ## English Overview
 This reproducible, unit-tested open-data catalog simplifies all **456 nearby (`d <= 200 pc`, `parallax/err >= 10`, `dec > -28 deg`, `G >= 13.0`) Gaia DR3 `vari_eclipsing_binary` candidates** into **five clear vetting labels** using unclipped **ZTF DR** light curves (`catflags == 0`, epoch-propagated matching `<= 2.0"`, mid-exposure `BJD_TDB`), Gaia close-neighbor counts (`< 6"`), Holl et al. (2023) scan-angle indicators, and cross-matches against **AAVSO VSX** and **Chen et al. (2020) ZTF**:
 
-- `CONFIRMED_EB_EXACT_PERIOD`: **106**
-- `CONFIRMED_EB_PERIOD_CORRECTED`: **78**
-- `VARIABLE_NON_EB_OR_AMBIGUOUS`: **29**
+- `CONFIRMED_EB_EXACT_PERIOD`: **110**
+- `CONFIRMED_EB_PERIOD_CORRECTED`: **75**
+- `VARIABLE_NON_EB_OR_AMBIGUOUS`: **28**
 - `FALSE_POSITIVE_FLAT_OR_BLENDED`: **145**
 - `INSUFFICIENT_ZTF_DATA`: **98**
 
-Validated against independent non-Gaia VSX entries (`81/83` period agreement exact or `2x/0.5x`) and Chen et al. (2020) ZTF (`33/38` exact).
+Validated against independent non-Gaia VSX entries (`81/83` period agreement exact or `2x/0.5x`) and Chen et al. (2020) ZTF (`34/38` exact).
 
 ## Resumen en Español
 Este catálogo abierto y reproducible simplifica las **456 candidatas a binarias eclipsantes de Gaia DR3 más cercanas (`d <= 200 pc`) visibles desde ZTF** en **5 etiquetas limpias**, tras comprobar que la mayoría de entradas en VSX eran copias automáticas sin verificar. Incluye todas las tablas CSV, 4 figuras, el informe completo y el código con pruebas unitarias.

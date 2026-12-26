@@ -1,7 +1,7 @@
-# Color #6 — Nearby (`d ≤ 500 pc`) Gaia DR3 ML Cataclysmic Variable Candidates (`v1.0`)
+# Color #6 — Nearby (`d ≤ 500 pc`) Gaia DR3 ML Cataclysmic Variable Candidates (`v1.1`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))  
-**Zenodo DOI:** [10.5281/zenodo.25495738](https://doi.org/10.5281/zenodo.25495738) (`v1.0` — **Published**)  
+**Zenodo DOI:** Published `v1.0`: [10.5281/zenodo.25495738](https://doi.org/10.5281/zenodo.25495738) · `v1.1` ready  
 **Licenses:** Code under [MIT](../LICENSE) · Data, reports & figures under **CC-BY 4.0**
 
 ---
@@ -18,7 +18,7 @@ Audits **all 437** nearby (`d ≤ 500 pc`, `dec > -28°`, `G ≥ 13.0`, `paralla
 | `FALSE_POSITIVE_FLAT_BLENDED_OR_EXTENDED` | **28** | 6.4% |
 | `INSUFFICIENT_ZTF_DATA` | **28** | 6.4% |
 
-- **Ground-truth recovery (`ZTF ≥ 30`):** **`299/300` (99.7%)** of known CVs recovered (`264` directly in `CONFIRMED_CV`).
+- **Ground-truth recovery (`ZTF ≥ 30`):** **`264/300` (88.0%)** strict recovery (`CONFIRMED_CV`); **`299/300` (99.7%)** broad recovery including `CANDIDATE_CV_VALLEY_VARIABLE`. `v1.1` adds `cv_entry_route` separating the 3 confirmation pathways and `vsx_conflict_note` flagging all 7 non-CV VSX entries (explicitly marking detached `EA/WD` eclipsers `580790014913812608` and `623895200049917184`).
 - **The `in_qso_candidates` mimic trap:** **`192/437`** nearby candidates — including **`162/300` confirmed known CVs** and **`0/28` flat false positives** — carry Gaia's automatic quasar flag because blue accretion disks mimic QSO colors. Never filter nearby CVs out using that flag alone.
 - **Honest note on the 7 VSX “non-CV” entries (`ZTF ≥ 30`):** `0/7` rejected as MS/flat because all 7 sit deep in the CV valley (`ΔM_G = +1.8` to `+7.2 mag`): **2 `EA/WD` pre-CV binaries** and **5 deep-valley variables** warranting spectroscopic/VSX review.
 - **17 newly confirmed unvetted CVs**, including ultra-short-period eclipsing CV `1726297924930902400` (`P = 0.079742 d = 1.914 h`).

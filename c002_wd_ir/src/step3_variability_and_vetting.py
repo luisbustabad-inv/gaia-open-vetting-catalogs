@@ -98,20 +98,43 @@ def _retry(fn: Callable[[], Any], label: str, max_tries: int = 4, base_delay: fl
     raise RuntimeError(f"{label} failed after {max_tries} tries: {last_err}") from last_err
 
 
+def _to_nullable_int64(series: pd.Series) -> pd.Series:
+    """Convert a string/object ID series into nullable pandas Int64 without float64 precision loss."""
+    vals = []
+    for v in series:
+        if pd.isna(v):
+            vals.append(pd.NA)
+            continue
+        s = str(v).strip()
+        if s.endswith(".0"):
+            s = s[:-2]
+        if s in ("", "nan", "NaN", "None", "<NA>"):
+            vals.append(pd.NA)
+        else:
+            vals.append(int(s))
+    return pd.Series(pd.array(vals, dtype="Int64"), index=series.index)
+
+
 def build_target_cohort() -> tuple[pd.DataFrame, list[int]]:
     """Assemble the Phase 2 vetting cohort (controls, Block 2A/2B, and confirmed Block 1)."""
-    master = pd.read_csv(PROC_DIR / "master_100pc_wds.csv", dtype={"ls_id": "Int64", "control_name": str}, low_memory=False)
-    master["source_id"] = master["source_id"].astype("int64")
+    id_dt = {"source_id": str, "ls_id": str, "brickid": str, "objid": str, "ref_id": str}
+    master = pd.read_csv(PROC_DIR / "master_100pc_wds.csv", dtype={**id_dt, "control_name": str}, low_memory=False)
+    master["source_id"] = _to_nullable_int64(master["source_id"]).astype("int64")
+    for _c in ("ls_id", "brickid", "objid", "ref_id"):
+        if _c in master.columns:
+            master[_c] = _to_nullable_int64(master[_c])
     master["control_name"] = master["control_name"].fillna("")
 
-    b1 = pd.read_csv(PROC_DIR / "block1_murillo2026_audit.csv", dtype={"ls_id": "Int64", "audit_class": str}, low_memory=False)
-    b1["source_id"] = b1["source_id"].astype("int64")
+    b1 = pd.read_csv(PROC_DIR / "block1_murillo2026_audit.csv", dtype={**id_dt, "audit_class": str}, low_memory=False)
+    b1["source_id"] = _to_nullable_int64(b1["source_id"]).astype("int64")
+    if "ls_id" in b1.columns:
+        b1["ls_id"] = _to_nullable_int64(b1["ls_id"])
 
-    b2a = pd.read_csv(PROC_DIR / "block2_cool_wd_candidates.csv", dtype={"ls_id": "Int64", "candidate_tier": str}, low_memory=False)
-    b2a["source_id"] = b2a["source_id"].astype("int64")
+    b2a = pd.read_csv(PROC_DIR / "block2_cool_wd_candidates.csv", dtype={**id_dt, "candidate_tier": str}, low_memory=False)
+    b2a["source_id"] = _to_nullable_int64(b2a["source_id"]).astype("int64")
 
-    b2b = pd.read_csv(PROC_DIR / "block2_high_ruwe_candidates.csv", dtype={"ls_id": "Int64", "candidate_tier": str}, low_memory=False)
-    b2b["source_id"] = b2b["source_id"].astype("int64")
+    b2b = pd.read_csv(PROC_DIR / "block2_high_ruwe_candidates.csv", dtype={**id_dt, "candidate_tier": str}, low_memory=False)
+    b2b["source_id"] = _to_nullable_int64(b2b["source_id"]).astype("int64")
 
     # Controls
     ctrl_ids = set(master[master["control_name"] != ""]["source_id"].tolist())
@@ -174,7 +197,8 @@ def fetch_and_analyze_ls_wise(all_ls_ids: list[int]) -> pd.DataFrame:
     col_sql = ", ".join(cols_list)
 
     if cache_path.exists():
-        raw_df = pd.read_csv(cache_path, dtype={"ls_id": "Int64"})
+        raw_df = pd.read_csv(cache_path, dtype={"ls_id": str})
+        raw_df["ls_id"] = _to_nullable_int64(raw_df["ls_id"])
         cached_ids = set(raw_df["ls_id"].dropna().astype("int64").tolist())
     else:
         raw_df = pd.DataFrame(columns=cols_list)
@@ -184,28 +208,68 @@ def fetch_and_analyze_ls_wise(all_ls_ids: list[int]) -> pd.DataFrame:
     print(f"[1/5] Querying ls_dr10.wise for {len(all_ls_ids)} ls_ids ({len(cached_ids)} cached, {len(needed)} new)...")
 
     if needed:
-        batches = [needed[i : i + 100] for i in range(0, len(needed), 100)]
-        parts = []
-        for idx, ch in enumerate(batches, 1):
-            id_str = ",".join(str(x) for x in ch)
-            sql = f"SELECT {col_sql} FROM ls_dr10.wise WHERE ls_id IN ({id_str})"
+        from astropy.io import fits as _fits
 
-            def _q() -> pd.DataFrame:
-                """Send one batched ls_dr10.wise ADQL POST request to NOIRLab Data Lab."""
-                r = requests.post(
-                    DATALAB_TAP_URL,
-                    data={"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "csv", "QUERY": sql},
-                    timeout=45,
+        master_pos = pd.read_csv(PROC_DIR / "master_100pc_wds.csv", usecols=["ls_id", "ra", "dec"], dtype={"ls_id": str})
+        master_pos["ls_id"] = _to_nullable_int64(master_pos["ls_id"])
+        pos_map = {
+            int(r["ls_id"]): (float(r["ra"]), float(r["dec"]))
+            for _, r in master_pos[master_pos["ls_id"].notna()].iterrows()
+        }
+        ls_cat_url = "https://www.legacysurvey.org/viewer/ls-dr10/cat.fits"
+        new_rows = []
+        for lid in needed:
+            pos = pos_map.get(int(lid))
+            if pos is None:
+                continue
+            ra0, dec0 = pos
+            hb = 3.0 / 3600.0
+            dra = hb / max(0.1, abs(np.cos(np.radians(dec0))))
+            try:
+                r = requests.get(
+                    ls_cat_url,
+                    params={
+                        "ralo": f"{ra0 - dra:.6f}",
+                        "rahi": f"{ra0 + dra:.6f}",
+                        "declo": f"{max(-90.0, dec0 - hb):.6f}",
+                        "dechi": f"{min(90.0, dec0 + hb):.6f}",
+                    },
+                    timeout=30,
                 )
-                r.raise_for_status()
-                if r.text.lstrip().startswith("<?xml"):
-                    raise RuntimeError(r.text[:250])
-                return pd.read_csv(io.StringIO(r.text), dtype={"ls_id": "Int64"})
-
-            parts.append(_retry(_q, f"ls_dr10.wise batch {idx}/{len(batches)}"))
-            print(f"    ls_dr10.wise batch {idx}/{len(batches)} done")
-        if parts:
-            raw_df = pd.concat([raw_df] + parts, ignore_index=True).drop_duplicates(subset=["ls_id"], keep="last")
+                if r.status_code != 200 or len(r.content) < 500:
+                    continue
+                with _fits.open(io.BytesIO(r.content)) as hdul:
+                    if len(hdul) < 2 or hdul[1].data is None or len(hdul[1].data) == 0:
+                        continue
+                    dat = hdul[1].data
+                    names = set(hdul[1].columns.names or [])
+                    if "lc_flux_w1" not in names:
+                        continue
+                    rel = np.asarray(dat["release"], dtype=np.int64)
+                    brk = np.asarray(dat["brickid"], dtype=np.int64)
+                    obj = np.asarray(dat["objid"], dtype=np.int64)
+                    lids = (rel << 40) | (brk << 20) | obj
+                    hits = np.flatnonzero(lids == int(lid))
+                    if len(hits) == 0:
+                        continue
+                    i0 = int(hits[0])
+                    rec: dict[str, Any] = {"ls_id": int(lid)}
+                    for band in ("w1", "w2"):
+                        mjds = np.asarray(dat[f"lc_mjd_{band}"][i0], dtype=np.float64).ravel()
+                        flxs = np.asarray(dat[f"lc_flux_{band}"][i0], dtype=np.float64).ravel()
+                        ivrs = np.asarray(dat[f"lc_flux_ivar_{band}"][i0], dtype=np.float64).ravel()
+                        nobs = np.asarray(dat[f"lc_nobs_{band}"][i0], dtype=np.float64).ravel()
+                        for k in range(1, 18):
+                            j = k - 1
+                            rec[f"lc_mjd_{band}_{k}"] = float(mjds[j]) if j < len(mjds) else np.nan
+                            rec[f"lc_flux_{band}_{k}"] = float(flxs[j]) if j < len(flxs) else np.nan
+                            rec[f"lc_flux_ivar_{band}_{k}"] = float(ivrs[j]) if j < len(ivrs) else np.nan
+                            rec[f"lc_nobs_{band}_{k}"] = float(nobs[j]) if j < len(nobs) else np.nan
+                    new_rows.append(rec)
+            except Exception:
+                continue
+        if new_rows:
+            raw_df = pd.concat([raw_df, pd.DataFrame(new_rows)], ignore_index=True).drop_duplicates(subset=["ls_id"], keep="last")
             raw_df.to_csv(cache_path, index=False)
 
     # Summarize time-series metrics
@@ -495,8 +559,12 @@ def _fetch_one_ztf(row: dict[str, Any]) -> dict[str, Any]:
         return out
 
     raw_csv = ZTF_DIR / f"{sid}.csv"
+    c8_csv = ROOT / "c008_100pc_wd_eclipse_sweep" / "data" / "raw" / "ztf" / f"{sid}.csv"
     if raw_csv.exists():
         df_ztf = pd.read_csv(raw_csv)
+    elif c8_csv.exists() and c8_csv.stat().st_size > 20:
+        df_ztf = pd.read_csv(c8_csv)
+        df_ztf.to_csv(raw_csv, index=False)
     else:
         ra_z, dec_z = propagate_ra_dec(
             float(row["ra"]),
@@ -508,18 +576,33 @@ def _fetch_one_ztf(row: dict[str, Any]) -> dict[str, Any]:
         )
 
         def _q_ztf() -> pd.DataFrame:
-            """Send a single IRSA ZTF cone-search request and return the parsed CSV DataFrame."""
-            params = {
-                "POS": f"CIRCLE {ra_z:.6f} {dec_z:.6f} 0.000833",
-                "BANDNAME": "g,r,i",
-                "FORMAT": "CSV",
-            }
-            r = requests.get(IRSA_ZTF_URL, params=params, timeout=35)
-            r.raise_for_status()
-            txt = r.text.strip()
-            if not txt:
-                return pd.DataFrame(columns=["mjd", "mag", "magerr", "catflags", "filtercode"])
-            return pd.read_csv(io.StringIO(txt))
+            """Query SNAD ZTF DR first, falling back to IRSA ZTF cone search."""
+            try:
+                r = requests.get(
+                    "https://db.ztf.snad.space/api/v3/data/latest/circle/full/json",
+                    params={"ra": f"{ra_z:.6f}", "dec": f"{dec_z:.6f}", "radius_arcsec": "3.0"},
+                    timeout=35,
+                )
+                r.raise_for_status()
+                js = r.json()
+                rows_c = []
+                for oid, obj in js.items():
+                    filt = str(obj.get("meta", {}).get("filter", "")).strip()
+                    for pt in obj.get("lc", []):
+                        rows_c.append({"mjd": pt["mjd"], "mag": pt["mag"], "magerr": pt["magerr"], "catflags": 0, "filtercode": filt})
+                return pd.DataFrame(rows_c, columns=["mjd", "mag", "magerr", "catflags", "filtercode"])
+            except Exception:
+                params = {
+                    "POS": f"CIRCLE {ra_z:.6f} {dec_z:.6f} 0.000833",
+                    "BANDNAME": "g,r,i",
+                    "FORMAT": "CSV",
+                }
+                r = requests.get(IRSA_ZTF_URL, params=params, timeout=35)
+                r.raise_for_status()
+                txt = r.text.strip()
+                if not txt:
+                    return pd.DataFrame(columns=["mjd", "mag", "magerr", "catflags", "filtercode"])
+                return pd.read_csv(io.StringIO(txt))
 
         df_ztf = _retry(_q_ztf, f"ZTF {sid}", max_tries=4, base_delay=2.0)
         df_ztf.to_csv(raw_csv, index=False)
@@ -652,27 +735,53 @@ def fetch_simbad_xmatch(cohort: pd.DataFrame) -> pd.DataFrame:
 
 
 def _fetch_ls_10arcsec_objects(ra: float, dec: float) -> pd.DataFrame:
-    """Query LS-DR10 Tractor sources within ~14 arcsec of (ra, dec) for cutout overlays."""
+    """Query LS-DR10 Tractor sources within ~14 arcsec of (ra, dec) via cached cat.fits."""
+    cache_p = JPEG_CACHE_DIR / f"ls14_{ra:.5f}_{dec:.5f}.csv"
+    if cache_p.exists():
+        try:
+            df_c = pd.read_csv(cache_p, dtype={"ls_id": str, "type": str})
+            if not df_c.empty:
+                df_c["ls_id"] = _to_nullable_int64(df_c["ls_id"])
+            return df_c
+        except Exception:
+            pass
+    from astropy.io import fits as _fits
+
     box = 0.004  # ~14.4 arcsec box
     d_ra = box / max(0.1, abs(np.cos(np.radians(dec))))
-    if ra - d_ra < 0.0 or ra + d_ra >= 360.0:
-        ra_c = f"(ra >= {(ra - d_ra) % 360.0} OR ra <= {(ra + d_ra) % 360.0})"
-    else:
-        ra_c = f"(ra BETWEEN {ra - d_ra} AND {ra + d_ra})"
-    sql = (
-        "SELECT ls_id, ra, dec, type, ref_id, flux_w1 "
-        f"FROM ls_dr10.tractor WHERE brick_primary = 1 AND {ra_c} AND dec BETWEEN {max(-90.0, dec - box)} AND {min(90.0, dec + box)}"
-    )
     try:
-        r = requests.post(
-            DATALAB_TAP_URL,
-            data={"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "csv", "QUERY": sql},
+        r = requests.get(
+            "https://www.legacysurvey.org/viewer/ls-dr10/cat.fits",
+            params={
+                "ralo": f"{ra - d_ra:.6f}",
+                "rahi": f"{ra + d_ra:.6f}",
+                "declo": f"{max(-90.0, dec - box):.6f}",
+                "dechi": f"{min(90.0, dec + box):.6f}",
+            },
             timeout=25,
         )
-        r.raise_for_status()
-        if r.text.lstrip().startswith("<?xml"):
+        if r.status_code != 200 or len(r.content) < 500:
             return pd.DataFrame()
-        return pd.read_csv(io.StringIO(r.text), dtype={"ls_id": "Int64", "type": str})
+        with _fits.open(io.BytesIO(r.content)) as hdul:
+            if len(hdul) < 2 or hdul[1].data is None or len(hdul[1].data) == 0:
+                return pd.DataFrame()
+            dat = hdul[1].data
+            if "brick_primary" in (hdul[1].columns.names or []):
+                dat = dat[np.asarray(dat["brick_primary"], dtype=int) == 1]
+            if len(dat) == 0:
+                return pd.DataFrame()
+            lids = (np.asarray(dat["release"], dtype=np.int64) << 40) | (np.asarray(dat["brickid"], dtype=np.int64) << 20) | np.asarray(dat["objid"], dtype=np.int64)
+            df_out = pd.DataFrame({
+                "ls_id": lids,
+                "ra": np.asarray(dat["ra"], dtype=np.float64),
+                "dec": np.asarray(dat["dec"], dtype=np.float64),
+                "type": [v.decode("utf-8", errors="replace").strip() if isinstance(v, (bytes, bytearray)) else str(v).strip() for v in dat["type"]],
+                "ref_id": np.asarray(dat["ref_id"], dtype=np.int64) if "ref_id" in (hdul[1].columns.names or []) else 0,
+                "flux_w1": np.asarray(dat["flux_w1"], dtype=np.float64) if "flux_w1" in (hdul[1].columns.names or []) else np.nan,
+            })
+            df_out.to_csv(cache_p, index=False)
+            df_out["ls_id"] = _to_nullable_int64(df_out["ls_id"])
+            return df_out
     except Exception:
         return pd.DataFrame()
 
@@ -784,8 +893,10 @@ def build_cutouts(vet: pd.DataFrame) -> list[str]:
         old.unlink()
     JPEG_CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
-    b1 = pd.read_csv(PROC_DIR / "block1_murillo2026_audit.csv", dtype={"ls_id": "Int64", "audit_class": str}, low_memory=False)
-    b1["source_id"] = b1["source_id"].astype("int64")
+    b1 = pd.read_csv(PROC_DIR / "block1_murillo2026_audit.csv", dtype={"source_id": str, "ls_id": str, "audit_class": str}, low_memory=False)
+    b1["source_id"] = _to_nullable_int64(b1["source_id"]).astype("int64")
+    if "ls_id" in b1.columns:
+        b1["ls_id"] = _to_nullable_int64(b1["ls_id"])
 
     panels_spec: list[tuple[pd.Series, str]] = []
     seen_sids: set[int] = set()

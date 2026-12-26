@@ -1,0 +1,84 @@
+{
+  "metadata": {
+    "title": "Unclipped ZTF DR Eclipse & Variability Sweep of 14,350 Nearby (d <= 100 pc) Gaia DR3 White Dwarfs (v1.1)",
+    "upload_type": "dataset",
+    "version": "1.1",
+    "publication_date": "2026-12-26",
+    "description": "English: Reproducible, unit-tested open-data time-domain vetting catalog auditing all 14,350 ZTF-visible (dec > -28 deg, 13.0 <= G <= 20.5) nearby (d <= 100 pc) Gaia DR3 white dwarfs (v1.1 upgrades from v1.0's 11,391 to the complete 18-slice c002 v1.1 parent; 6,103 additional WDs sit in the 3-sigma boundary shell) using unclipped dual-band ZTF DR light curves (catflags == 0, 0 download errors; 12,627 with >= 40 epochs), per-OID quiescent median alignment, 5-sigma photometric significance with baseline-floored bright-side error gating, unaliased fine-grid Lomb-Scargle (samples_per_peak=10 + 4-subsample alias duel), 1/2-day sidereal beat-alias agreement, 30-arcsec ESA Gaia DR3 optical neighbor and bright-star halo glare vetting (exact integer brightest_halo_sid strings), and Harvard VizieR AAVSO VSX cross-matching. Of 2,461 raw non-flat alerts, 2,405 (97.7%) are eliminated as false positives across five systematic ZTF traps: single-band glitches (790), faint Gaussian noise (496), low-significance residuals (259), heteroscedastic limiting-magnitude bias (292), Gaia DR3 PSF/wing blends (135 <= 2.5\", 51 in 2.5\"-6\"), bright-star halo glare out to 30\" (101, incl. 68 physical Sirius-like wide binaries sharing the WD parallax), low-R2/alias residuals (207), and multi-OID zero-point offsets (74). Final 5-bucket counts: 11,889 quiet/insufficient, 2,405 false positives/blends/noise, 32 isolated dual-band 5-sigma deep-dipper WDs (0 unblended razor-sharp periodic deep eclipsers with mc_fap < 0.02 inside 100 pc), 14 high-chi2_red >= 3.0 eruptive/CV/flaring WDs (recovering NSV 25966 and highlighting unvetted 2.32 mag outburst Gaia DR3 5135133886317601280), and 10 ultra-clean periodic WDs (exact recoveries of GH Leo, BV Cet, unaliased MS Peg = 0.173667 d, Gaia DR3 2951380789991336192, and ZTF J014635.73+491443.0 [EW:]; newly measured periods for Gaia DR3 3984115430179696128 = 0.186039 d and 3857118439852847744 = 1.051746 d; plus 3 uncatalogued periodic WDs incl. 3007183101043508608 = 0.173353 d). Español: Auditoría abierta (v1.1), reproducible y con 14 pruebas unitarias de las 14,350 enanas blancas cercanas (d <= 100 pc) de Gaia DR3 visibles en ZTF DR (0 errores de descarga). Elimina 2,405 de 2,461 alertas brutas (97.7%) identificando 5 trampas reales de ZTF (artefactos monobanda, ruido <5 sigma, sesgo heterocedástico en el límite G >= 19, saltos entre campos OID y deslumbramiento tipo Sirio de 68 compañeras anchas brillantes en 6\"-30\") y entrega un catálogo ultra-puro de 56 variables/dippers limpias.",
+    "creators": [
+      {
+        "name": "Bustabad Alonso, Luis",
+        "orcid": "0009-0007-7015-0353"
+      }
+    ],
+    "access_right": "open",
+    "license": "cc-by-4.0",
+    "keywords": [
+      "white dwarfs",
+      "Gaia DR3",
+      "ZTF",
+      "eclipsing binaries",
+      "variable stars",
+      "time-domain astronomy",
+      "anti-artifact vetting",
+      "wide binaries",
+      "open data",
+      "AAVSO VSX",
+      "ZTF systematics",
+      "heteroscedastic bias",
+      "OID zero-point offset",
+      "Sirius-like wide binaries",
+      "data vetting"
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "10.1051/0004-6361/202243940",
+        "relation": "isDerivedFrom",
+        "resource_type": "publication-article",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.1088/1538-3873/aaecbe",
+        "relation": "isDerivedFrom",
+        "resource_type": "publication-article",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25327086",
+        "relation": "isSupplementTo",
+        "resource_type": "dataset",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25382203",
+        "relation": "isSupplementTo",
+        "resource_type": "dataset",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25458152",
+        "relation": "isSupplementTo",
+        "resource_type": "dataset",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25482491",
+        "relation": "isSupplementTo",
+        "resource_type": "dataset",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25485637",
+        "relation": "isSupplementTo",
+        "resource_type": "dataset",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25495738",
+        "relation": "isSupplementTo",
+        "resource_type": "dataset",
+        "scheme": "doi"
+      }
+    ]
+  }
+}

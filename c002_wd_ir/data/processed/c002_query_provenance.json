@@ -1,0 +1,139 @@
+{
+  "catalog": "c002_wd_ir_v1.1",
+  "utc_timestamp": "2026-12-26T10:36:22.821201+00:00",
+  "primary_service": "https://gea.esac.esa.int/tap-server/tap/sync",
+  "adql_base": "SELECT source_id, ra, dec, l, b,\nparallax, parallax_error, parallax_over_error,\npmra, pmra_error, pmdec, pmdec_error,\nruwe, astrometric_excess_noise, astrometric_excess_noise_sig,\nipd_frac_multi_peak, non_single_star, has_xp_continuous,\nphot_g_mean_mag, phot_g_mean_flux_over_error,\nphot_bp_mean_mag, phot_bp_mean_flux_over_error,\nphot_rp_mean_mag, phot_rp_mean_flux_over_error,\nbp_rp, phot_bp_rp_excess_factor,\nphot_bp_n_obs, phot_bp_n_blended_transits,\nphot_rp_n_obs, phot_rp_n_blended_transits FROM gaiadr3.gaia_source WHERE parallax >= 10.0\n  AND (parallax - 3.0 * parallax_error) >= 10.0\n  AND parallax_over_error >= 10.0\n  AND phot_bp_mean_flux_over_error >= 10.0\n  AND phot_rp_mean_flux_over_error >= 10.0\n  AND bp_rp BETWEEN -0.8 AND 2.5\n  AND (phot_g_mean_mag + 5.0 * LOG10(parallax) - 10.0) > (6.0 + 5.0 * bp_rp)",
+  "n_slices": 18,
+  "total_expected": 22932,
+  "total_actual": 22932,
+  "m26_456_included": 456,
+  "source_ids_sha256": "2bf775a7571eb433bc9f440d3c773ffbdbc3716c12510d2d033976fb26b06f33",
+  "slices": [
+    {
+      "dec_lo": -90,
+      "dec_hi": -80,
+      "expected_n": 121,
+      "actual_n": 121,
+      "source": "ESA"
+    },
+    {
+      "dec_lo": -80,
+      "dec_hi": -70,
+      "expected_n": 374,
+      "actual_n": 374,
+      "source": "ESA"
+    },
+    {
+      "dec_lo": -70,
+      "dec_hi": -60,
+      "expected_n": 797,
+      "actual_n": 797,
+      "source": "ESA"
+    },
+    {
+      "dec_lo": -60,
+      "dec_hi": -50,
+      "expected_n": 1098,
+      "actual_n": 1098,
+      "source": "ESA"
+    },
+    {
+      "dec_lo": -50,
+      "dec_hi": -40,
+      "expected_n": 1334,
+      "actual_n": 1334,
+      "source": "ESA"
+    },
+    {
+      "dec_lo": -40,
+      "dec_hi": -30,
+      "expected_n": 3902,
+      "actual_n": 3902,
+      "source": "ESA"
+    },
+    {
+      "dec_lo": -30,
+      "dec_hi": -20,
+      "expected_n": 3329,
+      "actual_n": 3329,
+      "source": "ESA"
+    },
+    {
+      "dec_lo": -20,
+      "dec_hi": -10,
+      "expected_n": 2270,
+      "actual_n": 2270,
+      "source": "ESA"
+    },
+    {
+      "dec_lo": -10,
+      "dec_hi": 0,
+      "expected_n": 1418,
+      "actual_n": 1418,
+      "source": "ESA"
+    },
+    {
+      "dec_lo": 0,
+      "dec_hi": 10,
+      "expected_n": 1590,
+      "actual_n": 1590,
+      "source": "ESA"
+    },
+    {
+      "dec_lo": 10,
+      "dec_hi": 20,
+      "expected_n": 1511,
+      "actual_n": 1511,
+      "source": "ESA"
+    },
+    {
+      "dec_lo": 20,
+      "dec_hi": 30,
+      "expected_n": 1662,
+      "actual_n": 1662,
+      "source": "ESA"
+    },
+    {
+      "dec_lo": 30,
+      "dec_hi": 40,
+      "expected_n": 980,
+      "actual_n": 980,
+      "source": "ESA"
+    },
+    {
+      "dec_lo": 40,
+      "dec_hi": 50,
+      "expected_n": 890,
+      "actual_n": 890,
+      "source": "ESA"
+    },
+    {
+      "dec_lo": 50,
+      "dec_hi": 60,
+      "expected_n": 696,
+      "actual_n": 696,
+      "source": "ESA"
+    },
+    {
+      "dec_lo": 60,
+      "dec_hi": 70,
+      "expected_n": 506,
+      "actual_n": 506,
+      "source": "ESA"
+    },
+    {
+      "dec_lo": 70,
+      "dec_hi": 80,
+      "expected_n": 343,
+      "actual_n": 343,
+      "source": "ESA"
+    },
+    {
+      "dec_lo": 80,
+      "dec_hi": 90,
+      "expected_n": 111,
+      "actual_n": 111,
+      "source": "ESA"
+    }
+  ]
+}

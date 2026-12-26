@@ -516,6 +516,17 @@ Para asegurarnos de que nuestros filtros no «tiran a la basura» discos verdade
 4. **Variabilidad:** curvas de luz **ZTF DR** (`catflags == 0`, emparejamiento propagado `≤ 2.0"`) en todas las `CLEAN` de Fase 1 (`{cov['ztf_errors']}` errores de descarga), y curvas de **10.5 años de NEOWISE-R** (`qual_frame > 0, qi_fact > 0, saa_sep > 5, moon_masked == '00'`, agrupadas en visitas de ~6 meses) en las candidatas `GOLD` (`{cov['neowise_errors']}` errores de descarga).
 5. **Regla competitiva en flujo:** una vecina con `W3 SNR ≥ 3` dentro de `6.5"` solo descalifica una estrella brillante si `nb_w3_flux_ratio ≥ 0.30`, `fracflux_w3 ≥ 0.50`, `W3 SNR < 5.0`, flujo nulo/negativo o separación `≤ 2.5"`.
 6. **Limitaciones:** Las imágenes `unWISE W3` son de `2010.4` y no tienen seguimiento de 12 µm posterior en WISE; por tanto, un exceso `GOLD` puede deberse tanto a un disco de escombros/colisión planetaria genuino como a una galaxia infrarroja extremadamente roja alineada por casualidad a `< 1.5"` de la estrella (que solo espectroscopía o imagen infrarroja de alta resolución tipo *JWST*/óptica adaptativa puede descartar por completo).
+
+---
+
+## 6. Actualización `v1.1`: Estratificación `W3` y calibración empírica de ruido
+
+- **Niveles `w3_quality_tier` dentro de `GOLD` (`n = {fc[FINAL_GOLD]}`):**
+  - `TIER_A_STRICT_HIGH_SNR_CENTERED` (`w3_img_snr >= 5.0` y `w3_offset_arcsec <= 2.0"`): **`{int((tw['w3_quality_tier'] == 'TIER_A_STRICT_HIGH_SNR_CENTERED').sum())}`** (incluye **`7/7`** controles reales de Upper Sco medidos).
+  - `TIER_B_MODERATE_LOW_SNR_OR_WIDE`: **`{int((tw['w3_quality_tier'] == 'TIER_B_MODERATE_LOW_SNR_OR_WIDE').sum())}`** (candidatas moderadas con `SNR` entre `2.5` y `5.0`, prioritarias para confirmación infrarroja de mayor resolución).
+- **Prueba empírica en blanco fuera de centro (`904` cuadrantes desplazados en `226` recortes `unWISE W3`):** la tasa de falsa confusión baja del **`4.20 %`** (`SNR >= 2.5`) al **`0.22 %`** (`SNR >= 5.0`).
+- **Dispersión sintética de centroide PSF:** `1.281"` a `SNR = 3`, `0.637"` a `SNR = 5` y `0.088"` a `SNR = 20`.
+- **Higiene de IDs (`64 bits`):** `ls_objid` y `objID` serializados como cadenas enteras exactas (sin sufijos `.0` ni notación científica).
 """
     out = REP_DIR / "color4_final_report.md"
     out.write_text(report, encoding="utf-8")

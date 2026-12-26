@@ -81,6 +81,15 @@
   "ground_truth_validation": {
     "known_syst_total": 137,
     "known_syst_in_confirmed": 137,
+    "known_syst_blind_no_prior_counts": {
+      "CONFIRMED_OR_STRONG_SYMBIOTIC": 48,
+      "CANDIDATE_SYMBIOTIC_NEEDS_SPEC": 41,
+      "FALSE_POSITIVE_FLAT_BLENDED_OR_UNVETTED": 26,
+      "LIKELY_LPV_MIRA_OR_SR_CONTAMINANT": 19,
+      "NON_SYMBIOTIC_SHORT_PERIOD_OR_HOT": 3
+    },
+    "known_syst_blind_strong_n": 48,
+    "known_syst_blind_strong_or_cand_n": 89,
     "known_lpv_total": 44,
     "known_lpv_flagged_as_mira": 34,
     "known_lpv_mira_detection_pct": 77.3,
@@ -90,6 +99,19 @@
       "CONFIRMED_OR_STRONG_SYMBIOTIC": 3
     },
     "known_lpv_ztf_or_neo_mira": 9
+  },
+  "merc_2026_spec_matches": {
+    "n_matched": 6,
+    "status_counts": {
+      "CONFIRMED_SYMBIOTIC_SPEC": 4,
+      "CONFIRMED_PULSATING_GIANT_NON_SYST_SPEC": 1,
+      "POSSIBLE_SYMBIOTIC_SPEC": 1
+    }
+  },
+  "uv_coverage_status_counts": {
+    "OUTSIDE_GALEX_AIS_FOOTPRINT": 257,
+    "GALEX_DETECTED": 23,
+    "GALEX_FOOTPRINT_NONDETECTION": 22
   },
   "unvetted_stats": {
     "unvetted_total": 121,

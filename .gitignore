@@ -29,8 +29,10 @@ color3_ultracool_wd/
 c001_hr_valley_eclipsers/reports/ZENODO_UPLOAD_GUIDE.md
 c008_100pc_wd_eclipse_sweep/logs/
 c008_100pc_wd_eclipse_sweep/data/processed/sweep_checkpoints/
+c008_100pc_wd_eclipse_sweep/data/processed/sweep_checkpoints_v1_1/
 c008_100pc_wd_eclipse_sweep/data/processed/pilot_run.csv
 c008_100pc_wd_eclipse_sweep/data/processed/wd_100pc_sample_11391.csv
+c008_100pc_wd_eclipse_sweep/data/processed/wd_100pc_sample_14350.csv
 c008_100pc_wd_eclipse_sweep/data/processed/color8_wd_sweep_master.csv
 c008_100pc_wd_eclipse_sweep/data/processed/color8_strong_eclipsers_verified.csv
 c008_100pc_wd_eclipse_sweep/data/processed/phase3_oid_audit_1619.csv

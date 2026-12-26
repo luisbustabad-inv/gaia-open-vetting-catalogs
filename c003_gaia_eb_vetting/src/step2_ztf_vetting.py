@@ -35,6 +35,7 @@ from c003_gaia_eb_vetting.src.eb_vetting_math import (
     angular_separation_arcsec,
     blind_ztf_period_search,
     classify_eb_vetting,
+    classify_ztf_eclipse_morphology,
     compare_periods,
     lightcurve_basic_stats,
     mjd_to_bjd_tdb_mid_exposure,
@@ -260,15 +261,26 @@ def analyze_all(df: pd.DataFrame) -> pd.DataFrame:
             rec.update(sel)
 
             sec_r2 = sec_fp = sec_amp = np.nan
+            sec_r2_p = sec_r2_2p = sec_r2_05p = np.nan
             if n_sec >= 30 and np.isfinite(sel["final_period_d"]):
                 s_stats = phase_folded_variance_reduction(t_s, m_s, e_s, sel["final_period_d"])
                 sec_r2 = s_stats["r2_phase"]
                 sec_fp = s_stats["f_pval"]
                 sec_amp = s_stats["phase_amp"]
+            if n_sec >= 30 and np.isfinite(p_gaia) and p_gaia > 0.0:
+                sec_r2_p = phase_folded_variance_reduction(t_s, m_s, e_s, p_gaia)["r2_phase"]
+                sec_r2_2p = phase_folded_variance_reduction(t_s, m_s, e_s, 2.0 * p_gaia)["r2_phase"]
+                sec_r2_05p = phase_folded_variance_reduction(t_s, m_s, e_s, 0.5 * p_gaia)["r2_phase"]
 
+            morph_cls, has_dip = classify_ztf_eclipse_morphology(t_p, m_p, e_p, sel["final_period_d"])
             rec["sec_r2_at_final_p"] = sec_r2
             rec["sec_f_pval_at_final_p"] = sec_fp
             rec["sec_phase_amp"] = sec_amp
+            rec["sec_r2_at_p"] = sec_r2_p
+            rec["sec_r2_at_2p"] = sec_r2_2p
+            rec["sec_r2_at_05p"] = sec_r2_05p
+            rec["ztf_morphology_class"] = morph_cls
+            rec["has_distinct_ztf_eclipse_dip"] = bool(has_dip)
 
             if prim_band == "zr":
                 amp_zr, amp_zg = sel["final_amp"], sec_amp
@@ -279,6 +291,18 @@ def analyze_all(df: pd.DataFrame) -> pd.DataFrame:
                 if (np.isfinite(amp_zg) and np.isfinite(amp_zr) and amp_zr > 0.02 and n_zr >= 30 and n_zg >= 30)
                 else np.nan
             )
+
+            sec_r2_use, sec_fp_use = sec_r2, sec_fp
+            if (
+                sel["period_rel"] == "EXACT_MATCH"
+                and np.isfinite(sec_r2_p)
+                and (not np.isfinite(sec_r2) or sec_r2_p > sec_r2 + 0.15)
+            ):
+                sec_r2_use = sec_r2_p
+                sec_fp_use = np.nan
+                sel["final_period_d"] = float(p_gaia)
+                rec["final_period_d"] = float(p_gaia)
+                rec["sec_r2_at_final_p"] = float(sec_r2_p)
 
             v_cls, v_reason = classify_eb_vetting(
                 n_obs_best=n_prim,
@@ -294,6 +318,8 @@ def analyze_all(df: pd.DataFrame) -> pd.DataFrame:
                 period_rel=sel["period_rel"],
                 odd_even_sigma=sel["oe_gaia_sigma"],
                 has_scan_angle_flag=has_scan_flag,
+                sec_r2=sec_r2_use,
+                sec_f_pval=sec_fp_use,
             )
             rec["vetting_class"] = v_cls
             rec["vetting_reason"] = v_reason
@@ -322,6 +348,11 @@ def analyze_all(df: pd.DataFrame) -> pd.DataFrame:
                     "sec_r2_at_final_p": np.nan,
                     "sec_f_pval_at_final_p": np.nan,
                     "sec_phase_amp": np.nan,
+                    "sec_r2_at_p": np.nan,
+                    "sec_r2_at_2p": np.nan,
+                    "sec_r2_at_05p": np.nan,
+                    "ztf_morphology_class": "LOW_SNR_OR_AMBIGUOUS_SHAPE",
+                    "has_distinct_ztf_eclipse_dip": False,
                     "amp_ratio_g_over_r": np.nan,
                     "vetting_class": "INSUFFICIENT_ZTF_DATA",
                     "vetting_reason": "LOW_N_ZTF",
@@ -453,8 +484,64 @@ def build_summary(m: pd.DataFrame, dl_counts: dict[str, int]) -> dict[str, Any]:
 
 def main() -> None:
     """Execute Phase 2 end-to-end: download/reuse ZTF cache, vet all stars, and save CSV/JSON outputs."""
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Color #3 Phase 2 ZTF EB vetting.")
+    parser.add_argument("--reclassify-only", action="store_true", help="Re-apply classify_eb_vetting to existing master CSV.")
+    args = parser.parse_args()
+
     PROC_DIR.mkdir(parents=True, exist_ok=True)
     REP_DIR.mkdir(parents=True, exist_ok=True)
+    out_csv = PROC_DIR / "color3_eb_vetting_master.csv"
+    out_json = REP_DIR / "color3_phase2_summary.json"
+
+    if args.reclassify_only:
+        master = pd.read_csv(out_csv, dtype={"source_id": "int64"}, low_memory=False)
+        old_p2 = json.loads(out_json.read_text(encoding="utf-8")) if out_json.exists() else {}
+        dl_counts = old_p2.get("ztf_download_counts", {"cached": len(master), "downloaded": 0, "empty": 0, "failed": 0})
+        new_cls, new_rsn = [], []
+        for _, r in master.iterrows():
+            s_r2_fin = float(r["sec_r2_at_final_p"]) if pd.notna(r.get("sec_r2_at_final_p")) else np.nan
+            s_r2_p = float(r["sec_r2_at_p"]) if pd.notna(r.get("sec_r2_at_p")) else np.nan
+            s_r2_use = s_r2_fin
+            s_fp_use = float(r["sec_f_pval_at_final_p"]) if pd.notna(r.get("sec_f_pval_at_final_p")) else np.nan
+            if (
+                str(r["period_rel"]) == "EXACT_MATCH"
+                and np.isfinite(s_r2_p)
+                and (not np.isfinite(s_r2_fin) or s_r2_p > s_r2_fin + 0.15)
+            ):
+                s_r2_use = s_r2_p
+                s_fp_use = np.nan
+                # Keep unshifted P_Gaia when it aligns the secondary-band eclipse far better
+                master.loc[_, "final_period_d"] = float(r["gaia_period_d"])
+                master.loc[_, "sec_r2_at_final_p"] = s_r2_p
+            vc, vr = classify_eb_vetting(
+                n_obs_best=int(r["n_prim"]) if pd.notna(r["n_prim"]) else 0,
+                chi2_red=float(r["prim_chi2_red"]) if pd.notna(r["prim_chi2_red"]) else np.nan,
+                amp_98_2=float(r["prim_amp_98_2"]) if pd.notna(r["prim_amp_98_2"]) else np.nan,
+                gaia_r2=float(r["gaia_r2"]) if pd.notna(r["gaia_r2"]) else np.nan,
+                gaia_f_pval=float(r["gaia_f_pval"]) if pd.notna(r["gaia_f_pval"]) else np.nan,
+                gaia_amp=float(r["gaia_amp"]) if pd.notna(r["gaia_amp"]) else np.nan,
+                best_r2=float(r["final_r2"]) if pd.notna(r["final_r2"]) else np.nan,
+                best_f_pval=float(r["final_f_pval"]) if pd.notna(r["final_f_pval"]) else np.nan,
+                best_amp=float(r["final_amp"]) if pd.notna(r["final_amp"]) else np.nan,
+                best_dip_snr=float(r["final_dip_snr"]) if pd.notna(r["final_dip_snr"]) else np.nan,
+                period_rel=str(r["period_rel"]),
+                odd_even_sigma=float(r["oe_gaia_sigma"]) if pd.notna(r["oe_gaia_sigma"]) else np.nan,
+                has_scan_angle_flag=bool(r["has_scan_angle_or_nb_flag"]),
+                sec_r2=s_r2_use,
+                sec_f_pval=s_fp_use,
+            )
+            new_cls.append(vc)
+            new_rsn.append(vr)
+        master["vetting_class"] = new_cls
+        master["vetting_reason"] = new_rsn
+        master.to_csv(out_csv, index=False)
+        summary = build_summary(master, dl_counts)
+        out_json.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"Reclassified {len(master)} rows -> {out_csv.name} & {out_json.name}")
+        print(json.dumps(summary["vetting_class_counts"], indent=2))
+        return
 
     gaia = pd.read_csv(RAW_DIR / "gaia_eb_200pc_ztf.csv", dtype={"source_id": "int64"})
     nb = pd.read_csv(RAW_DIR / "gaia_neighbors_6arcsec.csv", dtype={"source_id": "int64"})
@@ -465,11 +552,9 @@ def main() -> None:
     dl_counts = download_all_ztf(df, max_workers=3)
     master = analyze_all(df)
 
-    out_csv = PROC_DIR / "color3_eb_vetting_master.csv"
     master.to_csv(out_csv, index=False)
 
     summary = build_summary(master, dl_counts)
-    out_json = REP_DIR / "color3_phase2_summary.json"
     out_json.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     print(f"\n[3/3] Saved {out_csv.name} ({len(master)} rows) and {out_json.name}")

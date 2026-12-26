@@ -51,6 +51,7 @@ from c010_gaia_agn_interlopers.src.agn_interloper_math import (
     classify_vsx_source,
     classify_wise_ir_regime,
     compute_abs_mag_g,
+    compute_pm_chi2_2d,
     compute_pm_snr,
     is_in_cv_wd_valley,
     propagate_ra_dec,
@@ -221,7 +222,13 @@ def _run_spatial_batches(
     """Execute parallel NOIRLab SQL bounding-box batches with per-batch atomic CSV caching."""
     if cache_path.exists() and not force:
         try:
-            out = pd.read_csv(cache_path, low_memory=False)
+            out = pd.read_csv(
+                cache_path,
+                dtype={"source_id": str, "desi_targetid": str, "ls_id": str},
+                keep_default_na=False,
+                na_values=["", "null", "NULL", "nan", "NaN"],
+                low_memory=False,
+            )
         except pd.errors.EmptyDataError:
             out = pd.DataFrame()
         print(f"[cache] {label}: {len(out)} rows", flush=True)
@@ -538,7 +545,13 @@ def _fetch_harvard_vizier_table(
     """Parallel Harvard CfA VizieR cone searches with per-chunk atomic CSV caching."""
     if cache_path.exists() and not force:
         try:
-            out = pd.read_csv(cache_path, low_memory=False)
+            out = pd.read_csv(
+                cache_path,
+                dtype={"source_id": str, "desi_targetid": str, "ls_id": str},
+                keep_default_na=False,
+                na_values=["", "null", "NULL", "nan", "NaN"],
+                low_memory=False,
+            )
         except pd.errors.EmptyDataError:
             out = pd.DataFrame()
         print(f"[cache] {label}: {len(out)} rows", flush=True)
@@ -696,8 +709,37 @@ def main() -> None:
     for sub in (desi, wise, ls, nbs, vsx, gal):
         if not sub.empty and "source_id" in sub.columns:
             sc = sub.copy()
-            sc["source_id"] = pd.to_numeric(sc["source_id"], errors="coerce").astype("int64")
+            sc["source_id"] = sc["source_id"].astype(str).str.strip().astype("int64")
+            for id_c in ("desi_targetid", "ls_id"):
+                if id_c in sc.columns:
+                    sc[id_c] = sc[id_c].apply(
+                        lambda v: "" if pd.isna(v) else (str(v).strip()[:-2] if str(v).strip().endswith(".0") else str(v).strip())
+                    )
             merged = merged.merge(sc, on="source_id", how="left")
+
+    # Merge Gaia DR3 pmra_pmdec_corr if cached and compute 2D covariance-aware Q = mu^T C^-1 mu.
+    pm_corr_path = RAW_DIR / "gaia_pm_corr_2279.csv"
+    if pm_corr_path.exists():
+        pm_corr_df = pd.read_csv(pm_corr_path, dtype={"source_id": str})
+        pm_corr_df["source_id"] = pm_corr_df["source_id"].astype("int64")
+        pm_corr_df = pm_corr_df[["source_id", "pmra_pmdec_corr"]].drop_duplicates(subset=["source_id"])
+        if "pmra_pmdec_corr" in merged.columns:
+            merged = merged.drop(columns=["pmra_pmdec_corr"])
+        merged = merged.merge(pm_corr_df, on="source_id", how="left")
+    if "pmra_pmdec_corr" in merged.columns:
+        merged["pm_chi2_2d"] = [
+            compute_pm_chi2_2d(ma, md, ea, ed, rho)
+            for ma, md, ea, ed, rho in zip(
+                merged["pmra"], merged["pmdec"], merged["pmra_error"], merged["pmdec_error"], merged["pmra_pmdec_corr"]
+            )
+        ]
+        merged["passes_pm_chi2_3sig"] = merged["pm_chi2_2d"] >= 11.829
+
+    for id_c in ("desi_targetid", "ls_id"):
+        if id_c in merged.columns:
+            merged[id_c] = merged[id_c].fillna("").astype(str).str.strip()
+            bad_ids = [v for v in merged[id_c].tolist() if v and not v.isdigit()]
+            assert not bad_ids, f"Non-integer IDs detected in {id_c}: {bad_ids[:5]}"
 
     prov_cls = [
         classify_vsx_source(n, t)

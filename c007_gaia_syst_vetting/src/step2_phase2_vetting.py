@@ -36,10 +36,13 @@ from c007_gaia_syst_vetting.src.syst_vetting_math import (
     FINAL_LPV_MIRA_CONTAMINANT,
     FINAL_NON_SYST_SHORT_OR_HOT,
     GAIA_DR3_EPOCH_MJD,
+    MERC_2026_SPEC,
     analyze_syst_ztf_lightcurve,
     angular_separation_arcsec,
     bin_and_analyze_neowise,
     classify_syst_candidate,
+    classify_uv_coverage_status,
+    classify_variability_trigger_mode,
     propagate_ra_dec,
 )
 
@@ -193,6 +196,28 @@ def _analyze_one_target(row: dict[str, Any]) -> dict[str, Any]:
         n_gaia_nb_2p5=int(row.get("n_gaia_nb_2p5", 0)),
         bp_rp=bp_rp,
     )
+    blind_bucket, blind_sub, _ = classify_syst_candidate(
+        in_akras_confirmed=False,
+        in_belczynski=False,
+        vsx_group="NOT_IN_VSX",
+        ir_sed_class=str(row.get("ir_sed_class", "INSUFFICIENT_IR")),
+        has_uv_excess=bool(row.get("has_uv_excess", False)),
+        ztf_var_class=str(ztf_res["ztf_var_class"]),
+        neo_is_mira_periodic=bool(neo_res["neo_is_mira_periodic"]),
+        neo_is_variable=bool(neo_res["neo_is_variable"]),
+        n_gaia_nb_2p5=int(row.get("n_gaia_nb_2p5", 0)),
+        bp_rp=bp_rp,
+    )
+    trig_mode = classify_variability_trigger_mode(
+        has_uv_excess=bool(row.get("has_uv_excess", False)),
+        ztf_var_class=str(ztf_res["ztf_var_class"]),
+        neo_is_variable=bool(neo_res["neo_is_variable"]),
+        neo_is_mira_periodic=bool(neo_res["neo_is_mira_periodic"]),
+    )
+    in_galex = bool(row.get("in_galex", False))
+    in_ais_fp = bool(row.get("in_galex_footprint_0p5deg", False))
+    uv_status = classify_uv_coverage_status(in_galex, in_ais_fp)
+    merc_info = MERC_2026_SPEC.get(str(sid), ("", ""))
 
     return {
         "source_id": sid,
@@ -201,6 +226,12 @@ def _analyze_one_target(row: dict[str, Any]) -> dict[str, Any]:
         "final_bucket": bucket,
         "sub_label": sub_label,
         "final_reason": reason,
+        "blind_no_prior_bucket": blind_bucket,
+        "blind_no_prior_sub_label": blind_sub,
+        "variability_trigger_mode": trig_mode,
+        "uv_coverage_status": uv_status,
+        "merc2026_spec_status": merc_info[0],
+        "merc2026_name": merc_info[1],
     }
 
 
@@ -215,6 +246,13 @@ def main() -> None:
     REP_DIR.mkdir(parents=True, exist_ok=True)
 
     df_p1 = pd.read_csv(PROC_DIR / "color7_syst_phase1.csv", dtype={"source_id": "Int64"})
+    fp_csv = RAW_DIR / "galex_footprint_302.csv"
+    if fp_csv.exists():
+        df_fp = pd.read_csv(fp_csv, dtype={"source_id": "Int64"})
+        df_p1 = df_p1.merge(df_fp[["source_id", "in_galex_footprint_0p5deg"]], on="source_id", how="left")
+        df_p1["in_galex_footprint_0p5deg"] = df_p1["in_galex_footprint_0p5deg"].fillna(False).astype(bool)
+    else:
+        df_p1["in_galex_footprint_0p5deg"] = False
     p1_summary = json.loads((PROC_DIR / "phase1_summary.json").read_text(encoding="utf-8"))
     if args.force:
         for p in list(ZTF_DIR.glob("*.csv")) + list(NEO_DIR.glob("*.csv")):
@@ -295,12 +333,20 @@ def main() -> None:
         "ground_truth_validation": {
             "known_syst_total": int(len(known_syst)),
             "known_syst_in_confirmed": int((known_syst["final_bucket"] == FINAL_CONFIRMED_OR_STRONG_SYST).sum()),
+            "known_syst_blind_no_prior_counts": {str(k): int(v) for k, v in known_syst["blind_no_prior_bucket"].value_counts().items()},
+            "known_syst_blind_strong_n": int((known_syst["blind_no_prior_bucket"] == FINAL_CONFIRMED_OR_STRONG_SYST).sum()),
+            "known_syst_blind_strong_or_cand_n": int(known_syst["blind_no_prior_bucket"].isin([FINAL_CONFIRMED_OR_STRONG_SYST, FINAL_CANDIDATE_SYST]).sum()),
             "known_lpv_total": int(len(known_lpv)),
             "known_lpv_flagged_as_mira": int((known_lpv["final_bucket"] == FINAL_LPV_MIRA_CONTAMINANT).sum()),
             "known_lpv_mira_detection_pct": round(100.0 * (known_lpv["final_bucket"] == FINAL_LPV_MIRA_CONTAMINANT).sum() / max(1, len(known_lpv)), 1),
             "known_lpv_bucket_counts": {str(k): int(v) for k, v in known_lpv["final_bucket"].value_counts().items()},
             "known_lpv_ztf_or_neo_mira": int(((known_lpv["ztf_var_class"] == "MIRA_OR_SR_PULSATOR") | known_lpv["neo_is_mira_periodic"].astype(bool)).sum()),
         },
+        "merc_2026_spec_matches": {
+            "n_matched": int((master["merc2026_spec_status"] != "").sum()),
+            "status_counts": {str(k): int(v) for k, v in master.loc[master["merc2026_spec_status"] != "", "merc2026_spec_status"].value_counts().items()},
+        },
+        "uv_coverage_status_counts": {str(k): int(v) for k, v in master["uv_coverage_status"].value_counts().items()},
         "unvetted_stats": {
             "unvetted_total": int(len(unvetted)),
             "unvetted_strong_new_syst": int(len(unvetted_strong)),

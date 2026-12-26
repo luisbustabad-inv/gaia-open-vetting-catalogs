@@ -24,7 +24,7 @@ SRC_DIR = C5_DIR / "src"
 TEST_DIR = C5_DIR / "tests"
 REL_DIR = C5_DIR / "zenodo_release"
 
-ZIP_NAME = "gaia_dr3_highlat_yso_vetting_v1.0.zip"
+ZIP_NAME = "gaia_dr3_highlat_yso_vetting_v1.1.zip"
 
 
 def _sha256_file(path: Path) -> str:
@@ -102,7 +102,10 @@ Este catálogo abierto y reproducible limpia y clasifica en **5 cajas sencillas*
         f"{fc['FALSE_POSITIVE_PERIODIC_OR_EB']} ({fp['FALSE_POSITIVE_PERIODIC_OR_EB']:.1f}%) periodic rotators or eclipsing binaries, "
         f"{fc['DISKFREE_ELEVATED_IRREGULAR_OR_UNVETTED']} ({fp['DISKFREE_ELEVATED_IRREGULAR_OR_UNVETTED']:.1f}%) disk-free elevated irregular/unvetted stars, "
         f"{fc['DISKFREE_MULTIPLE_OR_FIELD_STAR']} ({fp['DISKFREE_MULTIPLE_OR_FIELD_STAR']:.1f}%) disk-free multiples or field stars, and "
-        f"{fc['FALSE_POSITIVE_FLAT_OR_BLENDED_IR']} ({fp['FALSE_POSITIVE_FLAT_OR_BLENDED_IR']:.1f}%) flat, blended-IR, or offset-<em>W3</em> false positives.</p>"
+        f"{fc['FALSE_POSITIVE_FLAT_OR_BLENDED_IR']} ({fp['FALSE_POSITIVE_FLAT_OR_BLENDED_IR']:.1f}%) flat, blended-IR, or offset-<em>W3</em> false positives. "
+        f"v1.1 separates IR excess, W3 association tier (4 Tier A strict: 3 W2-excess + 4466400095283726080 at S/N=38.5, 0.20&Prime;, v_tan=83.1 km/s; 7 Tier B), "
+        f"and kinematic/youth follow-up status (<code>ir_excess_support</code>, <code>w3_association_tier</code>, <code>v_tan_kms</code>, <code>youth_kinematic_status</code>), "
+        f"plus exact integer <code>ls_objid</code> formatting.</p>"
         f"<p><strong>Espa&ntilde;ol:</strong> Cat&aacute;logo abierto y reproducible que revisa una a una las "
         f"<strong>533 supuestas estrellas beb&eacute; (YSO)</strong> de Gaia DR3 lejos de la V&iacute;a L&aacute;ctea "
         f"(|b| &gt; 35&deg;, dec &gt; -28&deg;) y las simplifica en 5 grupos claros.</p>"
@@ -110,10 +113,10 @@ Este catálogo abierto y reproducible limpia y clasifica en **5 cajas sencillas*
 
     metadata = {
         "metadata": {
-            "title": "Independent Multi-Survey Vetting of High-Galactic-Latitude (|b| > 35 deg) Gaia DR3 ML YSO Candidates (v1.0)",
+            "title": "Independent Multi-Survey Vetting of High-Galactic-Latitude (|b| > 35 deg) Gaia DR3 ML YSO Candidates (v1.1)",
             "upload_type": "dataset",
-            "version": "1.0",
-            "publication_date": "2026-12-21",
+            "version": "1.1",
+            "publication_date": "2026-12-26",
             "description": description_html,
             "creators": [{"name": "Bustabad Alonso, Luis", "orcid": "0009-0007-7015-0353"}],
             "access_right": "open",
@@ -142,12 +145,12 @@ Este catálogo abierto y reproducible limpia y clasifica en **5 cajas sencillas*
             ],
         }
     }
-    meta_path = REL_DIR / "zenodo_metadata_v1.0.json"
+    meta_path = REL_DIR / "zenodo_metadata_v1.1.json"
     meta_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
 
     members: list[tuple[Path, str]] = [
         (readme_path, "README.md"),
-        (meta_path, "zenodo_metadata_v1.0.json"),
+        (meta_path, "zenodo_metadata_v1.1.json"),
         (REP_DIR / "color5_final_report.md", "reports/color5_final_report.md"),
         (REP_DIR / "color5_phase2_summary.json", "reports/color5_phase2_summary.json"),
         (PROC_DIR / "color5_yso_master.csv", "data/color5_yso_master.csv"),

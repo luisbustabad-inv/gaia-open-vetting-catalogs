@@ -21,6 +21,7 @@ Outputs:
 
 from __future__ import annotations
 
+from concurrent.futures import ProcessPoolExecutor
 import json
 from pathlib import Path
 import sys
@@ -49,9 +50,12 @@ from c009_100_200pc_wd_eclipse_sweep.src.wd200_math import (
     FINAL_FP_OID_OR_NOISE,
     FINAL_PERIODIC_WD,
     FINAL_QUIET_OR_INSUFF,
+    classify_astrophysical_signal_class,
     classify_color9_final_bucket,
     compute_trimmed_chi2_red,
     prepare_per_oid_ztf,
+    refine_periodic_wd_unaliased,
+    solve_narrow_eclipser_period,
 )
 
 PROC_DIR = C9_DIR / "data" / "processed"
@@ -87,6 +91,39 @@ def _compute_glint_metrics(df_eru: pd.DataFrame, pm_map: dict[int, tuple[float, 
     out = pd.DataFrame(rows)
     out["source_id"] = out["source_id"].astype("Int64")
     return out
+
+
+def _refine_one_periodic(task: tuple[int, float, float, float, float]) -> dict[str, Any]:
+    """Run Nyquist-resolved fast LS + 4-subsample alias duel on one PERIODIC WD."""
+    sid, ra, dec, pmra, pmdec = task
+    zpath = ZTF_DIR / f"{sid}.csv"
+    if not zpath.exists():
+        return {"source_id": sid, "ok": False}
+    df_z = pd.read_csv(zpath)
+    prep = prepare_per_oid_ztf(df_z, ra, dec, pmra=pmra, pmdec=pmdec)
+    if len(prep["t"]) < 20:
+        return {"source_id": sid, "ok": False}
+    ref = refine_periodic_wd_unaliased(prep["t"], prep["y_rel"], prep["dy"], prep["fc"], p_min=0.04, p_max=10.0)
+    return {"source_id": sid, "ok": True, **ref}
+
+
+def _refine_one_eclipser(task: tuple[int, float, float, float, float, float, float, int, float, float, float]) -> dict[str, Any]:
+    """Solve orbital period for one ECLIPSE_STRONG / DEEP_DIPPER WD without noise LS fallback."""
+    sid, ra, dec, pmra, pmdec, mc_p, mc_fap, mc_base, ray_p, ray_r, ray_w = task
+    zpath = ZTF_DIR / f"{sid}.csv"
+    if not zpath.exists():
+        return {"source_id": sid, "best_period_d": float("nan"), "period_method": "INDETERMINATE_SPARSE_DIPS"}
+    df_z = pd.read_csv(zpath)
+    prep = prepare_per_oid_ztf(df_z, ra, dec, pmra=pmra, pmdec=pmdec)
+    t, y_rel, dy, raw_err = prep["t"], prep["y_rel"], prep["dy"], prep["raw_magerr"]
+    dip_snr = y_rel / np.maximum(raw_err, 1e-4)
+    sig_dip = (y_rel >= 0.35) & (dip_snr >= 5.0)
+    p_ecl, meth = solve_narrow_eclipser_period(
+        t, y_rel, dy, sig_dip,
+        mc_p=mc_p, mc_fap=mc_fap, mc_n_base=mc_base,
+        ray_p=ray_p, ray_r=ray_r, ray_w=ray_w,
+    )
+    return {"source_id": sid, "best_period_d": p_ecl, "period_method": meth}
 
 
 def main() -> None:
@@ -148,9 +185,65 @@ def main() -> None:
     df_clean = df_all[df_all["phot_class"].isin(clean_classes)].copy().reset_index(drop=True)
     print(f"[3/4] Updating 30\" Gaia DR3 halo + AAVSO VSX cross-matches ({len(df_clean)} clean candidates)...", flush=True)
     df_nb = _fetch_gaia_neighbors_30arcsec(df_clean)
+    df_nb["brightest_halo_sid"] = df_nb["brightest_halo_sid"].fillna("").astype(str).str.replace(r"\.0$", "", regex=True)
     df_vsx = _fetch_vsx(df_clean)
 
+    # 3b. v1.1 unaliased fine-grid Lomb-Scargle for PERIODIC WDs & narrow-eclipse solver for eclipsers/dippers
+    per_rows = df_all[df_all["phot_class"] == "PERIODIC"]
+    print(f"  Refining {len(per_rows)} PERIODIC WDs with Nyquist-resolved LS + 4-subsample alias duel...", flush=True)
+    per_tasks = [
+        (int(r["source_id"]), float(r["ra"]), float(r["dec"]), pm_map.get(int(r["source_id"]), (0.0, 0.0))[0], pm_map.get(int(r["source_id"]), (0.0, 0.0))[1])
+        for _, r in per_rows.iterrows()
+    ]
+    period_methods: dict[int, str] = {}
+    if per_tasks:
+        with ProcessPoolExecutor(max_workers=12) as pool:
+            for res in pool.map(_refine_one_periodic, per_tasks):
+                if res.get("ok") and np.isfinite(res["best_period_d"]):
+                    m_sid = df_all["source_id"] == res["source_id"]
+                    df_all.loc[m_sid, "oid_ls_period_d"] = res["best_period_d"]
+                    df_all.loc[m_sid, "oid_ls_power"] = res["best_power"]
+                    df_all.loc[m_sid, "oid_ls_r2"] = res["best_r2"]
+                    df_all.loc[m_sid, "oid_ls_amp_pp"] = res["best_amp_pp"]
+                    df_all.loc[m_sid, "best_period_d"] = res["best_period_d"]
+                    period_methods[int(res["source_id"])] = "FINE_LS_UNALIASED"
+
+    ecl_rows = df_all[df_all["phot_class"].isin(["ECLIPSE_STRONG", "DEEP_DIPPER"])]
+    print(f"  Refining {len(ecl_rows)} ECLIPSE_STRONG / DEEP_DIPPER WDs with narrow-eclipse solver...", flush=True)
+    ecl_tasks = [
+        (
+            int(r["source_id"]),
+            float(r["ra"]),
+            float(r["dec"]),
+            pm_map.get(int(r["source_id"]), (0.0, 0.0))[0],
+            pm_map.get(int(r["source_id"]), (0.0, 0.0))[1],
+            float(r["oid_mc_p_mid_d"]) if pd.notna(r.get("oid_mc_p_mid_d")) else float("nan"),
+            float(r["oid_mc_fap"]) if pd.notna(r.get("oid_mc_fap")) else float("nan"),
+            int(r["oid_mc_n_base_in_arc"]) if pd.notna(r.get("oid_mc_n_base_in_arc")) else -1,
+            float(r["oid_ray_period_d"]) if pd.notna(r.get("oid_ray_period_d")) else float("nan"),
+            float(r["oid_ray_r"]) if pd.notna(r.get("oid_ray_r")) else float("nan"),
+            float(r["oid_ray_arc_width"]) if pd.notna(r.get("oid_ray_arc_width")) else float("nan"),
+        )
+        for _, r in ecl_rows.iterrows()
+    ]
+    if ecl_tasks:
+        with ProcessPoolExecutor(max_workers=12) as pool:
+            for res in pool.map(_refine_one_eclipser, ecl_tasks):
+                m_sid = df_all["source_id"] == res["source_id"]
+                df_all.loc[m_sid, "best_period_d"] = res["best_period_d"]
+                period_methods[int(res["source_id"])] = str(res["period_method"])
+
     df_m = df_all.merge(df_nb, on="source_id", how="left").merge(df_vsx, on="source_id", how="left")
+    df_m["brightest_halo_sid"] = df_m["brightest_halo_sid"].fillna("").astype(str).str.replace(r"\.0$", "", regex=True)
+    df_m["period_method"] = [period_methods.get(int(s), "NONE") for s in df_m["source_id"]]
+    df_m["astrophysical_signal_class"] = [
+        classify_astrophysical_signal_class(str(pc), str(pm))
+        for pc, pm in zip(df_m["phot_class"], df_m["period_method"])
+    ]
+    df_m["field_quality_flag"] = [
+        str(hr) if bool(hc) and str(hr) not in ("", "CLEAN", "NOT_CHECKED") else "CLEAN"
+        for hc, hr in zip(df_m["bright_halo_contaminated"].fillna(False), df_m["halo_reason"].fillna("CLEAN"))
+    ]
     df_m["n_gaia_nb_2p5"] = df_m["n_gaia_nb_2p5"].fillna(0).astype(int)
     df_m["n_gaia_nb_5p0"] = df_m["n_gaia_nb_5p0"].fillna(0).astype(int)
     df_m["bright_halo_contaminated"] = df_m["bright_halo_contaminated"].fillna(False).astype(bool)
@@ -213,7 +306,8 @@ def main() -> None:
     nq_cols = [
         "source_id", "ra", "dec", "phot_g_mean_mag", "bp_rp", "dist_pc", "M_G", "b",
         "oid_n_total", "oid_amp_p98_p02", "oid_chi2_red", "oid_chi2_red_trim",
-        "n_sig_dip_nights", "n_sig_bright_nights", "best_period_d",
+        "n_sig_dip_nights", "n_sig_bright_nights", "best_period_d", "period_method",
+        "astrophysical_signal_class", "field_quality_flag",
         "brightest_halo_same_plx", "in_vsx", "vsx_name", "vsx_type",
         "final_bucket", "final_reason",
     ]
@@ -265,7 +359,16 @@ def main() -> None:
              "max_sig_dip_mag", "oid_chi2_red", "best_period_d", "oid_ray_r", "in_vsx", "vsx_name", "vsx_type"]
         ].to_dict(orient="records"),
     }
-    SUMMARY_JSON.write_text(json.dumps(summary, indent=2, default=str), encoding="utf-8")
+    def _rfc8259_clean(obj: Any) -> Any:
+        if isinstance(obj, float) and (obj != obj or obj in (float("inf"), float("-inf"))):
+            return None
+        if isinstance(obj, dict):
+            return {k: _rfc8259_clean(v) for k, v in obj.items()}
+        if isinstance(obj, list):
+            return [_rfc8259_clean(v) for v in obj]
+        return obj
+
+    SUMMARY_JSON.write_text(json.dumps(_rfc8259_clean(summary), indent=2, default=str, allow_nan=False), encoding="utf-8")
     print(f"[4/4] Saved summary -> {SUMMARY_JSON}", flush=True)
     print("\nFINAL 5-BUCKET COUNTS (N = 42,231):")
     for k, v in bucket_counts.items():

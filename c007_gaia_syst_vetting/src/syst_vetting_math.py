@@ -619,3 +619,46 @@ def classify_syst_candidate(
         f"CANDIDATE_{ir_sed_class}",
         f"Unconfirmed symbiotic candidate warranting optical spectroscopy (IR={ir_sed_class}, UV={has_uv_excess}, ZTF={ztf_var_class})",
     )
+
+
+# Independent spectroscopic follow-up classifications from Merc et al. (2026, MNRAS, doi:10.1093/mnras/stag1344)
+MERC_2026_SPEC: dict[str, tuple[str, str]] = {
+    "2163480206474053376": ("CONFIRMED_SYMBIOTIC_SPEC", "ATO J315.3668+45.9271"),
+    "4062924712807508736": ("CONFIRMED_SYMBIOTIC_SPEC", "PN Sa 3-119"),
+    "2025674084853852160": ("POSSIBLE_SYMBIOTIC_SPEC", "V469 Vul"),
+    "2178988199495779456": ("CONFIRMED_SYMBIOTIC_SPEC", "2MASS J21180196+5721343 (ASASSN-15pg)"),
+    "4110870983327739008": ("CONFIRMED_SYMBIOTIC_SPEC", "V3664 Oph"),
+    "1861714292419512960": ("CONFIRMED_PULSATING_GIANT_NON_SYST_SPEC", "2MASS J20274687+3031193"),
+}
+
+
+def classify_variability_trigger_mode(
+    has_uv_excess: bool,
+    ztf_var_class: str,
+    neo_is_variable: bool,
+    neo_is_mira_periodic: bool,
+) -> str:
+    """Summarize which observational channel drives the symbiotic vs LPV decision."""
+    tags: list[str] = []
+    if has_uv_excess:
+        tags.append("UV_EXCESS")
+    if ztf_var_class == "SYMBIOTIC_OUTBURST_OR_ERRATIC":
+        tags.append("ZTF_OUTBURST_ERRATIC")
+    elif ztf_var_class == "MIRA_OR_SR_PULSATOR":
+        tags.append("ZTF_MIRA_SR")
+    elif ztf_var_class == "SHORT_PERIOD_NON_SYST":
+        tags.append("ZTF_SHORT_PERIOD")
+    if neo_is_mira_periodic:
+        tags.append("NEO_MIRA")
+    elif neo_is_variable:
+        tags.append("NEO_VAR")
+    return "+".join(tags) if tags else "NONE_OR_INSUFF"
+
+
+def classify_uv_coverage_status(in_galex: bool, in_ais_footprint: bool) -> str:
+    """Distinguish GALEX detections, footprint non-detections, and uncovered plane fields."""
+    if in_galex:
+        return "GALEX_DETECTED"
+    if in_ais_footprint:
+        return "GALEX_FOOTPRINT_NONDETECTION"
+    return "OUTSIDE_GALEX_AIS_FOOTPRINT"

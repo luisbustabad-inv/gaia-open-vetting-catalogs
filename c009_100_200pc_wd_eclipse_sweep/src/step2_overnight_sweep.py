@@ -197,7 +197,11 @@ def _fetch_gaia_neighbors_30arcsec(df_clean: pd.DataFrame) -> pd.DataFrame:
         ])
 
     need_ids = set(df_clean["source_id"].astype("int64").tolist())
-    cached = pd.read_csv(NB30_CACHE_CSV, dtype={"source_id": "Int64"}) if NB30_CACHE_CSV.exists() else pd.DataFrame()
+    cached = (
+        pd.read_csv(NB30_CACHE_CSV, dtype={"source_id": "Int64", "brightest_halo_sid": str}, keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"])
+        if NB30_CACHE_CSV.exists()
+        else pd.DataFrame()
+    )
     have_ids = set(cached["source_id"].astype("int64").tolist()) if not cached.empty else set()
     missing = sorted(need_ids - have_ids)
     if not missing:
@@ -270,7 +274,7 @@ def _fetch_gaia_neighbors_30arcsec(df_clean: pd.DataFrame) -> pd.DataFrame:
         best_reason = "CLEAN"
         halo_sep = halo_g = float("nan")
         halo_same_plx = False
-        halo_nb_sid = pd.NA
+        halo_nb_sid = ""
         for idx in np.nonzero(other)[0]:
             rsn = classify_bright_halo_contamination(g0, float(seps[idx]), float(all_g[idx]))
             if rsn == "CLEAN":
@@ -282,7 +286,7 @@ def _fetch_gaia_neighbors_30arcsec(df_clean: pd.DataFrame) -> pd.DataFrame:
                 best_reason = rsn
                 halo_sep = float(seps[idx])
                 halo_g = float(all_g[idx]) if np.isfinite(all_g[idx]) else float("nan")
-                halo_nb_sid = int(all_sid[idx])
+                halo_nb_sid = str(int(all_sid[idx]))
                 if np.isfinite(plx0) and np.isfinite(all_plx[idx]):
                     pe = float(all_plxe[idx]) if np.isfinite(all_plxe[idx]) else 0.0
                     halo_same_plx = bool(abs(all_plx[idx] - plx0) <= 3.0 * np.hypot(plxe0, pe) + 1.0)
@@ -307,11 +311,13 @@ def _fetch_gaia_neighbors_30arcsec(df_clean: pd.DataFrame) -> pd.DataFrame:
 
     new_df = pd.DataFrame(rows)
     new_df["source_id"] = new_df["source_id"].astype("Int64")
+    new_df["brightest_halo_sid"] = new_df["brightest_halo_sid"].fillna("").astype(str)
     combined = (
         pd.concat([cached, new_df], ignore_index=True).drop_duplicates(subset=["source_id"], keep="last")
         if not cached.empty
         else new_df
     )
+    combined["brightest_halo_sid"] = combined["brightest_halo_sid"].fillna("").astype(str).str.replace(r"\.0$", "", regex=True)
     combined = combined.sort_values("source_id").reset_index(drop=True)
     combined.to_csv(NB30_CACHE_CSV, index=False)
     return combined[combined["source_id"].isin(need_ids)].reset_index(drop=True)

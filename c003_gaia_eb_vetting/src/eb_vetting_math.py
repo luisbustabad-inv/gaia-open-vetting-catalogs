@@ -613,6 +613,8 @@ def classify_eb_vetting(
     period_rel: str,
     odd_even_sigma: float,
     has_scan_angle_flag: bool = False,
+    sec_r2: float = np.nan,
+    sec_f_pval: float = np.nan,
 ) -> tuple[str, str]:
     """Deterministic 5-bucket vetting classification for Gaia DR3 EB candidates."""
     del best_dip_snr, odd_even_sigma  # Retained in signature for auditability/future extensions
@@ -631,16 +633,23 @@ def classify_eb_vetting(
     b_a = best_amp if _ok(best_amp) else 0.0
     c2 = chi2_red if _ok(chi2_red) else 0.0
     amp = amp_98_2 if _ok(amp_98_2) else 0.0
+    sec_coherent = _ok(sec_r2) and (sec_r2 >= 0.35) and (not _ok(sec_f_pval) or sec_f_pval < 1e-4)
 
-    if c2 < 2.5 and b_r2 < 0.25 and g_r2 < 0.25:
+    if c2 < 2.5 and b_r2 < 0.25 and g_r2 < 0.25 and not sec_coherent:
         reason = "FLAT_ZTF_SCAN_ANGLE_OR_BLEND" if has_scan_angle_flag else "FLAT_ZTF_NO_SIGNAL"
         return ("FALSE_POSITIVE_FLAT_OR_BLENDED", reason)
 
-    best_coherent = (b_r2 >= 0.35) and (b_p < 1e-4) and (b_a >= 0.05)
-    gaia_coherent = (g_r2 >= 0.35) and (g_p < 1e-4) and (g_a >= 0.05)
+    best_coherent = (
+        (b_r2 >= 0.35 and b_p < 1e-4 and b_a >= 0.05)
+        or (b_r2 >= 0.28 and b_p < 1e-4 and b_a >= 0.05 and sec_coherent)
+    )
+    gaia_coherent = (
+        (g_r2 >= 0.35 and g_p < 1e-4 and g_a >= 0.05)
+        or (g_r2 >= 0.28 and g_p < 1e-4 and g_a >= 0.05 and sec_coherent)
+    )
 
     if best_coherent or gaia_coherent:
-        if period_rel == "EXACT_MATCH" and g_r2 >= 0.30 and g_p < 1e-4:
+        if period_rel == "EXACT_MATCH" and g_r2 >= 0.28 and g_p < 1e-4:
             return ("CONFIRMED_EB_EXACT_PERIOD", "MATCH_GAIA_P")
         if period_rel in ("DOUBLE_GAIA_2X", "HALF_GAIA_0.5X", "HARMONIC_OTHER", "DAY_ALIAS", "DIFFERENT_PERIOD") and best_coherent:
             return ("CONFIRMED_EB_PERIOD_CORRECTED", f"CORRECTED_{period_rel}")
@@ -736,6 +745,17 @@ def select_final_period(
         # Guard against coarse-binning spurious halving of genuine equal-minima EBs
         if not (r2_g05 > r2_g1 + 0.10 and oe_half_sig < 2.0):
             blind_beats_gaia = False
+    if blind_beats_gaia and rel_blind == "DOUBLE_GAIA_2X":
+        # Symmetric guard against coarse-binning spurious doubling when Gaia P shows no odd/even asymmetry
+        # or matched-resolution R^2 jump (e.g., Gaia DR3 4463909564008041472 at 0.412449 d).
+        oe_confirms = (
+            oe_sig >= 3.5
+            and oe_dd >= 0.04
+            and oe_g1.get("n_even", 0) >= 3
+            and oe_g1.get("n_odd", 0) >= 3
+        )
+        if not (oe_confirms or (r2_g2 > r2_g1 + 0.12)):
+            blind_beats_gaia = False
 
     # 1. Explicit 2*P_Gaia upgrade (odd/even depth asymmetry or decisive R2 jump)
     if (
@@ -805,3 +825,67 @@ def select_final_period(
         "blind_method": blind_method,
         "ls_fap": float(blind_res["ls_fap"]) if np.isfinite(blind_res.get("ls_fap", np.nan)) else np.nan,
     }
+
+
+def classify_ztf_eclipse_morphology(
+    t: Any,
+    mag: Any,
+    magerr: Any,
+    period_d: float,
+    err_floor: float = 0.015,
+) -> tuple[str, bool]:
+    """Separate continuous sinusoidal modulation from localized eclipses in ZTF.
+
+    Fits a weighted 2-harmonic Fourier series at ``period_d`` alongside faint-tail
+    concentration and odd/even eclipse depth asymmetry. Returns
+    ``(ztf_morphology_class, has_distinct_ztf_eclipse_dip)``.
+    """
+    tt, m, e = _clean_lc(t, mag, magerr)
+    if len(m) < 20 or not (np.isfinite(period_d) and period_d > 0.0):
+        return "LOW_SNR_OR_AMBIGUOUS_SHAPE", False
+
+    eff_err = np.hypot(e, err_floor)
+    w = 1.0 / (eff_err**2)
+    ph = 2.0 * np.pi * ((tt / float(period_d)) % 1.0)
+    design = np.column_stack([np.ones_like(ph), np.cos(ph), np.sin(ph), np.cos(2.0 * ph), np.sin(2.0 * ph)])
+    sw = np.sqrt(w)
+    try:
+        beta, *_ = np.linalg.lstsq(design * sw[:, None], m * sw, rcond=None)
+    except np.linalg.LinAlgError:
+        return "LOW_SNR_OR_AMBIGUOUS_SHAPE", False
+
+    a1 = float(np.hypot(beta[1], beta[2]))
+    a2 = float(np.hypot(beta[3], beta[4]))
+    model = design @ beta
+    y_bar = float(np.sum(w * m) / np.sum(w))
+    ss_tot = float(np.sum(w * (m - y_bar) ** 2))
+    r2_f2 = 1.0 - float(np.sum(w * (m - model) ** 2)) / ss_tot if ss_tot > 0.0 else 0.0
+
+    stats = phase_folded_variance_reduction(tt, m, e, period_d, err_floor=err_floor)
+    dip_snr = float(stats["dip_snr"]) if np.isfinite(stats["dip_snr"]) else 0.0
+    p02, p50, p98 = np.percentile(m, [2.0, 50.0, 98.0])
+    faint_skew = float((p98 - p50) / max(p50 - p02, 1e-4))
+    oe = odd_even_asymmetry_test(tt, m, e, period_d, err_floor=err_floor)
+    oe_sig = float(oe["asym_sigma"]) if np.isfinite(oe["asym_sigma"]) else 0.0
+    oe_dd = float(oe["delta_depth"]) if np.isfinite(oe["delta_depth"]) else 0.0
+
+    # Pure single-harmonic sinusoids (or gentle ellipsoidal/rotator curves) show
+    # balanced bright/faint tails and negligible harmonic power beyond A1.
+    is_pure_sinusoid = (
+        a1 > 0.02
+        and (a2 / max(a1, 1e-6)) < 0.15
+        and faint_skew < 1.35
+        and r2_f2 >= 0.30
+    )
+    if is_pure_sinusoid:
+        return "CONTINUOUS_EW_OR_ELLIPSOIDAL_SINUSOID", False
+
+    if dip_snr >= 4.0 and (faint_skew >= 1.45 or (a2 / max(a1, 1e-6)) >= 0.35 or (stats["r2_phase"] - r2_f2) >= 0.08):
+        if oe_sig >= 3.5 and oe_dd >= 0.04:
+            return "LOCALIZED_ECLIPSE_ASYMMETRIC", True
+        return "LOCALIZED_ECLIPSE_EQUAL_MINIMA", True
+
+    if r2_f2 >= 0.30 and (a2 / max(a1, 1e-6)) < 0.35 and faint_skew < 1.45:
+        return "CONTINUOUS_EW_OR_ELLIPSOIDAL_SINUSOID", False
+
+    return "LOW_SNR_OR_AMBIGUOUS_SHAPE", False

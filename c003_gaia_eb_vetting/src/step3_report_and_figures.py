@@ -368,7 +368,7 @@ def write_report(m: pd.DataFrame, p1: dict[str, Any], p2: dict[str, Any]) -> Non
         "# Limpieza y Clasificación Independiente con ZTF DR de las 456 Candidatas a Binarias Eclipsantes de Gaia DR3 Cercanas (`d <= 200 pc`)",
         "",
         "**Autor:** Bustabad Alonso, Luis (ORCID: 0009-0007-7015-0353)",
-        "**Versión del paquete:** v1.0",
+        "**Versión del paquete:** v1.1",
         "",
         "---",
         "",
@@ -468,6 +468,13 @@ def write_report(m: pd.DataFrame, p1: dict[str, Any], p2: dict[str, Any]) -> Non
             "- **Saturación óptica y cielo sur:** El corte `dec > -28°` y `G >= 13.0` corresponde al alcance limpio no saturado de `ZTF DR`; estrellas más brillantes requieren `TESS` o `ASAS-SN`.",
             "- **Campos muy poblados del plano galáctico:** Parte de las estrellas en `INSUFFICIENT_ZTF_DATA` caen en regiones tan densas (`|b| < 15°`) que ZTF no puede aislar de forma limpia la contrapartida dentro de `2.0\"`.",
             f"- **Ambigüedad `P` vs `2P` en gemelas de mínimos iguales:** Se señalan explícitamente **`{n_twin}`** estrellas con `possible_equal_minima_2x_alias = True` donde solo velocidades radiales o fotometría de altísima precisión pueden distinguir si el período orbital verdadero es el doble del período fotométrico.",
+            "",
+            "---",
+            "",
+            "## 8. Actualización `v1.1`: Guardia simétrica `2×P_Gaia`, coherencia secundaria y morfología de eclipse",
+            "- **Guardia simétrica `2×P_Gaia` y coherencia dual-banda:** se restauró el período verdadero de **`4463909564008041472` (`ASAS J182611+1212.6`)** (`P_final = 0.412449 d`, coincidiendo exactamente con `P_Gaia = 0.412449 d` y `P_VSX = 0.412449 d`, `CONFIRMED_EB_EXACT_PERIOD`), confirmada gracias a su fuerte coherencia en banda secundaria `zg` (`sec_r2_at_p = 0.573` en `852` épocas frente a `0.347` en `zr`). El acuerdo exacto frente a *Chen et al. (2020)* sube a **`" + str(pc["chen20_agree_exact"]) + "/" + str(pc["chen20_confirmed_eb"]) + "`**.",
+            "- **Separación morfológica (`ztf_morphology_class` y `has_distinct_ztf_eclipse_dip`):** `" + str(m["ztf_morphology_class"].value_counts().to_dict() if "ztf_morphology_class" in m.columns else {}) + "`.",
+            "- **Diagnóstico de banda secundaria (`sec_r2_at_p`, `sec_r2_at_2p`, `sec_r2_at_05p`):** añadido para auditar objetivamente cualquier ambigüedad de doble período.",
         ]
     )
 

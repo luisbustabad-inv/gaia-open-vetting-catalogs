@@ -24,7 +24,7 @@ SRC_DIR = C6_DIR / "src"
 TEST_DIR = C6_DIR / "tests"
 REL_DIR = C6_DIR / "zenodo_release"
 
-ZIP_NAME = "gaia_dr3_500pc_cv_vetting_v1.0.zip"
+ZIP_NAME = "gaia_dr3_500pc_cv_vetting_v1.1.zip"
 
 
 def _sha256_file(path: Path) -> str:
@@ -104,7 +104,9 @@ Este catálogo abierto y reproducible revisa una por una las **437 candidatas ce
         f"{fc['INSUFFICIENT_ZTF_DATA']} ({fp['INSUFFICIENT_ZTF_DATA']:.1f}%) with &lt;30 clean ZTF epochs. "
         f"Validated on ground truth (ZTF &ge; 30 epochs): {gt['known_cv_confirmed_or_valley']}/{gt['known_cv_ztf_ge30']} ({gt['known_cv_recovery_pct']:.1f}%) known CV recovery; "
         f"all {gt['known_non_cv_ztf_ge30']} VSX &ldquo;non-CV&rdquo; entries sit deep below the Main Sequence (+1.8 to +7.2 mag: 2 EA/WD pre-CVs and 5 deep-valley variables warranting VSX review; "
-        f"{gt['known_non_cv_rejected_as_non_cv']}/{gt['known_non_cv_ztf_ge30']} rejected as MS/flat).</p>"
+        f"{gt['known_non_cv_rejected_as_non_cv']}/{gt['known_non_cv_ztf_ge30']} rejected as MS/flat). "
+        f"v1.1 adds <code>cv_entry_route</code> separating the 3 confirmation pathways, explicit <code>vsx_conflict_note</code> flags on all 7 non-CV VSX entries (highlighting detached EA/WD eclipsers 580790014913812608 and 623895200049917184), "
+        f"and reports both strict (264/300 = 88.0%) and broad (299/300 = 99.7%) recovery side-by-side.</p>"
         f"<p><strong>Espa&ntilde;ol:</strong> Cat&aacute;logo abierto y reproducible que limpia y clasifica en 5 grupos "
         f"las <strong>437 candidatas cercanas a variables catacl&iacute;smicas (CV)</strong> de Gaia DR3 (d &le; 500 pc) "
         f"combinando ZTF DR, Gaia DR3, GALEX UV, Ritter &amp; Kolb, Legacy Survey y VSX.</p>"
@@ -112,10 +114,10 @@ Este catálogo abierto y reproducible revisa una por una las **437 candidatas ce
 
     metadata = {
         "metadata": {
-            "title": "Independent Multi-Survey Vetting of Nearby (d <= 500 pc) Gaia DR3 ML Cataclysmic Variable Candidates (v1.0)",
+            "title": "Independent Multi-Survey Vetting of Nearby (d <= 500 pc) Gaia DR3 ML Cataclysmic Variable Candidates (v1.1)",
             "upload_type": "dataset",
-            "version": "1.0",
-            "publication_date": "2026-12-21",
+            "version": "1.1",
+            "publication_date": "2026-12-26",
             "description": description_html,
             "creators": [{"name": "Bustabad Alonso, Luis", "orcid": "0009-0007-7015-0353"}],
             "access_right": "open",
@@ -145,12 +147,12 @@ Este catálogo abierto y reproducible revisa una por una las **437 candidatas ce
             ],
         }
     }
-    meta_path = REL_DIR / "zenodo_metadata_v1.0.json"
+    meta_path = REL_DIR / "zenodo_metadata_v1.1.json"
     meta_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
 
     members: list[tuple[Path, str]] = [
         (readme_path, "README.md"),
-        (meta_path, "zenodo_metadata_v1.0.json"),
+        (meta_path, "zenodo_metadata_v1.1.json"),
         (REP_DIR / "color6_final_report.md", "reports/color6_final_report.md"),
         (REP_DIR / "color6_phase2_summary.json", "reports/color6_phase2_summary.json"),
         (PROC_DIR / "color6_cv_master.csv", "data/color6_cv_master.csv"),

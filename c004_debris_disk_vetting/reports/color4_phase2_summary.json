@@ -99,5 +99,34 @@
     "flag_wisemask_w1w2": 5,
     "flag_stationary_ir": 2,
     "flag_elevated_binary_or_pms": 104
+  },
+  "w3_quality_tier_counts": {
+    "NOT_GOLD": 400,
+    "TIER_B_MODERATE_LOW_SNR_OR_WIDE": 95,
+    "TIER_A_STRICT_HIGH_SNR_CENTERED": 89
+  },
+  "w3_empirical_calibration": {
+    "n_w3_fits_measured": 226,
+    "n_offcenter_control_positions": 904,
+    "offcenter_false_peak_rate_snr_ge_2p5": 0.042,
+    "offcenter_false_peak_rate_snr_ge_5p0": 0.0022,
+    "synthetic_psf_injection_scatter": {
+      "snr_3": {
+        "median_offset_arcsec": 1.281,
+        "p95_offset_arcsec": 4.508
+      },
+      "snr_5": {
+        "median_offset_arcsec": 0.637,
+        "p95_offset_arcsec": 1.351
+      },
+      "snr_10": {
+        "median_offset_arcsec": 0.353,
+        "p95_offset_arcsec": 0.691
+      },
+      "snr_20": {
+        "median_offset_arcsec": 0.088,
+        "p95_offset_arcsec": 0.238
+      }
+    }
   }
 }

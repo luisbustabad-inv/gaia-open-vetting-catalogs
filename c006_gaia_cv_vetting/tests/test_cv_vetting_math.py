@@ -232,3 +232,30 @@ def test_classify_cv_candidate_all_five_buckets_and_qso_mimic():
     r5 = classify_cv_candidate({**base_cv, "ztf_n_ep": 10, "ztf_var_class": "INSUFFICIENT_ZTF"})
     assert r5["final_bucket"] == FINAL_INSUFF_ZTF and r5["sub_label"] == "UNVETTED_IN_CV_VALLEY"
     assert len(ALL_FINAL_BUCKETS) == 5
+
+
+def test_v1_1_cv_audit_tags():
+    """Verify v1.1 entry-route tagging and explicit VSX EA/WD conflict notes."""
+    from c006_gaia_cv_vetting.src.cv_vetting_math import classify_cv_v1_1_audit_tags
+
+    t_eawd = classify_cv_v1_1_audit_tags({
+        "final_bucket": FINAL_CONFIRMED_CV,
+        "sub_label": "SHORT_PERIOD_ECLIPSING_CV",
+        "in_rkcat": False,
+        "vsx_cv_group": "VSX_KNOWN_NON_CV",
+        "vsx_type": "EA/WD",
+        "ztf_n_ep": 200,
+    })
+    assert t_eawd["cv_entry_route"] == "PHOTOMETRIC_SHORT_PERIOD_EB_VALLEY"
+    assert t_eawd["vsx_conflict_note"] == "DETACHED_PRE_CV_EA_WD_IN_CONFIRMED_BUCKET"
+
+    t_rk = classify_cv_v1_1_audit_tags({
+        "final_bucket": FINAL_CONFIRMED_CV,
+        "sub_label": "DWARF_NOVA_OUTBURST",
+        "in_rkcat": True,
+        "vsx_cv_group": "VSX_KNOWN_NON_CV",
+        "vsx_type": "EB",
+        "ztf_n_ep": 300,
+    })
+    assert t_rk["cv_entry_route"] == "PHOTOMETRIC_OUTBURST"
+    assert t_rk["vsx_conflict_note"] == ""

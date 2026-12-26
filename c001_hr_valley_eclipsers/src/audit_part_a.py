@@ -262,6 +262,7 @@ def main() -> None:
             nulls = np.array(list(ex_pool.map(one_trial, seeds)), dtype=np.float64)
 
         n_ge = int(np.sum(nulls >= r_obs))
+        from scipy.stats import beta as _beta_dist
         res["mc_R_obs"] = r_obs
         res["mc_null_R_median"] = float(np.median(nulls))
         res["mc_null_R_p99"] = float(np.percentile(nulls, 99))
@@ -269,6 +270,7 @@ def main() -> None:
         res["mc_n_trials"] = int(N_MC)
         res["mc_n_ge"] = n_ge
         res["mc_fap"] = float((n_ge + 1) / (N_MC + 1))
+        res["mc_fap_ul95_onesided"] = 1.0 if n_ge >= int(N_MC) else float(_beta_dist.ppf(0.95, n_ge + 1, int(N_MC) - n_ge))
         res["mc_fap_is_upper_limit"] = bool(n_ge == 0)
 
         results[str(sid)] = res

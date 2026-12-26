@@ -1,4 +1,4 @@
-# Color #9 — Unclipped ZTF DR Eclipse & Variability Sweep of 42,231 Gaia DR3 White Dwarfs in the 100–200 pc Shell (v1.0)
+# Color #9 — Unclipped ZTF DR Eclipse & Variability Sweep of 42,231 Gaia DR3 White Dwarfs in the 100–200 pc Shell (v1.1)
 
 **Author:** Bustabad Alonso, Luis (`ORCID: 0009-0007-7015-0353`)  
 **Repository:** `gaia-open-vetting-catalogs` (`c009_100_200pc_wd_eclipse_sweep/`)  
@@ -8,9 +8,9 @@
 
 ## English Abstract
 
-We extend our volume-complete unclipped ZTF DR white dwarf census (Color #8: `0–100 pc`, `11,391` WDs) into the strictly disjoint **`100 < d ≤ 200 pc`** shell (`5.0 ≤ parallax < 10.0` mas, `dec > -28°`, `13.0 ≤ G ≤ 20.5`), querying all **`42,231` Gaia DR3 white dwarfs** (verified slice-by-slice against exact `COUNT(*)` to avoid silent TAP truncation) with **`0` download errors** (`39,041` with ≥40 ZTF epochs; **combined `0–200 pc` series: `53,622` WDs**).
+We extend our volume-complete unclipped ZTF DR white dwarf census (Color #8 `v1.1`: `0–100 pc`, `14,350` WDs) into the strictly disjoint **`100 < d ≤ 200 pc`** shell (`5.0 ≤ parallax < 10.0` mas, `dec > -28°`, `13.0 ≤ G ≤ 20.5`), querying all **`42,231` Gaia DR3 white dwarfs** (verified slice-by-slice against exact `COUNT(*)` to avoid silent TAP truncation) with **`0` download errors** (`39,041` with ≥40 ZTF epochs; **combined `0–200 pc` series: `56,581` WDs**).
 
-All five Color #8 anti-artifact protections were embedded from epoch 1, and Phase 3 added a **6th forensic trap**: **trimmed reduced chi-squared (`χ²ₜᵣᵢₘ`, dropping the 2 largest outlier residuals)**, eliminating **`187` single-frame cosmic-ray/satellite/asteroid glints** (e.g., `Gaia DR3 3414633145035091072`: `χ²ᵣ = 98.6 → χ²ₜᵣᵢₘ = 1.94`) that mimicked extreme outbursts. Out of **`9,620` raw non-flat alerts**, **`9,488` (`98.6%`)** were rejected across six verified ZTF traps—including **`231`** bright-star halos within `30″` (**`152` physical Sirius-like wide binaries** sharing the WD parallax; **`213`** across `0–200 pc`!), **`152`** PSF blends within `2.5″` (catching the sole raw `ECLIPSE_STRONG` candidate `4124193765612826112` at `2.10″`!), and **`4318`** faint-limit heteroscedastic noise alerts.
+All five Color #8 anti-artifact protections were embedded from epoch 1, and Phase 3 added a **6th forensic trap**: **trimmed reduced chi-squared (`χ²ₜᵣᵢₘ`, dropping the 2 largest outlier residuals)**, eliminating **`187` single-frame cosmic-ray/satellite/asteroid glints** (e.g., `Gaia DR3 3414633145035091072`: `χ²ᵣ = 98.6 → χ²ₜᵣᵢₘ = 1.94`) that mimicked extreme outbursts. Out of **`9,620` raw non-flat alerts**, **`9,488` (`98.6%`)** were rejected across six verified ZTF traps—including **`231`** bright-star halos within `30″` (**`152` physical Sirius-like wide binaries** sharing the WD parallax; **`220`** across `0–200 pc`!), **`152`** PSF blends within `2.5″` (catching the sole raw `ECLIPSE_STRONG` candidate `4124193765612826112` at `2.10″`!), and **`4318`** faint-limit heteroscedastic noise alerts.
 
 The resulting ultra-pure catalog isolates **`132` clean active/variable 100–200 pc white dwarfs (`0.31%`, `100` absent from AAVSO VSX!)**: **`89`** deep-dippers and eclipsing CVs (recovering `IY UMa`, `NZ Boo`, `V0745 Hya`, `PT Per`, `V3101 Cyg`, `ZTF18abtzeax`, `QZ Vir`, plus uncatalogued `1656577205419191808` with `98` 5σ dip nights!), **`38`** multi-night `χ²ₜᵣᵢₘ ≥ 3.0` eruptive/CV WDs (recovering `EF Eri`, `SW UMa`, `VY Aqr`, `FL Psc`, `V0406 Vir`, plus uncatalogued `3819282286235442688` and `3451325939703517056`), and **`5`** ultra-clean dual-band periodic WDs (measuring missing periods for `3` VSX `WD` entries plus `2` uncatalogued periodic WDs including ultra-short `P = 0.041108 d = 59.2 min`!).
 
@@ -56,11 +56,11 @@ Durante la noche descargamos y auditamos **una por una las 42,231 enanas blancas
 
 | Gaia DR3 `source_id` | `G` | `BP-RP` | `d` (pc) | Periodo (d / h) | `LS power` | Amp pp | VSX | Tipo |
 |---|---:|---:|---:|---|---:|---:|---|---|
-| `6279014454702485632` | 16.94 | -0.32 | 106.0 | `0.088360` (2.12 h) | 0.309 | 0.044 | Gaia DR3 6279014454702485632 | WD |
-| `3770623807170338304` | 16.21 | -0.32 | 186.7 | `0.263823` (6.33 h) | 0.235 | 0.031 | Gaia DR3 3770623807170338304 | WD |
-| `381335822504421376` | 17.98 | 0.37 | 145.8 | `0.338175` (8.12 h) | 0.204 | 0.056 | Gaia DR3 381335822504421376 | WD |
-| `2533306985471073920` | 16.69 | -0.50 | 100.2 | `0.041108` (0.99 h) | 0.171 | 0.034 | — | — |
-| `5710564396230491264` | 19.16 | 0.23 | 167.3 | `0.876509` (21.04 h) | 0.162 | 0.590 | — | — |
+| `381335822504421376` | 17.98 | 0.37 | 145.8 | `1.047965` (25.15 h) | 0.408 | 0.078 | Gaia DR3 381335822504421376 | WD |
+| `3770623807170338304` | 16.21 | -0.32 | 186.7 | `0.559370` (13.42 h) | 0.332 | 0.036 | Gaia DR3 3770623807170338304 | WD |
+| `6279014454702485632` | 16.94 | -0.32 | 106.0 | `0.088359` (2.12 h) | 0.322 | 0.045 | Gaia DR3 6279014454702485632 | WD |
+| `2533306985471073920` | 16.69 | -0.50 | 100.2 | `0.041104` (0.99 h) | 0.265 | 0.043 | — | — |
+| `5710564396230491264` | 19.16 | 0.23 | 167.3 | `0.964778` (23.15 h) | 0.170 | 0.664 | — | — |
 
 ### 2. Top 12 eruptivas multi-noche (`χ²ₜᵣᵢₘ ≥ 3.0`, `N = 38` total)
 
@@ -102,10 +102,10 @@ Durante la noche descargamos y auditamos **una por una las 42,231 enanas blancas
 
 | Métrica | Color #8 (`0–100 pc`) | Color #9 (`100–200 pc`) | Total combinado (`0–200 pc`) |
 |---|---:|---:|---:|
-| Enanas blancas Gaia DR3 barridas | 11,391 | 42,231 | **53,622** |
+| Enanas blancas Gaia DR3 barridas | 14,350 | 42,231 | **56,581** |
 | Errores de descarga ZTF DR | 0 | 0 | **0** |
-| Variables / dippers ultra-limpias | 44 | 132 | **176** |
-| Binarias anchas tipo Sirio cazadas (`≤ 30″`) | 61 | 152 | **213** |
+| Variables / dippers ultra-limpias | 56 | 132 | **188** |
+| Binarias anchas tipo Sirio cazadas (`≤ 30″`) | 68 | 152 | **220** |
 
 ---
 
@@ -114,3 +114,11 @@ Durante la noche descargamos y auditamos **una por una las 42,231 enanas blancas
 - ![Diagrama CMD y distribución de periodos](../figures/fig2_wd_cmd_and_volume_comparison.png)
 - ![Galería de cataclísmicas recuperadas y descubrimientos nuevos](../figures/fig3_confirmed_discoveries_showcase.png)
 - ![Pruebas forenses de trampas de ZTF DR](../figures/fig4_six_artifact_traps_forensics.png)
+
+---
+
+## Actualización `v1.1`: Higiene de IDs de 64 bits, periodos sin alias y separación señal/campo
+
+- **`brightest_halo_sid` exactos (19 dígitos):** reparadas las `553/553` filas de `gaia_neighbors_30arcsec_clean.csv` mediante **ESA Gaia DR3 TAP** (0 notación científica, 0 sufijos `.0`, 0 auto-emparejamientos).
+- **Periodos sin alias (`refine_periodic_wd_unaliased` y `solve_narrow_eclipser_period`):** barrido Nyquist `samples_per_peak=10, method="fast"` con duelo de alias en 4 submuestras (`zg`, `zr`, mitad 1, mitad 2) para variables periódicas, y solver BLS homoscedástico / plegado `P/k` (`k=2..5`) para eclipsantes estrechas (marcando `INDETERMINATE_SPARSE_DIPS` con `best_period_d = NaN` cuando no existe periodo único de línea base cero).
+- **Columnas desacopladas (`astrophysical_signal_class`, `field_quality_flag`, `period_method`):** preservan la señal fotométrica pre-vecinos junto con el flag exacto de contaminación (p. ej. `ZTF J2212+5347` = `2004624931143291648`: `CONFIRMED_ECLIPSING_WD`, `GAIA_WING_BLEND_6ARC`).

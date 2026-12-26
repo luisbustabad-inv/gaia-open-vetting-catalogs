@@ -1,7 +1,7 @@
-# Color #7 — Gaia DR3 ML Symbiotic Star (`SYST`) Vetting (`v1.0`)
+# Color #7 — Gaia DR3 ML Symbiotic Star (`SYST`) Vetting (`v1.1`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))  
-**Zenodo DOI:** [10.5281/zenodo.25502070](https://doi.org/10.5281/zenodo.25502070) (`v1.0` — **Published**)  
+**Zenodo DOI:** Published `v1.0`: [10.5281/zenodo.25502070](https://doi.org/10.5281/zenodo.25502070) · `v1.1` ready  
 **Licenses:** Code under [MIT](../LICENSE) · Data, reports & figures under **CC-BY 4.0**
 
 ---
@@ -19,7 +19,7 @@ Independently vets **all 302** ZTF-visible (`dec > -28°`) machine-learning **Sy
 | `NON_SYMBIOTIC_SHORT_PERIOD_OR_HOT` | **3** | 1.0% |
 
 - **Ground-truth validation:** `137/137` known symbiotics preserved in `CONFIRMED_OR_STRONG_SYMBIOTIC`; `34/44` (`77.3%`) VSX `LPV/Mira` entries cleanly flagged as Mira/SR contaminants.
-- **Standout unvetted outburst candidate:** `Gaia DR3 4157938533401345920` (`S_TYPE_GIANT`, `1,190` ZTF epochs, `amp_g = 3.03 mag`, `41` outburst nights, classical symbiotic-style eruption near MJD 60500).
+- **External spectroscopic validation (`v1.1`, Merc et al. 2026, MNRAS `10.1093/mnras/stag1344`):** Strong unvetted candidate **`ATO J315.3668+45.9271` (`2163480206474053376`)** was **spectroscopically confirmed as a real symbiotic star**; `PN Sa 3-119` (`4062924712807508736`, confirmed) had only `7` ZTF epochs. `v1.1` also adds `blind_no_prior_bucket`, `variability_trigger_mode`, and `uv_coverage_status` (separating GALEX AIS non-detections from outside-footprint unknowns).
 
 ![Color #7 5-Bucket Breakdown](figures/fig1_syst_5bucket_breakdown.png)
 ![Infrared SED Regimes and GALEX UV Excess](figures/fig2_ir_sed_and_uv_excess.png)

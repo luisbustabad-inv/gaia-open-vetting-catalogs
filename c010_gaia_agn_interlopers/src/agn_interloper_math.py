@@ -112,6 +112,38 @@ def compute_pm_snr(pm: Any, pmra_err: Any, pmdec_err: Any) -> float:
     return float(pm_f / denom)
 
 
+def compute_pm_chi2_2d(
+    pmra: Any,
+    pmdec: Any,
+    pmra_err: Any,
+    pmdec_err: Any,
+    pmra_pmdec_corr: Any = 0.0,
+) -> float:
+    """Compute 2D covariance-aware proper-motion significance ``Q = mu^T C^-1 mu``.
+
+    For 2 degrees of freedom under a bivariate Gaussian null, ``Q >= 11.829`` corresponds
+    to ``p = 0.0027`` (3-sigma equivalent). Missing or degenerate ``|rho| >= 1`` correlation
+    falls back gracefully to ``rho = 0.0`` (diagonal covariance).
+    """
+    ma = _to_finite_float(pmra)
+    md = _to_finite_float(pmdec)
+    ea = _to_finite_float(pmra_err)
+    ed = _to_finite_float(pmdec_err)
+    if not (math.isfinite(ma) and math.isfinite(md) and math.isfinite(ea) and math.isfinite(ed)):
+        return float("nan")
+    if ea <= 0.0 or ed <= 0.0:
+        return float("nan")
+    rho = _to_finite_float(pmra_pmdec_corr)
+    if not math.isfinite(rho) or abs(rho) >= 1.0:
+        rho = 0.0
+    za = ma / ea
+    zd = md / ed
+    denom = 1.0 - rho * rho
+    if denom <= 0.0:
+        return float("nan")
+    return float(max(0.0, (za * za - 2.0 * rho * za * zd + zd * zd) / denom))
+
+
 def compute_abs_mag_g(gmag: Any, parallax_mas: Any) -> float:
     """Compute absolute Gaia G magnitude ``G + 5 log10(parallax_mas) - 10`` (NaN if plx <= 0)."""
     g = _to_finite_float(gmag)

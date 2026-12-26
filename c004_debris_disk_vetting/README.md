@@ -1,7 +1,7 @@
-# Color #4 — Theissen & West (2017) Extreme Mid-IR Excess M-Dwarfs (`v1.0`)
+# Color #4 — Theissen & West (2017) Extreme Mid-IR Excess M-Dwarfs (`v1.1`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))  
-**Zenodo DOI:** [10.5281/zenodo.25482491](https://doi.org/10.5281/zenodo.25482491) (`v1.0` — **Published**)  
+**Zenodo DOI:** Published `v1.0`: [10.5281/zenodo.25482491](https://doi.org/10.5281/zenodo.25482491) · `v1.1` ready  
 **Licenses:** Code under [MIT](../LICENSE) · Data, reports & figures under **CC-BY 4.0**
 
 ---
@@ -12,7 +12,7 @@ Re-vets **all 584** extreme mid-infrared (*W3*, 12 µm) excess M-dwarf candidate
 
 | Final Bucket | Count | % |
 |---|---:|---:|
-| `GOLD_CLEAN_WARM_IR_CANDIDATE` (`144` quiet MS + `40` var/young/binary) | **184** | 31.5% |
+| `GOLD_CLEAN_WARM_IR_CANDIDATE` (`144` quiet MS + `40` var/young/binary; **`89` Tier A**, `95` Tier B) | **184** | 31.5% |
 | `FALSE_POSITIVE_GALAXY_OR_BLEND` | **352** | 60.3% |
 | `FALSE_POSITIVE_OFFSET_W3_UNSEEN_BG` (median offset `3.63″`) | **23** | 3.9% |
 | `FALSE_POSITIVE_W3_VANISHES_OR_ARTIFACT` | **8** | 1.4% |

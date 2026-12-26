@@ -18,10 +18,10 @@ import zipfile
 
 C9_DIR = Path(__file__).resolve().parents[1]
 REL_DIR = C9_DIR / "zenodo_release"
-ZIP_PATH = REL_DIR / "gaia_dr3_100_200pc_wd_eclipse_sweep_v1.0.zip"
+ZIP_PATH = REL_DIR / "gaia_dr3_100_200pc_wd_eclipse_sweep_v1.1.zip"
 MANIFEST_PATH = REL_DIR / "MANIFEST_SHA256.txt"
 REL_README_PATH = REL_DIR / "README.md"
-META_PATH = REL_DIR / "zenodo_metadata_v1.0.json"
+META_PATH = REL_DIR / "zenodo_metadata_v1.1.json"
 SUMMARY_JSON = C9_DIR / "reports" / "color9_phase3_summary.json"
 
 
@@ -67,7 +67,7 @@ def write_release_readme(summary: dict) -> str:
     """Create the concise bilingual README shipped inside the Zenodo archive."""
     bc = summary["final_bucket_counts"]
     return (
-        "# Color #9 — Unclipped ZTF DR Eclipse & Variability Sweep of 42,231 Gaia DR3 White Dwarfs (100–200 pc, v1.0)\n\n"
+        "# Color #9 — Unclipped ZTF DR Eclipse & Variability Sweep of 42,231 Gaia DR3 White Dwarfs (100–200 pc, v1.1)\n\n"
         "**Author:** Bustabad Alonso, Luis (ORCID: 0009-0007-7015-0353)\n"
         "**Licenses:** Code (`src/`, `tests/`) under MIT · Data, report & figures under CC-BY 4.0\n\n"
         "## Contents\n\n"
@@ -76,7 +76,7 @@ def write_release_readme(summary: dict) -> str:
         "- `data/color9_nonquiet_alerts_summary.csv`: Compact summary of all **9,620** raw non-flat alerts and rejection reasons.\n"
         "- `reports/color9_final_report.md`: Bilingual scientific report (English Abstract + plain Spanish).\n"
         "- `figures/fig1–fig4`: 300 dpi classification, CMD, showcase light curves, and forensic trap proofs.\n"
-        "- `src/` & `tests/`: Fully documented, reproducible pipeline and 10 offline unit tests (`pytest`).\n\n"
+        "- `src/` & `tests/`: Fully documented, reproducible pipeline and 11 offline unit tests (`pytest`).\n\n"
         "## Final 5-Bucket Counts (N = 42,231)\n\n"
         f"- `QUIET_OR_INSUFFICIENT_ZTF_WD`: **{bc['QUIET_OR_INSUFFICIENT_ZTF_WD']:,}**\n"
         f"- `FALSE_POSITIVE_OID_BLEND_OR_FAINT_NOISE`: **{bc['FALSE_POSITIVE_OID_BLEND_OR_FAINT_NOISE']:,}**\n"
@@ -122,19 +122,21 @@ def build_metadata(summary: dict) -> dict:
         f"multi-night chi2_trim >= 3.0 eruptive/CV WDs (EF Eri, SW UMa, VY Aqr, FL Psc, V0406 Vir, plus "
         f"uncatalogued 3819282286235442688 and 3451325939703517056), and {bc['CONFIRMED_PERIODIC_VARIABLE_WD']} "
         f"ultra-clean dual-band periodic WDs (measuring missing periods for 3 VSX WD entries plus 2 "
-        f"uncatalogued periodic WDs including P = 0.041108 d = 59.2 min). "
-        f"Español: Auditoría abierta en ZTF DR sin recorte de las {n_tot:,} enanas blancas de Gaia DR3 entre "
-        f"100 y 200 pc (0 errores de descarga; 53.622 combinadas con Color #8 hasta 200 pc). Elimina el 98,6% "
+        f"uncatalogued periodic WDs including P = 0.041108 d = 59.2 min). v1.1 repairs 553/553 exact integer "
+        f"brightest_halo_sid IDs via ESA Gaia DR3 TAP and adds RAYLEIGH_NARROW_CORE_MC narrow-eclipse period solving "
+        f"(resolving ZTF J221226.96+534750.7 / 2004624931143291648 at 0.05833902 d). "
+        f"Español: Auditoría abierta (v1.1) en ZTF DR sin recorte de las {n_tot:,} enanas blancas de Gaia DR3 entre "
+        f"100 y 200 pc (0 errores de descarga; {comb['n_total_wds']:,} combinadas con Color #8 v1.1 hasta 200 pc). Elimina el 98,6% "
         f"de las alertas brutas cazando 6 trampas reales de ZTF (incluido el nuevo filtro de destellos de 1 "
         f"fotograma/asteroides y 152 binarias anchas físicas tipo Sirio) y entrega 132 variables/dippers "
         f"ultra-limpias (100 ausentes en AAVSO VSX)."
     )
     return {
         "metadata": {
-            "title": "Unclipped ZTF DR Eclipse & Variability Sweep of 42,231 Gaia DR3 White Dwarfs (100-200 pc, v1.0)",
+            "title": "Unclipped ZTF DR Eclipse & Variability Sweep of 42,231 Gaia DR3 White Dwarfs (100-200 pc, v1.1)",
             "upload_type": "dataset",
-            "version": "1.0",
-            "publication_date": "2026-12-22",
+            "version": "1.1",
+            "publication_date": "2026-12-26",
             "description": desc,
             "creators": [
                 {
@@ -186,13 +188,13 @@ def main() -> None:
     meta = build_metadata(summary)
     META_PATH.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    items = build_bundle_files() + [(REL_README_PATH, "README.md"), (META_PATH, "zenodo_metadata_v1.0.json")]
-    manifest_lines = []
+    items = build_bundle_files() + [(REL_README_PATH, "README.md"), (META_PATH, "zenodo_metadata_v1.1.json")]
+    manifest_lines = [f"{sha256_file(src)}  {arc}" for src, arc in items]
+    MANIFEST_PATH.write_text("\n".join(manifest_lines) + "\n", encoding="utf-8")
     with zipfile.ZipFile(ZIP_PATH, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for src, arc in items:
             zf.write(src, arcname=arc)
-            manifest_lines.append(f"{sha256_file(src)}  {arc}")
-    MANIFEST_PATH.write_text("\n".join(manifest_lines) + "\n", encoding="utf-8")
+        zf.write(MANIFEST_PATH, arcname="MANIFEST_SHA256.txt")
 
     with zipfile.ZipFile(ZIP_PATH, "r") as zf:
         bad = zf.testzip()

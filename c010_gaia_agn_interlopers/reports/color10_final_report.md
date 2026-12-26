@@ -1,8 +1,14 @@
-# Color #10 — Audit of 2,279 Gaia DR3 Variable AGN Candidates with Apparent Galactic Astrometry (v1.0)
+# Color #10 — Audit of 2,279 Gaia DR3 Variable AGN Candidates with Apparent Galactic Astrometry (v1.1)
 
 **Author:** Bustabad Alonso, Luis (`ORCID: 0009-0007-7015-0353`)  
 **Repository:** `gaia-open-vetting-catalogs` (`c010_gaia_agn_interlopers/`)  
 **Input archives:** Gaia DR3 via NOIRLab Astro Data Lab TAP (`10.1051/0004-6361/202243940`), ZTF DR via SNAD API (`10.1088/1538-3873/aaecbe`), DESI DR1 (`desi_dr1.zpix`), AllWISE, DESI Legacy Survey DR10, Harvard CfA VizieR AAVSO VSX (`B/vsx/vsx`) and GALEX AIS (`II/335/galex_ais`).
+
+## v1.1 Changelog (External Audit Fixes)
+1. **Exact 64-bit string IDs for `desi_targetid` (67 rows) and `ls_id` (982 rows):** Repaired `float64` rounding introduced when nullable ID columns merged with `NaN` rows (e.g., `2534988314843345536` now preserves exact `desi_targetid = 39627791091638583`).
+2. **2D covariance-aware proper-motion significance (`pm_chi2_2d`):** Added `Q = mu^T C^-1 mu` using Gaia DR3 `pmra_pmdec_corr` (fetched for all `2,279/2,279` rows) alongside `passes_pm_chi2_3sig` (`Q >= 11.829`, 2-DoF `p = 0.0027`).
+3. **Clarified `2534988314843345536` redshift & superposition note:** Both Gaia and DESI classify it as a QSO, but `z = 1.5694` (`ZWARN = 0`) is DESI DR1's redshift while Gaia `QSOC` reports `z = 5.4493` (and Gaia `DSC` assigns `whitedwarf`). Added `post_audit_note` leaving open both a featureless `141 pc` DC WD misfit to `redrock` and a rare `0.131"` chance background-QSO alignment pending direct spectrum inspection.
+4. **DESI DR1 benchmark with abstentions & Wilson 95% CIs:** Reports coverage (`11/64 = 17.2%` binary decisions; `40` blended, `13` ambiguous) and Wilson 95% CIs (`81.8%` [52.3%, 94.9%] binary accuracy; `26.3%` end-to-end stellar recall counting abstentions).
 
 ---
 
@@ -16,9 +22,9 @@ Downloading unclipped dual-band ZTF DR light curves yielded **`0` download error
 - **`AMBIGUOUS_OR_INSUFFICIENT_DATA`:** **961** (`42.2%`) — borderline `3σ–5σ` sources without decisive multi-survey proof.
 - **`GENUINE_AGN_OR_QSO_WITH_ASTROMETRIC_NOISE`:** **96** (`4.2%`) — genuine extragalactic AGNs/blazars whose astrometry jitters due to jets, extended host galaxies, or noise (incl. **`MRK 501`** at `pm = 13.17σ, RUWE = 2.94`, **`MRK 421`** at `pm = 5.00σ`, and **`NGC 1275`** at `pm = 4.50σ, RUWE = 1.64`).
 - **`CONFIRMED_GALACTIC_FIELD_OR_PERIODIC_STAR`:** **28** (`1.2%`) — confirmed Galactic field/periodic stars hiding in `vari_agn` (up to `plx = 122.8σ`, `pm = 364.0σ`!).
-- **`CONFIRMED_GALACTIC_EXOTIC_OR_CV_INTERLOPER`:** **13** (`0.6%`; **`12` absent from independent VSX**) — including **`Gaia DR3 2534988314843345536`** (a **`141 pc` cool white dwarf**, `plx = 22.83σ, pm = 135.40σ, RUWE = 1.005, M_G = 13.37`, `863` flat ZTF epochs, **mislabeled as a `z = 1.569` QSO by BOTH Gaia DR3 `vari_agn` AND DESI DR1 `redrock`!**), **`Gaia DR3 3795715384071564288`** (DESI-confirmed white dwarf `BP-RP = 0.03, M_G = 11.44`), dwarf nova **`ASASSN-17px`** (`UGSU`, `4.42 mag` outburst), and uncatalogued short-period **`Gaia DR3 3343402585604738432`** (`P = 0.1640 d`).
+- **`CONFIRMED_GALACTIC_EXOTIC_OR_CV_INTERLOPER`:** **13** (`0.6%`; **`12` absent from independent VSX**) — including **`Gaia DR3 2534988314843345536`** (a **`141 pc` cool white dwarf**, `plx = 22.83σ, pm = 135.40σ, RUWE = 1.005, M_G = 13.37`, `863` flat ZTF epochs; classified as `QSO` by both Gaia `qso_candidates` [`QSOC z = 5.4493`, `DSC = whitedwarf`] and DESI DR1 `redrock` [`z = 1.5694`, `ZWARN = 0`, `sep = 0.131"`, `targetid = 39627791091638583`]), **`Gaia DR3 3795715384071564288`** (DESI-confirmed white dwarf `BP-RP = 0.03, M_G = 11.44`), dwarf nova **`ASASSN-17px`** (`UGSU`, `4.42 mag` outburst), and uncatalogued short-period **`Gaia DR3 3343402585604738432`** (`P = 0.1640 d`).
 
-In a strictly zero-leakage **blind DESI DR1 benchmark** (`N_eval = 64`, `N_decided = 11`), our photometric+astrometric classifier achieved **`81.8%` accuracy**, **`83.3%` star precision (`5/6`; `6/6 = 100%` after verifying WD `2534988314843345536`)**, **`83.3%` star recall**, and **`80.0%` extragalactic precision**.
+In a strictly zero-leakage **blind DESI DR1 benchmark** (`N_eval = 64`: `40` blended, `13` ambiguous, **`N_decided = 11`** [`17.2%` coverage]), our photometric+astrometric classifier achieved **`81.8%` binary accuracy** (Wilson 95% CI `[52.3%, 94.9%]`), **`83.3%` star precision** (`5/6`, Wilson 95% CI `[43.6%, 97.0%]`), **`83.3%` decided star recall** (**`26.3%` [`5/19`] end-to-end recall including abstentions**), and **`80.0%` extragalactic precision**.
 
 ---
 
@@ -28,7 +34,7 @@ En el **Color #6** descubrimos que Gaia DR3 confunde estrellas azules activas (v
 
 Además, durante la auditoría cazamos **dos trampas técnicas muy valiosas**:
 1. **Trampa PostgreSQL `NaN >= 3.0`:** la consulta SQL inicial devolvió `2.503` filas porque **`224` estrellas con datos `NaN` pasan el filtro `>= 3.0` como verdadero en PostgreSQL**. Se limpiaron explícitamente dejando las **`2.279`** genuinas.
-2. **El doble despiste de `Gaia DR3 2534988314843345536`:** una **enana blanca fría a solo `141 pc`** (`plx = 22,8σ`, `pm = 135,4σ`, `RUWE = 1,005`, `M_G = 13,37`, `863` medidas planas en ZTF) aparece clasificada como **cuásar a `z = 1,57`** tanto por **Gaia DR3** como por la tubería automática de **DESI DR1 (`redrock`)**. *(Si se tratara de una alineación casual rarísima de una estrella en primer plano exactamente delante de un cuásar dentro de la fibra de `1,5″` de DESI, una imagen de alta resolución o un nuevo espectro lo aclararía al instante.)*
+2. **El desacuerdo en `Gaia DR3 2534988314843345536`:** una **enana blanca fría a solo `141 pc`** (`plx = 22,8σ`, `pm = 135,4σ`, `RUWE = 1,005`, `M_G = 13,37`, `863` medidas planas en ZTF) aparece clasificada como **cuásar** tanto por **Gaia DR3** (que en `QSOC` da `z = 5,449` mientras `DSC` la clasifica como `whitedwarf`) como por la tubería automática de **DESI DR1 (`redrock`)**, que da **`z = 1,5694`** (`ZWARN = 0`, `sep = 0,131″`, `targetid = 39627791091638583`). Conviene inspeccionar directamente el espectro para distinguir entre un ajuste erróneo de una enana blanca DC sin líneas o una alineación casual de una estrella cercana delante de un cuásar de fondo.
 
 ### Hallazgos clave en cifras
 - **Sin errores de descarga ZTF DR:** `OK = 1.852`, `EMPTY = 651`, **`ERROR = 0`**.
@@ -88,10 +94,11 @@ Además, durante la auditoría cazamos **dos trampas técnicas muy valiosas**:
 ## Validación ciega contra DESI DR1 (`zwarn == 0`, sin `GALAXY` con `z ≤ 0.005`)
 
 - **Evaluadas con espectro real:** **`64`** (`19` `STAR` + `45` `QSO/GALAXY`)
-- **Decididas de forma binaria (sin mezclas ni ambiguas):** **`11`**
-  - `TP_star`: **5** · `FP_star`: **1** (*la única es `2534988314843345536`, WD a `141 pc`!*)
+- **Abstenciones explícitas:** `40` mezcladas (`BLENDED`) + `13` ambiguas (`AMBIGUOUS`)
+- **Decididas de forma binaria:** **`11/64`** (`17.2%` de cobertura)
+  - `TP_star`: **5** · `FP_star`: **1** (*la única es `2534988314843345536`, WD a `141 pc` vs. QSO a `0,131″`!*)
   - `TN_extragal`: **4** · `FN_star_missed`: **1** (`2259097169279930368`, estrella K con `ls_type = REX`)
-  - **Exactitud global:** **`81.8%`** · **Precisión `STAR`:** **`83.3%`** (`6/6 = 100%` tras auditar la WD `2534988314843345536`) · **Exhaustividad `STAR`:** **`83.3%`**
+  - **Exactitud binaria:** **`81.8%`** (IC Wilson 95% `[52.3%, 94.9%]`) · **Precisión `STAR`:** **`83.3%`** (`[43.6%, 97.0%]`) · **Exhaustividad `STAR` (decididas / total con abstenciones):** **`83.3%`** / **`26.3%`** (`5/19`)
 
 ---
 

@@ -140,5 +140,14 @@
     "ASTROMETRIC_OR_VISUAL_MULTIPLE_NO_DISK": 151,
     "NON_YSO_FIELD_OR_GIANT_OR_HIGH_VTAN": 80,
     "IR_BLEND_OR_INSUFFICIENT_DATA": 15
+  },
+  "disk_ir_excess_support_counts": {
+    "W3_ONLY": 8,
+    "DUAL_W2_AND_W3": 2,
+    "W2_ONLY": 1
+  },
+  "disk_w3_association_tier_counts": {
+    "TIER_B_TENTATIVE_W3": 7,
+    "TIER_A_STRICT": 4
   }
 }

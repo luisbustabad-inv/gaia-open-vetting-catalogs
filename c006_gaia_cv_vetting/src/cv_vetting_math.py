@@ -704,3 +704,43 @@ def classify_cv_candidate(rec: dict[str, Any]) -> dict[str, Any]:
         "sub_label": sub_label,
         "final_reason": reason,
     }
+
+
+def classify_cv_v1_1_audit_tags(rec: dict[str, Any]) -> dict[str, str]:
+    """Assign v1.1 transparent entry-route and VSX-label-conflict audit tags."""
+    fb = str(rec.get("final_bucket", "") or "")
+    sl = str(rec.get("sub_label", "") or "")
+    in_rk = _to_bool(rec.get("in_rkcat", False))
+    vsx_grp = str(rec.get("vsx_cv_group", "") or "").strip()
+    vsx_type = str(rec.get("vsx_type", "") or "").strip()
+    z_n = _to_int(rec.get("ztf_n_ep"), default=0)
+
+    if fb == FINAL_CONFIRMED_CV:
+        if sl == "DWARF_NOVA_OUTBURST":
+            route = "PHOTOMETRIC_OUTBURST"
+        elif sl == "STATE_CHANGER_NL_OR_POLAR":
+            route = "PHOTOMETRIC_STATE_CHANGE"
+        elif sl == "SHORT_PERIOD_ECLIPSING_CV":
+            route = "PHOTOMETRIC_SHORT_PERIOD_EB_VALLEY"
+        else:
+            route = "PHOTOMETRIC_CONFIRMED_OTHER"
+    elif fb == FINAL_CANDIDATE_VALLEY:
+        route = "VALLEY_SHORT_PERIOD_OR_FLICKERING"
+    elif fb == FINAL_NON_CV_MS:
+        route = "NON_CV_MS_OR_ROTATOR"
+    elif fb == FINAL_FP_FLAT_OR_EXT:
+        route = "FLAT_OR_EXTENDED_FP"
+    else:
+        route = "INSUFFICIENT_ZTF"
+
+    conflict = ""
+    if (not in_rk) and vsx_grp == "VSX_KNOWN_NON_CV" and z_n >= 30:
+        if vsx_type.upper() == "EA/WD":
+            conflict = "DETACHED_PRE_CV_EA_WD_IN_CONFIRMED_BUCKET"
+        else:
+            conflict = f"VSX_NON_CV_LABEL_IN_DEEP_VALLEY ({vsx_type or 'UNKNOWN'})"
+
+    return {
+        "cv_entry_route": route,
+        "vsx_conflict_note": conflict,
+    }

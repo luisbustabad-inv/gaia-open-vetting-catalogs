@@ -24,8 +24,8 @@ import requests
 
 C9_DIR = Path(__file__).resolve().parents[1]
 REL_DIR = C9_DIR / "zenodo_release"
-DEFAULT_ZIP = REL_DIR / "gaia_dr3_100_200pc_wd_eclipse_sweep_v1.0.zip"
-DEFAULT_META = REL_DIR / "zenodo_metadata_v1.0.json"
+DEFAULT_ZIP = REL_DIR / "gaia_dr3_100_200pc_wd_eclipse_sweep_v1.1.zip"
+DEFAULT_META = REL_DIR / "zenodo_metadata_v1.1.json"
 ZENODO_DEPOSITIONS_URL = "https://zenodo.org/api/deposit/depositions"
 
 
@@ -98,6 +98,7 @@ def main() -> None:
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--new-draft", action="store_true", help="Crea un borrador nuevo.")
     group.add_argument("--draft-id", type=int, help="Actualiza un borrador existente (sin publicar).")
+    group.add_argument("--new-version", type=int, help="Crea o reutiliza un borrador de nueva versión desde un registro publicado.")
     parser.add_argument("--metadata-only", action="store_true", help="Actualiza solo los metadatos.")
     parser.add_argument("--zip", type=Path, default=DEFAULT_ZIP, help="Ruta al archivo ZIP a subir.")
     parser.add_argument("--metadata", type=Path, default=DEFAULT_META, help="Ruta al JSON de metadatos.")
@@ -136,6 +137,26 @@ def main() -> None:
         if r.status_code not in (200, 201):
             raise RuntimeError(f"Error creando borrador ({r.status_code}): {r.text}")
         dep = r.json()
+    elif args.new_version is not None:
+        print(f"Creando/recuperando nueva versión (v1.1) a partir de la publicación {args.new_version}...")
+        r_chk = request_with_retries("GET", f"{ZENODO_DEPOSITIONS_URL}/{args.new_version}", headers=headers_auth)
+        r_chk.raise_for_status()
+        chk = r_chk.json()
+        ld_url = chk.get("links", {}).get("latest_draft")
+        if ld_url:
+            r_ld = request_with_retries("GET", ld_url, headers=headers_auth)
+            if r_ld.status_code == 200 and not r_ld.json().get("submitted"):
+                dep = r_ld.json()
+                print(f"  Borrador v1.1 previo detectado (ID={dep['id']}); reutilizándolo...")
+            else:
+                ld_url = None
+        if not ld_url:
+            rv = request_with_retries("POST", f"{ZENODO_DEPOSITIONS_URL}/{args.new_version}/actions/newversion", headers=headers_auth)
+            rv.raise_for_status()
+            nv_ld = rv.json().get("links", {}).get("latest_draft")
+            r_ld = request_with_retries("GET", nv_ld, headers=headers_auth)
+            r_ld.raise_for_status()
+            dep = r_ld.json()
     else:
         dep_url = f"{ZENODO_DEPOSITIONS_URL}/{args.draft_id}"
         print(f"Obteniendo borrador existente {args.draft_id}...")

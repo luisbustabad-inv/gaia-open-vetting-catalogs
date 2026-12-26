@@ -19,10 +19,10 @@ import zipfile
 
 C10_DIR = Path(__file__).resolve().parents[1]
 REL_DIR = C10_DIR / "zenodo_release"
-ZIP_PATH = REL_DIR / "gaia_dr3_agn_galactic_interlopers_v1.0.zip"
+ZIP_PATH = REL_DIR / "gaia_dr3_agn_galactic_interlopers_v1.1.zip"
 MANIFEST_PATH = REL_DIR / "MANIFEST_SHA256.txt"
 REL_README_PATH = REL_DIR / "README.md"
-META_PATH = REL_DIR / "zenodo_metadata_v1.0.json"
+META_PATH = REL_DIR / "zenodo_metadata_v1.1.json"
 P1_JSON = C10_DIR / "data" / "processed" / "phase1_summary.json"
 P2_JSON = C10_DIR / "reports" / "color10_phase2_summary.json"
 
@@ -95,27 +95,26 @@ def build_metadata(p1: dict, p2: dict) -> dict:
         f"light curves (0 SNAD download errors; 1,498 with >=30 epochs). "
         f"Key findings: 1,177/2,279 (51.6%) have Gaia DR3 blends/halos <=30\"; famous blazars carry bogus "
         f"proper motions (MRK 501 pm=13.2s RUWE=2.94, MRK 421 pm=5.0s, NGC 1275 pm=4.5s); and Gaia DR3 "
-        f"2534988314843345536 (141 pc WD, plx=22.8s, pm=135.4s, M_G=13.37) is mislabeled as a z=1.569 QSO "
-        f"by BOTH Gaia DR3 vari_agn and DESI DR1 redrock! "
+        f"2534988314843345536 (141 pc WD, plx=22.8s, pm=135.4s, M_G=13.37; QSO in both Gaia [QSOC z=5.45, DSC=whitedwarf] "
+        f"and DESI DR1 [z=1.569, sep=0.131 arcsec, targetid=39627791091638583] pending direct spectrum check). "
+        f"v1.1 restores exact integer string IDs for desi_targetid (67 rows) and ls_id (982 rows), adds 2D covariance-aware "
+        f"pm_chi2_2d (Q = mu^T C^-1 mu from Gaia pmra_pmdec_corr), and reports DESI abstentions and Wilson 95% CIs. "
         f"5-bucket counts: {bc['BLENDED_STAR_PLUS_QSO_OR_CROWDED_FIELD']:,} blended/crowded, "
         f"{bc['AMBIGUOUS_OR_INSUFFICIENT_DATA']:,} ambiguous/insufficient, "
         f"{bc['GENUINE_AGN_OR_QSO_WITH_ASTROMETRIC_NOISE']:,} genuine AGN/QSO with astrometric noise, "
         f"{bc['CONFIRMED_GALACTIC_FIELD_OR_PERIODIC_STAR']:,} Galactic field/periodic stars, and "
         f"{bc['CONFIRMED_GALACTIC_EXOTIC_OR_CV_INTERLOPER']:,} exotic/WD/CV interlopers (12 absent from VSX). "
-        f"Blind DESI DR1 benchmark (decided N={bench['n_decided_binary']}): "
-        f"accuracy={100*bench['accuracy_decided']:.1f}%, star precision={100*bench['star_precision_decided']:.1f}%. "
-        f"Español: Auditoría abierta, reproducible y con 16 pruebas unitarias de las {p2['n_total']:,} fuentes "
-        f"del catálogo oficial de AGN variables de Gaia DR3 con paralaje o movimiento propio >=3 sigma "
-        f"(0 errores de descarga en ZTF DR). Limpia 224 filas NaN de PostgreSQL, descubre un 51,6% de mezclas "
-        f"y halos en <=30\", documenta blazares con movimiento propio fantasma (MRK 501, MRK 421, NGC 1275) y "
-        f"detecta la enana blanca a 141 pc 2534988314843345536 etiquetada como cuásar z=1,57 por Gaia y DESI."
+        f"Blind DESI DR1 benchmark ({bench['n_decided_binary']}/{bench['n_desi_eval']} decided binary; "
+        f"{bench.get('n_abstained_blended', 0)} blend, {bench.get('n_abstained_ambiguous', 0)} ambig): "
+        f"accuracy={100*bench['accuracy_decided']:.1f}%, star precision={100*bench['star_precision_decided']:.1f}%, "
+        f"star recall incl. abstentions={100*bench.get('star_recall_incl_abstentions', 0):.1f}%."
     )
     return {
         "metadata": {
-            "title": "Independent Multi-Survey Audit of 2,279 Gaia DR3 Variable AGN Candidates with Apparent Galactic Astrometry (v1.0)",
+            "title": "Independent Multi-Survey Audit of 2,279 Gaia DR3 Variable AGN Candidates with Apparent Galactic Astrometry (v1.1)",
             "upload_type": "dataset",
-            "version": "1.0",
-            "publication_date": "2026-12-22",
+            "version": "1.1",
+            "publication_date": "2026-12-26",
             "description": desc,
             "creators": [{"name": "Bustabad Alonso, Luis", "orcid": "0009-0007-7015-0353"}],
             "access_right": "open",
@@ -158,7 +157,7 @@ def main() -> None:
     bc = p2["final_bucket_counts"]
 
     readme_text = (
-        "# Color #10 — Audit of 2,279 Gaia DR3 Variable AGN Astrometric Interlopers (v1.0)\n\n"
+        "# Color #10 — Audit of 2,279 Gaia DR3 Variable AGN Astrometric Interlopers (v1.1)\n\n"
         "**Author:** Bustabad Alonso, Luis (ORCID: 0009-0007-7015-0353)\n"
         "**Licenses:** Code (`src/`, `tests/`) under MIT · Data, report & figures under CC-BY 4.0\n\n"
         "## 5-Bucket Counts (N = 2,279)\n\n"
@@ -173,18 +172,19 @@ def main() -> None:
 
     members = build_bundle_files() + [
         (REL_README_PATH, "README.md"),
-        (META_PATH, "zenodo_metadata_v1.0.json"),
+        (META_PATH, "zenodo_metadata_v1.1.json"),
     ]
     for src, _ in members:
         if src.suffix in (".md", ".json"):
             audit_packaged_text(src)
 
+    manifest_lines = [f"{sha256_file(src)}  {arc}" for src, arc in members]
+    MANIFEST_PATH.write_text("\n".join(manifest_lines) + "\n", encoding="utf-8")
+
     with zipfile.ZipFile(ZIP_PATH, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for src, arc in members:
             zf.write(src, arcname=arc)
-
-    manifest_lines = [f"{sha256_file(src)}  {arc}" for src, arc in members]
-    MANIFEST_PATH.write_text("\n".join(manifest_lines) + "\n", encoding="utf-8")
+        zf.write(MANIFEST_PATH, arcname="MANIFEST_SHA256.txt")
 
     size_mb = ZIP_PATH.stat().st_size / (1024 * 1024)
     print(f"Release ZIP built OK: {ZIP_PATH.name} ({size_mb:.2f} MB, {len(members)} files, md5={md5_file(ZIP_PATH)})")

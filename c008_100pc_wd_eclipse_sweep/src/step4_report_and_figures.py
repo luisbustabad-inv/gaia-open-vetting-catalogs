@@ -45,7 +45,8 @@ REP_DIR = C8_DIR / "reports"
 MASTER_CSV = PROC_DIR / "color8_100pc_wd_master.csv"
 CONF_CSV = PROC_DIR / "color8_confirmed_variables_and_eclipsers.csv"
 SUMMARY_JSON = REP_DIR / "color8_phase3_summary.json"
-SAMPLE_CSV = PROC_DIR / "wd_100pc_sample_11391.csv"
+SAMPLE_CSV = PROC_DIR / "wd_100pc_sample_14350.csv"
+SAMPLE_V10_CSV = PROC_DIR / "wd_100pc_sample_11391.csv"
 REPORT_MD = REP_DIR / "color8_final_report.md"
 
 
@@ -57,7 +58,7 @@ def _load_aligned_ztf(sid: int, ra: float, dec: float, pmra: float, pmdec: float
 
 
 def make_fig1(df_m: pd.DataFrame, summary: dict[str, Any]) -> None:
-    """Plot final 5-bucket classification of 11,391 WDs and 1,619-alert anti-artifact funnel."""
+    """Plot final 5-bucket classification of all 100 pc WDs and raw-alert anti-artifact funnel."""
     fig, (ax0, ax1) = plt.subplots(
         1, 2, figsize=(13.6, 5.6),
         gridspec_kw={"width_ratios": [1.0, 1.28], "wspace": 0.62},
@@ -81,14 +82,16 @@ def make_fig1(df_m: pd.DataFrame, summary: dict[str, Any]) -> None:
     ax0.set_yticks(y)
     ax0.set_yticklabels(labels, fontsize=9.5)
     ax0.set_xlabel("Number of 100 pc White Dwarfs (log scale)", fontsize=10)
-    ax0.set_title("(a) Final 5-Bucket Classification\n(N = 11,391 ZTF-visible WDs)", fontsize=11, fontweight="bold")
+    ax0.set_title(f"(a) Final 5-Bucket Classification\n(N = {len(df_m):,} ZTF-visible WDs)", fontsize=11, fontweight="bold")
     ax0.grid(axis="x", linestyle="--", alpha=0.35)
     for b, v in zip(bars, vals):
         pct = 100.0 * v / len(df_m)
         ax0.text(v * 1.18, b.get_y() + b.get_height() / 2, f"{v:,} ({pct:.2f}%)", va="center", fontsize=8.8, fontweight="bold")
 
-    # Panel (b): Complete triage breakdown of the 1,619 raw non-flat alerts (5 artifact traps!).
+    # Panel (b): Complete triage breakdown of raw non-flat alerts (5 artifact traps!).
     rc = summary["final_reason_counts_1619"]
+    n_nf = int(summary["n_raw_non_flat"])
+    fp_n = int(summary["final_bucket_counts"].get(FINAL_FP_OID_OR_NOISE, 0))
     sirius_n = int(summary["n_sirius_wide_binaries_killed"])
     r_items = [
         ("SINGLE_BAND_ARTIFACT", "Single-band glitch / disagreement", "#d62728"),
@@ -110,14 +113,14 @@ def make_fig1(df_m: pd.DataFrame, summary: dict[str, Any]) -> None:
     ax1.set_xlim(0, max(r_vals) * 1.28)
     ax1.set_yticks(yr)
     ax1.set_yticklabels(r_labels, fontsize=8.8)
-    ax1.set_xlabel("Count out of 1,619 Raw Non-Flat Alerts", fontsize=10)
-    ax1.set_title("(b) Anti-Artifact Triage Funnel\n(1,575 / 1,619 = 97.3% rejected)", fontsize=11, fontweight="bold")
+    ax1.set_xlabel(f"Count out of {n_nf:,} Raw Non-Flat Alerts", fontsize=10)
+    ax1.set_title(f"(b) Anti-Artifact Triage Funnel\n({fp_n:,} / {n_nf:,} = {100.0 * fp_n / n_nf:.1f}% rejected)", fontsize=11, fontweight="bold")
     ax1.grid(axis="x", linestyle="--", alpha=0.35)
     for b, v in zip(rbars, r_vals):
         ax1.text(v + 8, b.get_y() + b.get_height() / 2, f"{v}", va="center", fontsize=8.5, fontweight="bold")
 
     fig.subplots_adjust(left=0.14, right=0.97, top=0.86, bottom=0.13)
-    fig.suptitle("Color #8 — 100 pc Gaia DR3 White Dwarf ZTF Eclipse & Variability Sweep (v1.0)", fontsize=12.5, fontweight="bold", y=0.97)
+    fig.suptitle("Color #8 — 100 pc Gaia DR3 White Dwarf ZTF Eclipse & Variability Sweep (v1.1)", fontsize=12.5, fontweight="bold", y=0.97)
     out = FIG_DIR / "fig1_100pc_wd_5bucket_breakdown.png"
     fig.savefig(out, dpi=300)
     plt.close(fig)
@@ -128,8 +131,8 @@ def make_fig2(df_m: pd.DataFrame) -> None:
     """Plot the 100 pc WD color-magnitude diagram and period distribution of clean variables."""
     fig, (ax0, ax1) = plt.subplots(1, 2, figsize=(12.6, 5.4), gridspec_kw={"wspace": 0.28})
 
-    # Panel (a): CMD of all 11,391 WDs with the 44 clean variables overlaid.
-    ax0.scatter(df_m["bp_rp"], df_m["M_G"], s=2.2, color="#bdbdbd", alpha=0.45, rasterized=True, label="All 100 pc WDs (N=11,391)")
+    # Panel (a): CMD of all 100 pc WDs with clean variables overlaid.
+    ax0.scatter(df_m["bp_rp"], df_m["M_G"], s=2.2, color="#bdbdbd", alpha=0.45, rasterized=True, label=f"All 100 pc WDs (N={len(df_m):,})")
     dip = df_m[df_m["final_bucket"] == FINAL_ECLIPSING_OR_DIPPER]
     per = df_m[df_m["final_bucket"] == FINAL_PERIODIC_WD]
     eru = df_m[df_m["final_bucket"] == FINAL_ERUPTIVE_OR_IRREG_WD]
@@ -375,7 +378,9 @@ def write_report_clean(df_m: pd.DataFrame, summary: dict[str, Any], bc: dict[str
             f"`{bp_str}` | {ray_str} | {vname} |"
         )
 
-    md = f"""# Color #8 — Unclipped ZTF DR Eclipse & Variability Sweep of 11,391 Nearby (d ≤ 100 pc) Gaia DR3 White Dwarfs (v1.0)
+    n_ge40 = int((df_m["ztf_n_total"] >= 40).sum()) if "ztf_n_total" in df_m.columns else (n_tot - int(raw_c["INSUFFICIENT_ZTF"]))
+    n_uncat_per = int((per_df["vsx_origin"] == "NOT_IN_VSX").sum()) if "vsx_origin" in per_df.columns else 3
+    md = f"""# Color #8 — Unclipped ZTF DR Eclipse & Variability Sweep of {n_tot:,} Nearby (d ≤ 100 pc) Gaia DR3 White Dwarfs (v1.1)
 
 **Author:** Bustabad Alonso, Luis (`ORCID: 0009-0007-7015-0353`)  
 **Repository:** `gaia-open-vetting-catalogs` (`c008_100pc_wd_eclipse_sweep/`)  
@@ -385,9 +390,9 @@ def write_report_clean(df_m: pd.DataFrame, summary: dict[str, Any], bc: dict[str
 
 ## English Abstract
 
-We present an independent, reproducible, unit-tested open-data time-domain audit of **all {n_tot:,} ZTF-visible** (`dec > -28°`, `13.0 ≤ G ≤ 20.5`) nearby (`d ≤ 100 pc`) **Gaia DR3 white dwarfs**. Downloading unclipped dual-band (`zg`/`zr`, `catflags == 0`) ZTF DR light curves yielded **0 download errors** across all `{n_tot:,}` sources (`10,143` with ≥40 epochs). An initial unclipped Rayleigh dip-coherence, two-stage physical-day `BoxLeastSquares`, and non-aliased Lomb–Scargle sweep flagged **{n_nf:,} raw non-flat candidates**. Strict Phase 3 anti-artifact auditing eliminated **{fp_n:,} / {n_nf:,} ({100.0 * fp_n / n_nf:.1f}%)** false positives across **five distinct ZTF systematic traps**: (1) single-band glitches or band disagreements (`{rc['SINGLE_BAND_ARTIFACT']}`), (2) faint Gaussian noise below 5σ (`{rc['FAINT_NOISE_NOT_5SIG']}`), (3) low-significance residuals (`{rc['LOW_SIGNIFICANCE_RESIDUAL']}`), (4) **heteroscedastic limiting-magnitude bias** where upward spikes shrink `magerr` at `G ≥ 19` (`{rc['HETEROSCEDASTIC_LIMIT_BIAS']}`), (5) **Gaia DR3 PSF blends and Sirius-like bright-star halo glare out to 30″** (`{rc['GAIA_NEIGHBOR_BLEND_2P5ARC']}` within `2.5″`, `{rc['GAIA_WING_BLEND_6ARC']}` within `2.5″–6″`, and `{rc['BRIGHT_STAR_HALO_GLARE_30ARC']}` within `6″–30″`, of which **`{n_sirius}`** are physical wide binaries sharing the WD's parallax!), plus `{rc['LOW_R2_OR_ALIAS_RESIDUAL']}` low-`R²`/alias residuals and `{rc['OID_ZERO_POINT_OFFSET']}` multi-OID zero-point offsets.
+We present an independent, reproducible, unit-tested open-data time-domain audit of **all {n_tot:,} ZTF-visible** (`dec > -28°`, `13.0 ≤ G ≤ 20.5`) nearby (`d ≤ 100 pc`) **Gaia DR3 white dwarfs**. Downloading unclipped dual-band (`zg`/`zr`, `catflags == 0`) ZTF DR light curves yielded **0 download errors** across all `{n_tot:,}` sources (`{n_ge40:,}` with ≥40 epochs). An initial unclipped Rayleigh dip-coherence, two-stage physical-day `BoxLeastSquares`, and non-aliased Lomb–Scargle sweep flagged **{n_nf:,} raw non-flat candidates**. Strict Phase 3 anti-artifact auditing eliminated **{fp_n:,} / {n_nf:,} ({100.0 * fp_n / n_nf:.1f}%)** false positives across **five distinct ZTF systematic traps**: (1) single-band glitches or band disagreements (`{rc['SINGLE_BAND_ARTIFACT']}`), (2) faint Gaussian noise below 5σ (`{rc['FAINT_NOISE_NOT_5SIG']}`), (3) low-significance residuals (`{rc['LOW_SIGNIFICANCE_RESIDUAL']}`), (4) **heteroscedastic limiting-magnitude bias** where upward spikes shrink `magerr` at `G ≥ 19` (`{rc['HETEROSCEDASTIC_LIMIT_BIAS']}`), (5) **Gaia DR3 PSF blends and Sirius-like bright-star halo glare out to 30″** (`{rc['GAIA_NEIGHBOR_BLEND_2P5ARC']}` within `2.5″`, `{rc['GAIA_WING_BLEND_6ARC']}` within `2.5″–6″`, and `{rc['BRIGHT_STAR_HALO_GLARE_30ARC']}` within `6″–30″`, of which **`{n_sirius}`** are physical wide binaries sharing the WD's parallax!), plus `{rc['LOW_R2_OR_ALIAS_RESIDUAL']}` low-`R²`/alias residuals and `{rc['OID_ZERO_POINT_OFFSET']}` multi-OID zero-point offsets.
 
-The resulting ultra-pure census isolates **`{n_conf}` clean active/variable 100 pc white dwarfs (`{100.0 * n_conf / n_tot:.2f}%`)**: **`{per_n}`** confirmed periodic WDs (including exact recoveries of `GH Leo`, `BV Cet`, `MS Peg`, and `Gaia DR3 2951380789991336192`, plus `3` uncatalogued periodic WDs and a newly measured period for `Gaia DR3 3984115430179696128`), **`{eru_n}`** high-`χ²ᵣ ≥ 3.0` eruptive/flaring/CV WDs (recovering novalike `NSV 25966` and highlighting unvetted `2.32 mag` outburst candidate `Gaia DR3 5135133886317601280`), and **`{ecl_n}`** isolated dual-band 5σ deep-dipper candidates — while honestly reporting **`0`** unblended razor-sharp periodic deep eclipsing binaries (`mc_fap < 0.02`) inside 100 pc in ZTF DR.
+The resulting ultra-pure census isolates **`{n_conf}` clean active/variable 100 pc white dwarfs (`{100.0 * n_conf / n_tot:.2f}%`)**: **`{per_n}`** confirmed periodic WDs (including exact recoveries of `GH Leo`, `BV Cet`, `MS Peg`, and `Gaia DR3 2951380789991336192`, `ZTF J014635.73+491443.0` (`EW:`, half-period `0.085737 d` vs. `0.1715 d`), newly measured periods for `Gaia DR3 3984115430179696128` (`0.186039 d`) and `Gaia DR3 3857118439852847744` (`1.051746 d`), plus `{n_uncat_per}` uncatalogued periodic WDs), **`{eru_n}`** high-`χ²ᵣ ≥ 3.0` eruptive/flaring/CV WDs (recovering novalike `NSV 25966` and highlighting unvetted `2.32 mag` outburst candidate `Gaia DR3 5135133886317601280`), and **`{ecl_n}`** isolated dual-band 5σ deep-dipper candidates — while honestly reporting **`0`** unblended razor-sharp periodic deep eclipsing binaries (`mc_fap < 0.02`) inside 100 pc in ZTF DR.
 
 ---
 
@@ -435,7 +440,7 @@ La primera pasada automática encontró **`{n_nf:,}` enanas blancas «raras»** 
 |---|---:|---:|---:|---|---:|---:|---|---|---:|
 {chr(10).join(per_rows)}
 
-- **Validación cruzada impecable:** recuperamos `GH Leo` (`0.141659 d` vs. `0.1417 d` en VSX), `Gaia DR3 2951380789991336192` (`0.185960 d` vs. `0.1860 d` en VSX), `BV Cet` (`ZZ`), `MS Peg` (`R`), medimos el periodo que faltaba en VSX para `Gaia DR3 3984115430179696128` (`0.135539 d`), e identificamos **3 periódicas ausentes en VSX** (`2940050734981714432`, `1534384148897669248` a `36.1 pc` y `3007183101043508608`).
+- **Validación cruzada impecable:** recuperamos `GH Leo` (`0.141654 d` vs. `0.1417 d` en VSX), `Gaia DR3 2951380789991336192` (`0.185960 d` vs. `0.1860 d` en VSX), `BV Cet` (`ZZ`), `MS Peg` (`R`, `0.173667 d` vs. `0.1737 d` en VSX — corregido desde alias en `v1.1`), `ZTF J014635.73+491443.0` (`EW:`, `0.085737 d` = mitad de `0.1715 d`), medimos los periodos que faltaban en VSX para `Gaia DR3 3984115430179696128` (`0.186039 d`) y `Gaia DR3 3857118439852847744` (`1.051746 d`), e identificamos **{n_uncat_per} periódicas ausentes en VSX** (`2940050734981714432`, `1534384148897669248` a `36.1 pc` y `3007183101043508608`).
 - **Acierto anti-contaminación:** `6888046005595865472` parecía una enana blanca de 61 minutos, pero nuestro cruce de vecinos `≤2.5″` demostró que está mezclada con `Gaia DR3 6888046005594685312` (`DSCT|GDOR|SXPHE`, `P = 0.0407 d`).
 
 ### 2. Eruptivas / variables cataclísmicas / con fulguraciones (`χ²ᵣ ≥ 3.0`, `N = {eru_n}`)
@@ -453,7 +458,7 @@ La primera pasada automática encontró **`{n_nf:,}` enanas blancas «raras»** 
 {chr(10).join(dip_rows)}
 
 ### Nota honesta sobre el resultado nulo de eclipses ultra-nítidos en 100 pc
-Tras eliminar las 5 trampas anteriores, **ninguna enana blanca aislada de nuestra muestra de `11,391` estrellas dentro de `100 pc` pasó el umbral estricto de eclipse periódico ultra-nítido (`mc_fap < 0.02`) en ZTF DR**. Esto es físicamente coherente: los eclipses profundos y estrechos entre dos enanas blancas (o WD+BD) son intrínsecamente raros (la mayoría de los sistemas famosos como `ZTF J1539+5027` están a `~1–3 kpc`, no a `100 pc`), y la cadencia de ZTF DR puede perder eclipses de solo `3–10 minutos` si no coinciden al menos `4` noches. Las **`26` candidatas `DEEP_DIPPER`** son precisamente la lista limpia y priorizada para seguimiento rápido.
+Tras eliminar las 5 trampas anteriores, **ninguna enana blanca aislada de nuestra muestra de `{n_tot:,}` estrellas dentro de `100 pc` pasó el umbral estricto de eclipse periódico ultra-nítido (`mc_fap < 0.02`) en ZTF DR**. Esto es físicamente coherente: los eclipses profundos y estrechos entre dos enanas blancas (o WD+BD) son intrínsecamente raros (la mayoría de los sistemas famosos como `ZTF J1539+5027` están a `~1–3 kpc`, no a `100 pc`), y la cadencia de ZTF DR puede perder eclipses de solo `3–10 minutos` si no coinciden al menos `4` noches. Las **`{ecl_n}` candidatas `DEEP_DIPPER`** son precisamente la lista limpia y priorizada para seguimiento rápido.
 
 ---
 
@@ -469,11 +474,11 @@ Tras eliminar las 5 trampas anteriores, **ninguna enana blanca aislada de nuestr
 
 - Pruebas unitarias sin conexión: `pytest c008_100pc_wd_eclipse_sweep/tests -q` (**14 pruebas**).
 - Pipeline completo:
-  1. `src/step1_build_sample.py` (muestra Gaia DR3 `N = 11,391`)
+  1. `src/step1_build_sample.py` (muestra Gaia DR3 `N = {n_tot:,}`)
   2. `src/step2_overnight_sweep.py` (descarga ZTF DR sin recorte + barrido Rayleigh/BLS/LS)
   3. `src/step3_anti_artifact_vetting.py` (alineación por `oid`, filtro `5σ`, cota de error en reposo, `χ²ᵣ ≥ 3.0`, vecinos/halos Gaia DR3 `≤30″` y cruce AAVSO VSX)
   4. `src/step4_report_and_figures.py` (4 figuras y este informe)
-  5. `src/step5_build_zenodo_release.py` (paquete `v1.0` verificado con SHA-256)
+  5. `src/step5_build_zenodo_release.py` (paquete `v1.1` verificado con SHA-256)
 """
     REPORT_MD.write_text(md, encoding="utf-8")
     print(f"  Saved {REPORT_MD.name}")

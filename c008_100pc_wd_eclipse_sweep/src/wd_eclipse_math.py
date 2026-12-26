@@ -756,6 +756,124 @@ def _fit_sinusoid_metrics(
     return r2, amp_pp
 
 
+def refine_periodic_wd_unaliased(
+    t: np.ndarray,
+    y_rel: np.ndarray,
+    dy: np.ndarray,
+    fc: np.ndarray | None = None,
+    p_min: float = 0.04,
+    p_max: float = 10.0,
+    samples_per_peak: int = 10,
+) -> dict[str, Any]:
+    """Run a Nyquist-resolved fast Lomb-Scargle + 4-subsample diurnal/sidereal alias duel."""
+    t = np.asarray(t, dtype=np.float64)
+    y_rel = np.asarray(y_rel, dtype=np.float64)
+    dy = np.maximum(np.asarray(dy, dtype=np.float64), 1e-4)
+    empty = {
+        "best_period_d": float("nan"),
+        "best_power": float("nan"),
+        "best_r2": float("nan"),
+        "best_amp_pp": float("nan"),
+        "best_fap": float("nan"),
+        "n_subsamples": 0,
+        "coarse_period_d": float("nan"),
+    }
+    if len(t) < 20 or float(np.ptp(t)) < 5.0:
+        return empty
+
+    f_min = 1.0 / float(p_max)
+    f_max = 1.0 / float(p_min)
+    ls = LombScargle(t, y_rel, dy)
+    freqs, powers = ls.autopower(
+        minimum_frequency=f_min,
+        maximum_frequency=f_max,
+        samples_per_peak=int(samples_per_peak),
+        method="fast",
+    )
+    freqs = np.asarray(freqs, dtype=np.float64)
+    powers = np.asarray(powers, dtype=np.float64)
+    notch = np.zeros(len(freqs), dtype=bool)
+    for k in range(1, 7):
+        notch |= (np.abs(freqs - float(k)) < 0.015)
+        notch |= (np.abs(freqs - float(k) * SIDEREAL_FREQ_INV_DAY) < 0.015)
+    valid = np.isfinite(powers) & (~notch)
+    if not np.any(valid):
+        return empty
+
+    idx0 = int(np.argmax(np.where(valid, powers, -np.inf)))
+    f0 = float(freqs[idx0])
+    coarse_p = 1.0 / f0
+
+    cand_fs: list[float] = [f0]
+    for k in (1.0, 2.0):
+        for delta in (k, k * SIDEREAL_FREQ_INV_DAY):
+            for f_alt in (f0 + delta, abs(f0 - delta)):
+                if f_min <= f_alt <= f_max:
+                    if not any(abs(f_alt - float(m)) < 0.015 or abs(f_alt - float(m) * SIDEREAL_FREQ_INV_DAY) < 0.015 for m in range(1, 7)):
+                        cand_fs.append(float(f_alt))
+    uniq_fs: list[float] = []
+    for fa in cand_fs:
+        if all(abs(fa - fu) > 0.002 for fu in uniq_fs):
+            uniq_fs.append(fa)
+
+    baseline = float(np.ptp(t))
+    refined_fs: list[float] = []
+    for fa in uniq_fs:
+        lo = max(f_min, fa - 3.0 / baseline)
+        hi = min(f_max, fa + 3.0 / baseline)
+        f_loc = np.linspace(lo, hi, 201)
+        p_loc = ls.power(f_loc)
+        refined_fs.append(float(f_loc[int(np.argmax(p_loc))]))
+
+    subsamples: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
+    if fc is not None:
+        fc_arr = np.asarray(fc).astype(str)
+        for band in ("zg", "zr"):
+            mb = fc_arr == band
+            if int(np.sum(mb)) >= 20:
+                subsamples.append((t[mb], y_rel[mb], dy[mb]))
+    t_mid = float(np.median(t))
+    m1 = t <= t_mid
+    m2 = t > t_mid
+    if int(np.sum(m1)) >= 20:
+        subsamples.append((t[m1], y_rel[m1], dy[m1]))
+    if int(np.sum(m2)) >= 20:
+        subsamples.append((t[m2], y_rel[m2], dy[m2]))
+
+    best_score = -np.inf
+    best_f = refined_fs[0]
+    for fa in refined_fs:
+        p_a = 1.0 / fa
+        r2_all, _ = _fit_sinusoid_metrics(t, y_rel, dy, p_a)
+        sub_r2s: list[float] = []
+        for ts, ys, ds in subsamples:
+            rs, _ = _fit_sinusoid_metrics(ts, ys, ds, p_a)
+            if np.isfinite(rs):
+                sub_r2s.append(rs)
+        score = (0.5 * r2_all + 0.5 * float(np.median(sub_r2s))) if (np.isfinite(r2_all) and sub_r2s) else (r2_all if np.isfinite(r2_all) else -1.0)
+        if score > best_score:
+            best_score = score
+            best_f = fa
+
+    best_p = 1.0 / best_f
+    best_pow = float(ls.power(best_f))
+    best_r2, best_amp_pp = _fit_sinusoid_metrics(t, y_rel, dy, best_p)
+    try:
+        best_fap = float(ls.false_alarm_probability(best_pow, method="baluev", maximum_frequency=f_max, minimum_frequency=f_min))
+    except Exception:
+        best_fap = float("nan")
+
+    return {
+        "best_period_d": float(best_p),
+        "best_power": float(best_pow),
+        "best_r2": float(best_r2),
+        "best_amp_pp": float(best_amp_pp),
+        "best_fap": float(best_fap),
+        "n_subsamples": len(subsamples),
+        "coarse_period_d": float(coarse_p),
+    }
+
+
 def _periods_agree(p1: float, p2: float, tol: float = 0.02) -> bool:
     """Return True if two periods match at 1x, 2x, 0.5x, or a 1/2-day solar/sidereal beat alias."""
     if not (np.isfinite(p1) and np.isfinite(p2) and p1 > 0.0 and p2 > 0.0):
@@ -1032,34 +1150,34 @@ def audit_wd_per_oid(
                 }
             )
 
-    # Stage 2: Non-aliased Lomb-Scargle (0.04-10.0 d) with diurnal alias guard up to 8 c/d.
-    f_ls = np.linspace(1.0 / 10.0, 1.0 / 0.04, 15000, dtype=np.float64)
-    m_ls = ~is_diurnal_alias(f_ls)
-    f_ls_clean = f_ls[m_ls]
-    ls = LombScargle(t, y_rel, dy)
-    pw_ls = ls.power(f_ls_clean)
-    idx_ls = int(np.argmax(pw_ls))
-    best_ls_pow = float(pw_ls[idx_ls])
-    best_ls_p = float(1.0 / f_ls_clean[idx_ls])
-    try:
-        ls_fap = float(ls.false_alarm_probability(best_ls_pow, method="baluev"))
-    except Exception:
-        ls_fap = float("nan")
-    ls_r2, ls_amp_pp = _fit_sinusoid_metrics(t, y_rel, dy, best_ls_p)
+    # Stage 2: Nyquist-resolved fast Lomb-Scargle (0.04-10.0 d) + 4-subsample solar/sidereal alias duel.
+    ls_ref = refine_periodic_wd_unaliased(t, y_rel, dy, fc, p_min=0.04, p_max=10.0, samples_per_peak=10)
+    best_ls_p = float(ls_ref["best_period_d"])
+    best_ls_pow = float(ls_ref["best_power"])
+    ls_fap = float(ls_ref["best_fap"])
+    ls_r2 = float(ls_ref["best_r2"])
+    ls_amp_pp = float(ls_ref["best_amp_pp"])
 
-    # Per-band independent period check to catch single-band artifacts.
+    # Per-band independent period check to catch single-band artifacts (uses fast Nyquist grid).
+    f_min_ls, f_max_ls = 1.0 / 10.0, 1.0 / 0.04
     p_g = float("nan")
     p_r = float("nan")
     if n_g >= 30:
         mg = fc == "zg"
-        ls_g = LombScargle(t[mg], y_rel[mg], dy[mg])
-        pw_g = ls_g.power(f_ls_clean)
-        p_g = float(1.0 / f_ls_clean[int(np.argmax(pw_g))])
+        fg, pg = LombScargle(t[mg], y_rel[mg], dy[mg]).autopower(
+            minimum_frequency=f_min_ls, maximum_frequency=f_max_ls, samples_per_peak=5, method="fast"
+        )
+        ok_g = ~is_diurnal_alias(fg)
+        if np.any(ok_g):
+            p_g = float(1.0 / fg[ok_g][int(np.argmax(pg[ok_g]))])
     if n_r >= 30:
         mr = fc == "zr"
-        ls_r = LombScargle(t[mr], y_rel[mr], dy[mr])
-        pw_r = ls_r.power(f_ls_clean)
-        p_r = float(1.0 / f_ls_clean[int(np.argmax(pw_r))])
+        fr, pr = LombScargle(t[mr], y_rel[mr], dy[mr]).autopower(
+            minimum_frequency=f_min_ls, maximum_frequency=f_max_ls, samples_per_peak=5, method="fast"
+        )
+        ok_r = ~is_diurnal_alias(fr)
+        if np.any(ok_r):
+            p_r = float(1.0 / fr[ok_r][int(np.argmax(pr[ok_r]))])
     band_agree = _periods_agree(p_g, p_r, tol=0.02) if both_bands_rich else True
 
     out.update(

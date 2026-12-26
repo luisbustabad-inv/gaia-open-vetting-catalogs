@@ -51,6 +51,8 @@ from c004_debris_disk_vetting.src.debris_vetting_math import (
     WISE_W3_EPOCH_MJD,
     angular_separation_arcsec,
     classify_phase2_final,
+    classify_w3_quality_tier,
+    clean_int_id_str,
     compute_neowise_variability_metrics,
     compute_ztf_variability_metrics,
     measure_w3_centroid_from_array,
@@ -499,10 +501,24 @@ def main() -> None:
     # Final Phase 2 classification on TW17 and Upper Sco controls
     final_cls = pd.DataFrame([classify_phase2_final(rec) for rec in tw.to_dict(orient="records")])
     tw = pd.concat([tw.reset_index(drop=True), final_cls.reset_index(drop=True)], axis=1)
+    tw["w3_quality_tier"] = [
+        classify_w3_quality_tier(fb, snr, off)
+        for fb, snr, off in zip(tw["final_bucket"], tw["w3_img_snr"], tw["w3_offset_arcsec"])
+    ]
+    for _id_col in ("source_id", "ls_objid", "objID"):
+        if _id_col in tw.columns:
+            tw[_id_col] = tw[_id_col].map(clean_int_id_str)
     assert len(tw) == 584 and tw["recno"].nunique() == 584 and tw["final_bucket"].notna().all()
 
     ctrl_cls = pd.DataFrame([classify_phase2_final(rec) for rec in ctrl_df.to_dict(orient="records")])
     ctrl_df = pd.concat([ctrl_df.reset_index(drop=True), ctrl_cls.reset_index(drop=True)], axis=1)
+    ctrl_df["w3_quality_tier"] = [
+        classify_w3_quality_tier(fb, snr, off)
+        for fb, snr, off in zip(ctrl_df["final_bucket"], ctrl_df["w3_img_snr"], ctrl_df["w3_offset_arcsec"])
+    ]
+    for _id_col in ("source_id", "ls_objid", "objID"):
+        if _id_col in ctrl_df.columns:
+            ctrl_df[_id_col] = ctrl_df[_id_col].map(clean_int_id_str)
 
     # 5. Select & download optical cutouts for fig4 gallery (4 GOLD + 4 OFFSET_BG + 4 GALAXY_BLEND)
     print("\n[Step 5/5] Selecting and downloading optical cutouts for visual proof gallery...")

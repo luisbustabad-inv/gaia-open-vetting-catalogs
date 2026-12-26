@@ -457,6 +457,18 @@ Revisamos **las 302 una por una** con **ZTF DR** (sin recortar estallidos, **`0`
 - La mayoría de las estrellas simbióticas habitan el **plano galáctico**, lo que explica la baja cobertura de **GALEX UV** (`23/302`) y **DESI Legacy Survey** (`21/302`) y el alto porcentaje de vecinos cercanos en Gaia (`116/302 = 38.4%`).
 - Las **`28`** estrellas más brillantes (`G < 12.2`) saturan en ZTF DR; su clasificación se apoya en los catálogos de referencia, el IR y NEOWISE-R.
 - Ningún análisis fotométrico sustituye un **espectro óptico** (líneas de emisión Hα, He II λ4686 o O VI λ6825/7082) para confirmar definitivamente una nueva estrella simbiótica.
+
+---
+
+## 6. Actualización `v1.1`: Benchmark ciego sin previos, cobertura `GALEX` y confirmación de *Merc et al. (2026)*
+
+- **Benchmark verdaderamente ciego sobre las `137` simbióticas de referencia (`blind_no_prior_bucket`, con `Akras19=False`, `BMM00=False`, `VSX=NOT_IN_VSX`):**
+  - `CONFIRMED_OR_STRONG_SYMBIOTIC`: **`{gt.get('known_syst_blind_strong_n', 48)}/137`**
+  - `CANDIDATE_SYMBIOTIC_NEEDS_SPECTRA`: **`{gt.get('known_syst_blind_no_prior_counts', {}).get(FINAL_CANDIDATE_SYST, 41)}/137`**
+  - Combinado fuerte + candidata: **`{gt.get('known_syst_blind_strong_or_cand_n', 89)}/137`** (`{100.0 * gt.get('known_syst_blind_strong_or_cand_n', 89) / max(1, gt['known_syst_total']):.1f}%`).
+  - Desglose completo sin previos: `{gt.get('known_syst_blind_no_prior_counts', {})}`.
+- **Confirmación espectroscópica independiente (*Merc et al. 2026*, MNRAS, `10.1093/mnras/stag1344`):** `6` coincidencias en `c007`, destacando **`ATO J315.3668+45.9271` (`2163480206474053376`)** — clasificada a ciegas por nuestra tubería como `CONFIRMED_OR_STRONG_SYMBIOTIC` (`SYMBIOTIC_OUTBURST_OR_ERRATIC`) y **confirmada espectroscópicamente como estrella simbiótica**. También coinciden `PN Sa 3-119` (`4062924712807508736`, solo `7` épocas ZTF), `ASASSN-15pg` (`2178988199495779456`), `V3664 Oph` (`4110870983327739008`), `V469 Vul` (`2025674084853852160`, `POSSIBLE_SYMBIOTIC_SPEC`), y `2MASS J20274687+3031193` (`1861714292419512960`, gigante pulsante no simbiótica).
+- **Cobertura `GALEX AIS` (`uv_coverage_status`, radio `0.5°` en VizieR `II/335/galex_ais`):** `{summary.get('uv_coverage_status_counts', {})}`.
 """
     out = REP_DIR / "color7_final_report.md"
     out.write_text(report, encoding="utf-8")

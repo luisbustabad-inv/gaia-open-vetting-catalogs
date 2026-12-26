@@ -25,7 +25,7 @@ SRC_DIR = C3_DIR / "src"
 TEST_DIR = C3_DIR / "tests"
 REL_DIR = C3_DIR / "zenodo_release"
 
-ZIP_NAME = "gaia_dr3_200pc_eb_ztf_vetting_v1.0.zip"
+ZIP_NAME = "gaia_dr3_200pc_eb_ztf_vetting_v1.1.zip"
 
 
 def _sha256_file(path: Path) -> str:
@@ -63,8 +63,8 @@ def main() -> None:
     vc = p2["vetting_class_counts"]
     pc = p2["positive_control_benchmark"]
 
-    readme_text = f"""# Independent ZTF DR Vetting & Period-Cleaning Catalog of Nearby (d <= 200 pc) Gaia DR3 Eclipsing Binary Candidates (v1.0)
-# Limpieza y Clasificación Independiente con ZTF DR de las 456 Candidatas a Binarias Eclipsantes Cercanas de Gaia DR3 (v1.0)
+    readme_text = f"""# Independent ZTF DR Vetting & Period-Cleaning Catalog of Nearby (d <= 200 pc) Gaia DR3 Eclipsing Binary Candidates (v1.1)
+# Limpieza y Clasificación Independiente con ZTF DR de las 456 Candidatas a Binarias Eclipsantes Cercanas de Gaia DR3 (v1.1)
 
 **Author / Autor:** Bustabad Alonso, Luis (ORCID: 0009-0007-7015-0353)  
 **License / Licencia:** CC-BY 4.0  
@@ -109,7 +109,7 @@ python src/step3_report_and_figures.py
     readme_path.write_text(readme_text, encoding="utf-8")
 
     desc_html = (
-        f"<p><strong>Independent ZTF DR Vetting &amp; Period-Cleaning Catalog of Nearby (d &lt;= 200 pc) Gaia DR3 Eclipsing Binary Candidates (v1.0)</strong></p>"
+        f"<p><strong>Independent ZTF DR Vetting &amp; Period-Cleaning Catalog of Nearby (d &lt;= 200 pc) Gaia DR3 Eclipsing Binary Candidates (v1.1)</strong></p>"
         f"<p>Reproducible, unit-tested open-data catalog that simplifies all <strong>456</strong> nearby (d &lt;= 200 pc, "
         f"parallax/err &gt;= 10, dec &gt; -28 deg, G &gt;= 13.0) Gaia DR3 <code>vari_eclipsing_binary</code> candidates "
         f"(Mowlavi et al. 2023) into five clear ZTF DR vetting labels: "
@@ -118,8 +118,11 @@ python src/step3_report_and_figures.py
         f"<strong>{vc.get('VARIABLE_NON_EB_OR_AMBIGUOUS', 0)}</strong> non-EB/ambiguous variables, "
         f"<strong>{vc.get('FALSE_POSITIVE_FLAT_OR_BLENDED', 0)}</strong> flat/blended false positives, and "
         f"<strong>{vc.get('INSUFFICIENT_ZTF_DATA', 0)}</strong> with &lt;30 clean ZTF epochs.</p>"
+        f"<p>v1.1 adds a symmetric odd/even guard on BLIND 2x P_Gaia doubling (restoring 4463909564008041472 to 0.412449 d), "
+        f"separates ZTF periodicity from localized eclipse morphology (ztf_morphology_class, has_distinct_ztf_eclipse_dip), "
+        f"and adds cross-band sec_r2_at_p/2p/05p audit columns.</p>"
         f"<p>Validated against independent AAVSO VSX controls ({pc['ind_vsx_agree_exact_or_2x05']}/{pc['ind_vsx_confirmed_eb']} "
-        f"period agreement exact or 2x/0.5x) and Chen et al. (2020) ZTF ({pc['chen20_agree_exact']}/{pc['chen20_confirmed_eb']} exact).</p>"
+        f"period agreement exact or 2x/0.5x) and Chen et al. (2020) ZTF ({pc['chen20_agree_exact']}/{pc['chen20_confirmed_eb']} exact; note Chen+2020 also uses ZTF).</p>"
         f"<p><em>Español:</em> Catálogo abierto y reproducible que limpia, verifica con curvas reales de ZTF DR "
         f"y simplifica en 5 etiquetas claras las 456 candidatas a binarias eclipsantes de Gaia DR3 más cercanas "
         f"(d &lt;= 200 pc), separando confirmadas, períodos corregidos y falsas alarmas por mezclado o ángulo de escaneo.</p>"
@@ -127,16 +130,16 @@ python src/step3_report_and_figures.py
 
     meta = {
         "metadata": {
-            "title": "Independent ZTF DR Vetting & Period-Cleaning Catalog of Nearby (d <= 200 pc) Gaia DR3 Eclipsing Binary Candidates",
+            "title": "Independent ZTF DR Vetting & Period-Cleaning Catalog of Nearby (d <= 200 pc) Gaia DR3 Eclipsing Binary Candidates (v1.1)",
             "upload_type": "dataset",
-            "publication_date": "2026-12-20",
+            "publication_date": "2026-12-26",
             "access_right": "open",
             "prereserve_doi": True,
             "description": desc_html,
             "creators": [{"name": "Bustabad Alonso, Luis", "orcid": "0009-0007-7015-0353"}],
             "license": "cc-by-4.0",
             "language": "spa",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "keywords": [
                 "astronomy",
                 "eclipsing binaries",
@@ -171,7 +174,7 @@ python src/step3_report_and_figures.py
             ],
         }
     }
-    meta_path = REL_DIR / "zenodo_metadata_v1.0.json"
+    meta_path = REL_DIR / "zenodo_metadata_v1.1.json"
     meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     stage_entries: list[tuple[Path, str]] = [

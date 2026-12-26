@@ -57,7 +57,8 @@ ZTF_DIR = RAW_DIR / "ztf"
 PROC_DIR = C8_DIR / "data" / "processed"
 REP_DIR = C8_DIR / "reports"
 
-SAMPLE_CSV = PROC_DIR / "wd_100pc_sample_11391.csv"
+SAMPLE_CSV = PROC_DIR / "wd_100pc_sample_14350.csv"
+SAMPLE_V10_CSV = PROC_DIR / "wd_100pc_sample_11391.csv"
 SWEEP_CSV = PROC_DIR / "color8_wd_sweep_master.csv"
 AUDIT_CSV = PROC_DIR / "phase3_oid_audit_1619.csv"
 NB30_CACHE_CSV = RAW_DIR / "gaia_neighbors_30arcsec_clean.csv"
@@ -267,16 +268,30 @@ def reclassify_audit_df(df_audit: pd.DataFrame, df_cands: pd.DataFrame) -> pd.Da
 
 
 def run_per_oid_audit(df_cands: pd.DataFrame, cpu_workers: int = 20, n_mc: int = 500, force: bool = False) -> pd.DataFrame:
-    """Run parallel per-OID vetting across all 1,619 raw non-flat candidates, or reclassify cache."""
+    """Run parallel per-OID vetting across raw non-flat candidates, reusing cache for unchanged non-periodics."""
+    need_ids = set(df_cands["source_id"].astype("int64").tolist())
+    reused = pd.DataFrame()
+    todo_ids = set(need_ids)
+
     if AUDIT_CSV.exists() and not force:
         df_cached = pd.read_csv(AUDIT_CSV, dtype={"source_id": "Int64"})
-        if len(df_cached) == len(df_cands):
-            print(f"[1/4] Reclassifying cached per-OID audit ({len(df_cached)} rows) with updated rules...")
-            df_upd = reclassify_audit_df(df_cached, df_cands)
+        # Always re-audit PERIODIC candidates so unaliased fine-grid LS (MS Peg fix) is guaranteed,
+        # plus any new candidate IDs absent from the cached v1.0 audit!
+        per_mask = df_cached["phot_class"].astype(str).eq("PERIODIC") | df_cands.set_index("source_id").reindex(df_cached["source_id"].astype("int64"))["sweep_class"].astype(str).eq("PERIODIC_VARIABLE_WD").to_numpy()
+        re_ids = set(df_cached.loc[per_mask, "source_id"].dropna().astype("int64").tolist())
+        have_ids = set(df_cached["source_id"].dropna().astype("int64").tolist())
+        todo_ids = (need_ids - have_ids) | (re_ids & need_ids)
+        reused = df_cached[df_cached["source_id"].isin(need_ids - todo_ids)].copy()
+        if not todo_ids:
+            print(f"[1/4] Reclassifying cached per-OID audit ({len(reused)} rows) with updated rules...")
+            df_upd = reclassify_audit_df(reused, df_cands)
             df_upd.to_csv(AUDIT_CSV, index=False)
             return df_upd
+        print(f"[1/4] Incremental per-OID audit: reusing {len(reused)} cached non-periodic rows, re-auditing {len(todo_ids)} new/PERIODIC candidates ({cpu_workers} workers, MC={n_mc})...")
+    else:
+        print(f"[1/4] Running per-OID anti-artifact audit on {len(df_cands)} candidates ({cpu_workers} workers, MC={n_mc})...")
 
-    print(f"[1/4] Running per-OID anti-artifact audit on {len(df_cands)} candidates ({cpu_workers} workers, MC={n_mc})...")
+    df_todo = df_cands[df_cands["source_id"].isin(todo_ids)].copy().reset_index(drop=True)
     tasks = [
         (
             int(r["source_id"]),
@@ -288,7 +303,7 @@ def run_per_oid_audit(df_cands: pd.DataFrame, cpu_workers: int = 20, n_mc: int =
             int(n_mc),
             42 + idx,
         )
-        for idx, (_, r) in enumerate(df_cands.iterrows())
+        for idx, (_, r) in enumerate(df_todo.iterrows())
     ]
     t0 = time.time()
     results: list[dict[str, Any]] = []
@@ -296,9 +311,16 @@ def run_per_oid_audit(df_cands: pd.DataFrame, cpu_workers: int = 20, n_mc: int =
         futs = [pool.submit(_audit_worker, tk) for tk in tasks]
         for done, fut in enumerate(as_completed(futs), start=1):
             results.append(fut.result())
-            if done % 250 == 0 or done == len(tasks):
+            if done % 150 == 0 or done == len(tasks):
                 print(f"  audit progress: {done}/{len(tasks)} ({time.time() - t0:.1f}s)")
-    df_a = pd.DataFrame(results).sort_values("source_id").reset_index(drop=True)
+    df_new = pd.DataFrame(results)
+    df_new["source_id"] = df_new["source_id"].astype("Int64")
+    if not reused.empty:
+        reused_cls = reclassify_audit_df(reused, df_cands)
+        df_a = pd.concat([reused_cls, df_new], ignore_index=True)
+    else:
+        df_a = df_new
+    df_a = df_a.drop_duplicates(subset=["source_id"], keep="last").sort_values("source_id").reset_index(drop=True)
     df_a["source_id"] = df_a["source_id"].astype("Int64")
     df_a.to_csv(AUDIT_CSV, index=False)
     print(f"  Saved {len(df_a)} audited rows -> {AUDIT_CSV}")
@@ -332,7 +354,8 @@ def fetch_gaia_neighbors_30arcsec(df_clean: pd.DataFrame, force: bool = False) -
     need_ids = set(df_clean["source_id"].astype("int64").tolist())
     cached = pd.DataFrame()
     if NB30_CACHE_CSV.exists() and not force:
-        cached = pd.read_csv(NB30_CACHE_CSV, dtype={"source_id": "Int64"})
+        cached = pd.read_csv(NB30_CACHE_CSV, dtype={"source_id": "Int64", "brightest_halo_sid": str})
+        cached["brightest_halo_sid"] = cached["brightest_halo_sid"].fillna("").astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
         have_ids = set(cached["source_id"].astype("int64").tolist())
         missing = sorted(need_ids - have_ids)
         if not missing:
@@ -551,7 +574,7 @@ def fetch_vsx(df_clean: pd.DataFrame, force: bool = False) -> pd.DataFrame:
     need_ids = set(df_clean["source_id"].astype("int64").tolist())
     cached = pd.DataFrame()
     if VSX_CACHE_CSV.exists() and not force:
-        cached = pd.read_csv(VSX_CACHE_CSV, dtype={"source_id": "Int64"})
+        cached = pd.read_csv(VSX_CACHE_CSV, dtype={"source_id": "Int64"}, keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"])
         have_ids = set(cached["source_id"].astype("int64").tolist())
         missing = sorted(need_ids - have_ids)
         if not missing:
@@ -599,9 +622,10 @@ def main() -> None:
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     REP_DIR.mkdir(parents=True, exist_ok=True)
 
-    df_sample = pd.read_csv(SAMPLE_CSV, dtype={"source_id": "Int64"})
+    sample_p = SAMPLE_CSV if SAMPLE_CSV.exists() else SAMPLE_V10_CSV
+    df_sample = pd.read_csv(sample_p, dtype={"source_id": "Int64"})
     df_sweep = pd.read_csv(SWEEP_CSV, dtype={"source_id": "Int64"})
-    assert len(df_sample) == 11391 and len(df_sweep) == 11391
+    assert len(df_sample) == len(df_sweep) and len(df_sample) >= 11391, f"Sample/sweep mismatch: {len(df_sample)} vs {len(df_sweep)}"
 
     sample_extra_cols = [
         "source_id", "l", "b", "parallax", "parallax_error", "pmra", "pmdec", "pm_tot_mas_yr",
@@ -609,6 +633,9 @@ def main() -> None:
         "ipd_frac_multi_peak", "non_single_star", "has_xp_continuous",
         "phot_bp_rp_excess_factor",
     ]
+    for opt_c in ("in_v1_0_11391", "passes_strict_c008_cut", "in_c012_c015_48k"):
+        if opt_c in df_sample.columns:
+            sample_extra_cols.append(opt_c)
     df_all = df_sweep.merge(df_sample[sample_extra_cols], on="source_id", how="left")
     df_raw_cands = df_all[~df_all["sweep_class"].isin(["FLAT_CONSTANT_WD", "INSUFFICIENT_ZTF"])].copy().reset_index(drop=True)
     print(f"Loaded {len(df_all)} total WDs; {len(df_raw_cands)} raw non-flat candidates to audit.")
@@ -643,6 +670,7 @@ def main() -> None:
     df_m["n_gaia_nb_5p0"] = df_m["n_gaia_nb_5p0"].fillna(0).astype(int)
     df_m["bright_halo_contaminated"] = df_m["bright_halo_contaminated"].fillna(False).astype(bool)
     df_m["halo_reason"] = df_m["halo_reason"].fillna("NOT_CHECKED")
+    df_m["brightest_halo_sid"] = df_m["brightest_halo_sid"].fillna("").astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
     df_m["brightest_halo_same_plx"] = df_m["brightest_halo_same_plx"].fillna(False).astype(bool)
     df_m["in_vsx"] = df_m["in_vsx"].fillna(False).astype(bool)
     df_m["vsx_origin"] = df_m["vsx_origin"].fillna("NOT_CHECKED")
@@ -679,10 +707,13 @@ def main() -> None:
         "oid_mc_p_mid_d", "oid_mc_sigma_p_d", "oid_mc_n_base_in_arc", "oid_mc_fap",
         "oid_ls_period_d", "oid_ls_power", "oid_ls_fap", "oid_ls_r2", "oid_ls_amp_pp", "oid_ls_band_agree",
         "best_period_d", "n_gaia_nb_2p5", "n_gaia_nb_5p0", "nearest_gaia_nb_arcsec", "nearest_gaia_nb_dmag",
-        "bright_halo_contaminated", "halo_reason", "brightest_halo_sep_arcsec", "brightest_halo_gmag", "brightest_halo_same_plx",
+        "bright_halo_contaminated", "halo_reason", "brightest_halo_sid", "brightest_halo_sep_arcsec", "brightest_halo_gmag", "brightest_halo_same_plx",
         "in_vsx", "vsx_origin", "vsx_name", "vsx_type", "vsx_period_d", "vsx_sep_arcsec",
         "phot_class", "final_bucket", "final_reason",
     ]
+    for opt_c in ("in_v1_0_11391", "passes_strict_c008_cut", "in_c012_c015_48k"):
+        if opt_c in df_m.columns:
+            keep_cols.append(opt_c)
     df_out = df_m[keep_cols].copy()
     for col in df_out.select_dtypes(include=["float64"]).columns:
         if col in ("ra", "dec", "ra_j2000", "dec_j2000", "oid_mc_p_mid_d", "oid_ray_period_d", "oid_bls_period_d", "oid_ls_period_d", "best_period_d"):
@@ -745,7 +776,16 @@ def main() -> None:
              "in_vsx", "vsx_name", "vsx_type", "vsx_origin"]
         ].to_dict(orient="records"),
     }
-    SUMMARY_JSON.write_text(json.dumps(summary, indent=2, default=str), encoding="utf-8")
+    def _rfc8259_clean(obj: Any) -> Any:
+        if isinstance(obj, float) and (obj != obj or obj in (float("inf"), float("-inf"))):
+            return None
+        if isinstance(obj, dict):
+            return {k: _rfc8259_clean(v) for k, v in obj.items()}
+        if isinstance(obj, list):
+            return [_rfc8259_clean(v) for v in obj]
+        return obj
+
+    SUMMARY_JSON.write_text(json.dumps(_rfc8259_clean(summary), indent=2, default=str, allow_nan=False), encoding="utf-8")
     print(f"  Summary saved -> {SUMMARY_JSON}")
     print("\nFINAL 5-BUCKET COUNTS:")
     for k, v in bucket_counts.items():

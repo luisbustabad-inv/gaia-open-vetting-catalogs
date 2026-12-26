@@ -99,3 +99,13 @@ Al juntar **Legacy Survey**, **AllWISE**, **centroides reales `unWISE W3` (12 µ
 
 - **Recorte de fulguraciones y alias diurnos en ZTF (`yso_vetting_math.py`):** tras la inspección visual inicial de `fig3`, se incorporó el recorte robusto de erupciones brillantes (`med - mag > max(5·MAD, 0.50)`) antes de Lomb-Scargle y el rechazo estricto de alias diurnos/sidéreos (`0.5 d`, `1.0 d`, `0.99727 d`, etc.). Así, tanto `3625634095033468288` (fulguración ~3.1 mag) como `3931249811604600832` (alias `0.5 d` + destellos puntuales) quedaron correctamente reclasificadas como `FLARE_OR_BURSTER` (`11` en total), sin ningún alias diurno restante entre las `29` `PERIODIC_ROTATOR`.
 - **Candidata marginal de mezcla visual en `fig4` (`3956929833384043392`):** presenta un centroide `unWISE W3` a `3.00"` con `SNR = 3.4` (justo por debajo del corte formal `4σ`), y en la imagen óptica coincide visualmente con una vecina tenue al noreste (NE); se documenta aquí como posible mezcla visual marginal.
+
+---
+
+## 6. Actualización `v1.1`: Evidencia IR por bandas, niveles `W3` y cinemática
+
+- **Niveles `w3_association_tier` dentro de las `11` `CONFIRMED_DISK_YSO_CANDIDATE`:**
+  - `TIER_A_STRICT` (`w3_img_snr >= 5.0` y `w3_offset_arcsec <= 1.25"`): **`4`** (`4397045032106451200`, `4399158877573028864`, `4399971622824372352` con exceso `W2+W3` y baja `v_tan = 8.3–16.3 km/s`, más **`4466400095283726080`** con `W3 SNR = 38.5`, `offset = 0.20"`, `v_tan = 83.06 km/s`, marcada explícitamente como `HIGH_VTAN_NEEDS_LI_HALPHA_KINEMATIC_CHECK`, candidata a estrella evolucionada / post-AGB o disco de escombros de alta velocidad).
+  - `TIER_B_TENTATIVE_W3`: **`7`** (solo exceso `W3` moderado; requieren seguimiento IR/espectroscópico antes de confirmar naturaleza YSO).
+- **Cinemática (`youth_kinematic_status`):** **`116`** estrellas tienen `v_tan >= 50 km/s` (`HIGH_VTAN_NEEDS_LI_HALPHA_KINEMATIC_CHECK`), y **`417`** tienen `v_tan < 50 km/s` (`LOW_VTAN_NEEDS_LI_HALPHA_SPEC_AGE`; ninguna tiene edad de litio/Hα confirmada por fotometría sola).
+- **Higiene de IDs (`64 bits`):** `ls_objid` serializado como cadena entera exacta (sin `.0` ni notación científica).

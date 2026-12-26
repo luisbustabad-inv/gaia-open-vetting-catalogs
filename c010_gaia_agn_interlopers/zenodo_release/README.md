@@ -1,4 +1,4 @@
-# Color #10 — Audit of 2,279 Gaia DR3 Variable AGN Astrometric Interlopers (v1.0)
+# Color #10 — Audit of 2,279 Gaia DR3 Variable AGN Astrometric Interlopers (v1.1)
 
 **Author:** Bustabad Alonso, Luis (ORCID: 0009-0007-7015-0353)
 **Licenses:** Code (`src/`, `tests/`) under MIT · Data, report & figures under CC-BY 4.0

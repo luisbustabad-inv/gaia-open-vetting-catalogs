@@ -1,0 +1,42 @@
+{
+  "metadata": {
+    "title": "100 pc White Dwarf Infrared Excess Companion Catalog & Cool-Regime Census (Gaia DR3 + LS-DR10 + CatWISE2020 + NEOWISE-R + ZTF, v1.1)",
+    "upload_type": "dataset",
+    "publication_date": "2026-12-26",
+    "access_right": "open",
+    "prereserve_doi": true,
+    "description": "<p><strong>100 pc White Dwarf Infrared Excess Companion Catalog &amp; Cool-Regime Census (v1.1)</strong></p><p>Version v1.1 completes the full 18-slice ESA Gaia DR3 100 pc white dwarf parent census (N = 22,932 unique WDs; cool clean BP-RP &gt;= 0.86: 4,406; high-RUWE &gt;= 1.4: 489) with full query provenance (c002_query_provenance.json), bundled master_100pc_wds.csv, in_v1_0_16385 flag, exact 64-bit integer IDs, and footprint-/selection-conditioned excess incidence scenarios.</p><p>Provides a value-added Tractor deblending (LS-DR10), CatWISE2020 proper-motion consistency, 10.5-year NEOWISE-R (2014–2024) centroid-drift/variability, and ZTF DR layer for all 456 infrared-excess 100 pc white dwarfs from Murillo-Ojeda et al. (2026, arXiv:2602.10070).</p><p><em>Español (v1.1):</em> Completa el censo íntegro de 22,932 enanas blancas a 100 pc en Gaia DR3 (18/18 franjas ESA TAP), incluye master_100pc_wds.csv y trazabilidad ADQL completa, y expresa las incidencias de exceso infrarrojo como escenarios condicionados a la huella LS-DR10.</p>",
+    "creators": [
+      {
+        "name": "Bustabad Alonso, Luis",
+        "orcid": "0009-0007-7015-0353"
+      }
+    ],
+    "license": "cc-by-4.0",
+    "language": "spa",
+    "version": "1.1.0",
+    "keywords": [
+      "astronomy",
+      "white dwarfs",
+      "infrared excess",
+      "debris disks",
+      "Gaia DR3",
+      "WISE",
+      "NEOWISE",
+      "Legacy Survey DR10",
+      "ZTF"
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "arXiv:2602.10070",
+        "relation": "references",
+        "resource_type": "publication-article"
+      },
+      {
+        "identifier": "10.5281/zenodo.25327086",
+        "relation": "references",
+        "resource_type": "dataset"
+      }
+    ]
+  }
+}

@@ -222,7 +222,7 @@ def main() -> None:
         vsx_sub = pd.DataFrame(
             {
                 "source_id": df_vsx["target_source_id"].astype(np.int64),
-                "vsx_oid": df_vsx["OID"],
+                "vsx_oid": pd.to_numeric(df_vsx["OID"], errors="coerce").astype("Int64").astype(str).replace("<NA>", ""),
                 "vsx_name": safe_str_col(df_vsx, "Name"),
                 "vsx_type": safe_str_col(df_vsx, "Type"),
                 "vsx_period": pd.to_numeric(df_vsx.get("Period"), errors="coerce"),

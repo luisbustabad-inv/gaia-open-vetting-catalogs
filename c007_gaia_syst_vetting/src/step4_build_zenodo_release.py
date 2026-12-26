@@ -20,7 +20,7 @@ SRC_DIR = C7_DIR / "src"
 TEST_DIR = C7_DIR / "tests"
 REL_DIR = C7_DIR / "zenodo_release"
 
-ZIP_NAME = "gaia_dr3_syst_vetting_v1.0.zip"
+ZIP_NAME = "gaia_dr3_syst_vetting_v1.1.zip"
 
 
 def _sha256_file(path: Path) -> str:
@@ -97,7 +97,11 @@ Catálogo abierto y reproducible que revisa una por una las **302 candidatas vis
         f"{fc['CANDIDATE_SYMBIOTIC_NEEDS_SPEC']} ({fp['CANDIDATE_SYMBIOTIC_NEEDS_SPEC']:.1f}%) candidates needing spectroscopy, "
         f"{fc['LIKELY_LPV_MIRA_OR_SR_CONTAMINANT']} ({fp['LIKELY_LPV_MIRA_OR_SR_CONTAMINANT']:.1f}%) likely LPV/Mira/SR contaminants, "
         f"{fc['FALSE_POSITIVE_FLAT_BLENDED_OR_UNVETTED']} ({fp['FALSE_POSITIVE_FLAT_BLENDED_OR_UNVETTED']:.1f}%) flat/blended/insufficient, and "
-        f"{fc['NON_SYMBIOTIC_SHORT_PERIOD_OR_HOT']} ({fp['NON_SYMBIOTIC_SHORT_PERIOD_OR_HOT']:.1f}%) short-period/hot non-symbiotics.</p>"
+        f"{fc['NON_SYMBIOTIC_SHORT_PERIOD_OR_HOT']} ({fp['NON_SYMBIOTIC_SHORT_PERIOD_OR_HOT']:.1f}%) short-period/hot non-symbiotics. "
+        f"v1.1 adds frozen catalog-free ablation (<code>blind_no_prior_bucket</code>), separates discrete outbursts from erratic variability "
+        f"(<code>variability_trigger_mode</code>), distinguishes non-detection inside GALEX AIS footprint from missing UV coverage "
+        f"(<code>uv_coverage_status</code>), and incorporates external spectroscopic validation from Merc et al. (2026, MNRAS, 10.1093/mnras/stag1344) "
+        f"confirming strong candidate ATO J315.3668+45.9271 (Gaia DR3 2163480206474053376) as a real symbiotic star.</p>"
         f"<p><strong>Espa&ntilde;ol:</strong> Cat&aacute;logo abierto y reproducible que audita y ordena en 5 grupos las "
         f"<strong>302 candidatas a estrellas simbi&oacute;ticas (SYST)</strong> de Gaia DR3 visibles desde ZTF combinando "
         f"ZTF DR, NEOWISE-R (10,5 a&ntilde;os), AllWISE+2MASS, GALEX UV, Legacy Survey, Akras+19, Belczynski+00 y VSX.</p>"
@@ -105,10 +109,10 @@ Catálogo abierto y reproducible que revisa una por una las **302 candidatas vis
 
     metadata = {
         "metadata": {
-            "title": "Independent Multi-Survey Vetting of Gaia DR3 ML Symbiotic Star Candidates (v1.0)",
+            "title": "Independent Multi-Survey Vetting of Gaia DR3 ML Symbiotic Star Candidates (v1.1)",
             "upload_type": "dataset",
-            "version": "1.0",
-            "publication_date": "2026-12-21",
+            "version": "1.1",
+            "publication_date": "2026-12-26",
             "description": description_html,
             "creators": [{"name": "Bustabad Alonso, Luis", "orcid": "0009-0007-7015-0353"}],
             "access_right": "open",
@@ -135,6 +139,7 @@ Catálogo abierto y reproducible que revisa una por una las **302 candidatas vis
                 {"identifier": "10.3847/1538-4365/aaf88c", "relation": "references", "scheme": "doi"},
                 {"identifier": "10.3847/2515-5172/ab0429", "relation": "references", "scheme": "doi"},
                 {"identifier": "10.1051/0004-6361/202245353", "relation": "references", "scheme": "doi"},
+                {"identifier": "10.1093/mnras/stag1344", "relation": "isSupplementedBy", "scheme": "doi"},
                 {"identifier": "10.5281/zenodo.25327086", "relation": "references", "scheme": "doi"},
                 {"identifier": "10.5281/zenodo.25382203", "relation": "references", "scheme": "doi"},
                 {"identifier": "10.5281/zenodo.25458152", "relation": "references", "scheme": "doi"},
@@ -144,12 +149,12 @@ Catálogo abierto y reproducible que revisa una por una las **302 candidatas vis
             ],
         }
     }
-    meta_path = REL_DIR / "zenodo_metadata_v1.0.json"
+    meta_path = REL_DIR / "zenodo_metadata_v1.1.json"
     meta_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
 
     members: list[tuple[Path, str]] = [
         (readme_path, "README.md"),
-        (meta_path, "zenodo_metadata_v1.0.json"),
+        (meta_path, "zenodo_metadata_v1.1.json"),
         (REP_DIR / "color7_final_report.md", "reports/color7_final_report.md"),
         (REP_DIR / "color7_phase2_summary.json", "reports/color7_phase2_summary.json"),
         (PROC_DIR / "color7_syst_master.csv", "data/color7_syst_master.csv"),

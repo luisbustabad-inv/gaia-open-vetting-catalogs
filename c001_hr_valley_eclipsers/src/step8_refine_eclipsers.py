@@ -463,6 +463,7 @@ def main() -> None:
             "sigma_period_d": best["sigma_period_d"],
             "period_ci_min_d": best["period_ci_min_d"],
             "period_ci_max_d": best["period_ci_max_d"],
+            "period_interval_type": "GEOMETRIC_ZERO_BASELINE_CONSISTENCY",
             "t0_bjd_tdb": best["t0_bjd_tdb"],
             "period_d": best["period_d"],
             "t0_hjd": best["t0_hjd"],

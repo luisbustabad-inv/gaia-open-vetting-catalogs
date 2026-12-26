@@ -50,10 +50,12 @@ RAW_DIR = C8_DIR / "data" / "raw"
 ZTF_DIR = RAW_DIR / "ztf"
 PROC_DIR = C8_DIR / "data" / "processed"
 CKPT_DIR = PROC_DIR / "sweep_checkpoints"
+CKPT_V11_DIR = PROC_DIR / "sweep_checkpoints_v1_1"
 REP_DIR = C8_DIR / "reports"
 LOG_DIR = C8_DIR / "logs"
 LOG_FILE = LOG_DIR / "overnight_progress.log"
-SAMPLE_CSV = PROC_DIR / "wd_100pc_sample_11391.csv"
+SAMPLE_CSV = PROC_DIR / "wd_100pc_sample_14350.csv"
+SAMPLE_V10_CSV = PROC_DIR / "wd_100pc_sample_11391.csv"
 
 ZTF_SNAD_URL = "https://db.ztf.snad.space/api/v3/data/latest/circle/full/json"
 EMPTY_ZTF_HEADER = "oid,mjd,mag,magerr,catflags,filtercode,ra,dec\n"
@@ -175,15 +177,32 @@ def main() -> None:
     REP_DIR.mkdir(parents=True, exist_ok=True)
     LOG_DIR.mkdir(parents=True, exist_ok=True)
 
-    df = pd.read_csv(SAMPLE_CSV, dtype={"source_id": "Int64"})
+    sample_path = SAMPLE_CSV if SAMPLE_CSV.exists() else SAMPLE_V10_CSV
+    df = pd.read_csv(sample_path, dtype={"source_id": str})
+    df["source_id"] = df["source_id"].str.strip()
+    master_csv = PROC_DIR / "color8_wd_sweep_master.csv"
     is_pilot = args.limit is not None
     if is_pilot:
         df = df.head(int(args.limit)).copy()
         _log(f"=== PILOT MODE: {len(df)} stars (raw ZTF CSVs cached permanently for reuse) ===")
     else:
-        _log(f"=== FULL OVERNIGHT SWEEP: {len(df)} 100 pc white dwarfs (chunk={args.chunk_size}, dl={args.download_workers}, cpu={args.cpu_workers}) ===")
+        _log(f"=== FULL SWEEP (v1.1 incremental): {len(df)} 100 pc white dwarfs (chunk={args.chunk_size}, dl={args.download_workers}, cpu={args.cpu_workers}) ===")
 
-    chunks = [df.iloc[i : i + args.chunk_size] for i in range(0, len(df), args.chunk_size)]
+    # Reuse completed v1.0 11,391 sweep rows and only download/sweep missing source_ids!
+    base_df = pd.DataFrame()
+    if (not is_pilot) and master_csv.exists():
+        base_df = pd.read_csv(master_csv, dtype={"source_id": str})
+        base_df["source_id"] = base_df["source_id"].str.strip()
+        have_ids = set(base_df["source_id"].tolist())
+        df_todo = df[~df["source_id"].isin(have_ids)].copy().reset_index(drop=True)
+        _log(f"Reusing {len(base_df)} cached sweep rows; {len(df_todo)} new WDs to download & sweep.")
+        active_ckpt_dir = CKPT_V11_DIR
+    else:
+        df_todo = df.copy().reset_index(drop=True)
+        active_ckpt_dir = CKPT_DIR
+    active_ckpt_dir.mkdir(parents=True, exist_ok=True)
+
+    chunks = [df_todo.iloc[i : i + args.chunk_size] for i in range(0, len(df_todo), args.chunk_size)]
     n_chunks = len(chunks)
     t_start = time.time()
     stars_done_session = 0
@@ -192,9 +211,9 @@ def main() -> None:
 
     with ProcessPoolExecutor(max_workers=int(args.cpu_workers)) as cpu_pool:
         for c_idx, ch in enumerate(chunks):
-            ckpt_path = CKPT_DIR / f"chunk_{c_idx:04d}.csv"
+            ckpt_path = active_ckpt_dir / f"chunk_{c_idx:04d}.csv"
             if (not is_pilot) and ckpt_path.exists():
-                cdf = pd.read_csv(ckpt_path, dtype={"source_id": "Int64"})
+                cdf = pd.read_csv(ckpt_path, dtype={"source_id": str})
                 cum_strong += int((cdf["sweep_class"] == "STRONG_ECLIPSE_CANDIDATE").sum())
                 continue
 
@@ -220,7 +239,7 @@ def main() -> None:
             t_cpu = time.time() - t_cpu0
 
             cdf = pd.DataFrame(out_rows)
-            cdf["source_id"] = cdf["source_id"].astype("Int64")
+            cdf["source_id"] = cdf["source_id"].astype(str)
             n_strong_c = int((cdf["sweep_class"] == "STRONG_ECLIPSE_CANDIDATE").sum())
             cum_strong += n_strong_c
 
@@ -234,11 +253,11 @@ def main() -> None:
             stars_done_session += len(recs)
             elapsed = time.time() - t_start
             rate = elapsed / max(1, stars_done_session)
-            total_done = min((c_idx + 1) * args.chunk_size, len(df))
-            remaining = max(0, len(df) - total_done)
+            total_done = min((c_idx + 1) * args.chunk_size, len(df_todo))
+            remaining = max(0, len(df_todo) - total_done)
             eta_hr = (remaining * rate) / 3600.0
             _log(
-                f"Chunk {c_idx + 1:3d}/{n_chunks:3d} ({100.0 * total_done / len(df):5.1f}%) | "
+                f"Chunk {c_idx + 1:3d}/{n_chunks:3d} ({100.0 * total_done / max(1, len(df_todo)):5.1f}%) | "
                 f"dl={t_dl:5.1f}s cpu={t_cpu:5.1f}s errs={dl_errs} | "
                 f"strong={cum_strong} (+{n_strong_c}) | rate={rate:.2f}s/star | ETA={eta_hr:.2f}h"
             )
@@ -250,11 +269,18 @@ def main() -> None:
         _log(f"Pilot finished: {len(pdf)} stars -> {out_p} | classes={pdf['sweep_class'].value_counts().to_dict()}")
         return
 
-    # 3. Merge all completed checkpoints into the master catalog.
-    all_ckpts = sorted(CKPT_DIR.glob("chunk_*.csv"))
-    master = pd.concat([pd.read_csv(p, dtype={"source_id": "Int64"}) for p in all_ckpts], ignore_index=True)
-    master = master.drop_duplicates(subset=["source_id"]).sort_values("source_id").reset_index(drop=True)
-    master_csv = PROC_DIR / "color8_wd_sweep_master.csv"
+    # 3. Merge base + new checkpoints into the master catalog.
+    frames: list[pd.DataFrame] = []
+    if not base_df.empty:
+        frames.append(base_df)
+    else:
+        for p in sorted(CKPT_DIR.glob("chunk_*.csv")):
+            frames.append(pd.read_csv(p, dtype={"source_id": str}))
+    for p in sorted(CKPT_V11_DIR.glob("chunk_*.csv")):
+        frames.append(pd.read_csv(p, dtype={"source_id": str}))
+    master = pd.concat(frames, ignore_index=True)
+    master["source_id"] = master["source_id"].str.strip()
+    master = master.drop_duplicates(subset=["source_id"], keep="first").sort_values("source_id").reset_index(drop=True)
     master.to_csv(master_csv, index=False)
     _log(f"Merged {len(master)} WDs -> {master_csv}")
 

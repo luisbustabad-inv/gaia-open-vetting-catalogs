@@ -76,3 +76,10 @@ Dado que una cuenta nueva de AAVSO VSX solo puede enviar **1 objeto inicial** ha
 - **Candidata #1 recomendada: `Gaia DR3 2370288276231298432` (`ZTFJ0041-1639`)**
   - **Por qué:** **25 de 25 eclipses** capturados en 21 ciclos durante 7.03 años de ZTF (`zg` y `zr`), profundidad enorme y cromática de libro ($\Delta g \approx 2.94\text{ mag}$, $\Delta r \approx 1.51\text{ mag}$), periodo orbital ultracerrado y sin ambigüedad ($P = 0.19121862 \pm 8.5\times 10^{-8}\text{ d}$ en $\mathrm{BJD}_{\mathrm{TDB}}$, totalidad plana de $\sim 10.0\text{ min}$ con **0 puntos de línea base**), excelente astrometría Gaia (`RUWE = 1.08`, $M_G = 10.46 \pm 0.05$, $d \approx 218\text{ pc}$) y **ausencia en AAVSO VSX y SIMBAD** (catalogada como `ZTFJ0041-1639` en van Roestel 2026).
   - **Alternativa de respaldo igualmente ausente de VSX y SIMBAD:** **`Gaia DR3 3575967986576126976` (`ZTFJ1222-1338`)** ($P = 0.07513502 \pm 3.8\times 10^{-8}\text{ d}$, eclipses de $\Delta r \approx 1.69\text{ mag}$).
+
+---
+
+## 7. Nota de actualización `v1.2` (cotas binomiales MC 95 % e higiene de identificadores)
+- **Cotas superiores binomiales unilaterales al 95 % (500 ensayos MC preservando cadencia nocturna real):** para los 6 sistemas con `0/500` excedencias (`mc_fap_est = 1/501 = 0.001996`), la cota superior exacta Clopper-Pearson unilateral al 95 % es **`mc_fap_ul95_onesided = 0.005974`** (`Beta(1, 500)`); para `3752663151587305728` (`ZTFJ1014-1515`, `4/500` excedencias, `mc_fap_est = 5/501 = 0.009980`), la cota unilateral al 95 % es **`0.018213`** (`Beta(5, 496)`), reforzada por `P_veto = 9.9e-7` con `0/539` puntos de línea base en el núcleo.
+- **Definición geométrica del intervalo de periodo:** `period_interval_type = GEOMETRIC_ZERO_BASELINE_CONSISTENCY` aclara que `[period_ci_min_d, period_ci_max_d]` es un intervalo geométrico de consistencia con 0 puntos de línea base en el núcleo, no un intervalo de verosimilitud gaussiano.
+- **Higiene de IDs (`vsx_oid`):** eliminados los sufijos `.0` de serialización `float64` en `valley_gold_crossmatched.csv`.

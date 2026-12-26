@@ -1,7 +1,7 @@
-# Color #5 — High-Galactic-Latitude (`|b| > 35°`) Gaia DR3 ML YSO Candidates (`v1.0`)
+# Color #5 — High-Galactic-Latitude (`|b| > 35°`) Gaia DR3 ML YSO Candidates (`v1.1`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))  
-**Zenodo DOI:** [10.5281/zenodo.25485637](https://doi.org/10.5281/zenodo.25485637) (`v1.0` — **Published**)  
+**Zenodo DOI:** Published `v1.0`: [10.5281/zenodo.25485637](https://doi.org/10.5281/zenodo.25485637) · `v1.1` ready  
 **Licenses:** Code under [MIT](../LICENSE) · Data, reports & figures under **CC-BY 4.0**
 
 ---
@@ -12,7 +12,7 @@ Independently vets **all 533** high-Galactic-latitude (`|b| > 35°`, `dec > -28�
 
 | Final Bucket | Count | % |
 |---|---:|---:|
-| `CONFIRMED_DISK_YSO_CANDIDATE` (`8` warm *W3* + `3` Class II hot dust) | **11** | 2.1% |
+| `CONFIRMED_DISK_YSO_CANDIDATE` (`4` Tier A strict [`3` W2-excess + `4466400095283726080` at `v_tan = 83.1 km/s`], `7` Tier B tentative *W3*) | **11** | 2.1% |
 | `FALSE_POSITIVE_PERIODIC_OR_EB` | **31** | 5.8% |
 | `FALSE_POSITIVE_FLAT_OR_BLENDED_IR` | **52** | 9.8% |
 | `DISKFREE_MULTIPLE_OR_FIELD_STAR` | **206** | 38.6% |

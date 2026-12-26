@@ -518,6 +518,134 @@ def _fit_sinusoid_metrics(
     return r2, amp_pp
 
 
+def refine_periodic_wd_unaliased(
+    t: np.ndarray,
+    y_rel: np.ndarray,
+    dy: np.ndarray,
+    fc: np.ndarray | None = None,
+    p_min: float = 0.04,
+    p_max: float = 10.0,
+    samples_per_peak: int = 10,
+) -> dict[str, Any]:
+    """Run a Nyquist-resolved fast Lomb-Scargle + 4-subsample diurnal/sidereal alias duel.
+
+    Resolves ~2,000-day ZTF baselines cleanly (~670k frequencies at samples_per_peak=10),
+    masks strict solar/sidereal notches, and scores {f0, |f0 +/- k|, |f0 +/- k*f_sid|}
+    across zg, zr, first-half, and second-half subsets.
+    """
+    t = np.asarray(t, dtype=np.float64)
+    y_rel = np.asarray(y_rel, dtype=np.float64)
+    dy = np.maximum(np.asarray(dy, dtype=np.float64), 1e-4)
+    empty = {
+        "best_period_d": float("nan"),
+        "best_power": float("nan"),
+        "best_r2": float("nan"),
+        "best_amp_pp": float("nan"),
+        "best_fap": float("nan"),
+        "n_subsamples": 0,
+        "coarse_period_d": float("nan"),
+    }
+    if len(t) < 20 or float(np.ptp(t)) < 5.0:
+        return empty
+
+    f_min = 1.0 / float(p_max)
+    f_max = 1.0 / float(p_min)
+    ls = LombScargle(t, y_rel, dy)
+    freqs, powers = ls.autopower(
+        minimum_frequency=f_min,
+        maximum_frequency=f_max,
+        samples_per_peak=int(samples_per_peak),
+        method="fast",
+    )
+    freqs = np.asarray(freqs, dtype=np.float64)
+    powers = np.asarray(powers, dtype=np.float64)
+    # Mask strict solar and sidereal notches k=1..6
+    notch = np.zeros(len(freqs), dtype=bool)
+    for k in range(1, 7):
+        notch |= (np.abs(freqs - float(k)) < 0.015)
+        notch |= (np.abs(freqs - float(k) * SIDEREAL_FREQ_INV_DAY) < 0.015)
+    valid = np.isfinite(powers) & (~notch)
+    if not np.any(valid):
+        return empty
+
+    idx0 = int(np.argmax(np.where(valid, powers, -np.inf)))
+    f0 = float(freqs[idx0])
+    coarse_p = 1.0 / f0
+
+    # Candidate alias family around f0
+    cand_fs: list[float] = [f0]
+    for k in (1.0, 2.0):
+        for delta in (k, k * SIDEREAL_FREQ_INV_DAY):
+            for f_alt in (f0 + delta, abs(f0 - delta)):
+                if f_min <= f_alt <= f_max:
+                    if not any(abs(f_alt - float(m)) < 0.015 or abs(f_alt - float(m) * SIDEREAL_FREQ_INV_DAY) < 0.015 for m in range(1, 7)):
+                        cand_fs.append(float(f_alt))
+    uniq_fs: list[float] = []
+    for fa in cand_fs:
+        if all(abs(fa - fu) > 0.002 for fu in uniq_fs):
+            uniq_fs.append(fa)
+
+    # Local fine polish around each candidate frequency
+    baseline = float(np.ptp(t))
+    refined_fs: list[float] = []
+    for fa in uniq_fs:
+        lo = max(f_min, fa - 3.0 / baseline)
+        hi = min(f_max, fa + 3.0 / baseline)
+        f_loc = np.linspace(lo, hi, 201)
+        p_loc = ls.power(f_loc)
+        refined_fs.append(float(f_loc[int(np.argmax(p_loc))]))
+
+    # Build up to 4 subsamples (zg, zr, first chronological half, second chronological half)
+    subsamples: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
+    if fc is not None:
+        fc_arr = np.asarray(fc).astype(str)
+        for band in ("zg", "zr"):
+            mb = fc_arr == band
+            if int(np.sum(mb)) >= 20:
+                subsamples.append((t[mb], y_rel[mb], dy[mb]))
+    t_mid = float(np.median(t))
+    m1 = t <= t_mid
+    m2 = t > t_mid
+    if int(np.sum(m1)) >= 20:
+        subsamples.append((t[m1], y_rel[m1], dy[m1]))
+    if int(np.sum(m2)) >= 20:
+        subsamples.append((t[m2], y_rel[m2], dy[m2]))
+
+    best_score = -np.inf
+    best_f = refined_fs[0]
+    best_pow = float(ls.power(best_f))
+    for fa in refined_fs:
+        p_a = 1.0 / fa
+        r2_all, _ = _fit_sinusoid_metrics(t, y_rel, dy, p_a)
+        sub_r2s: list[float] = []
+        for ts, ys, ds in subsamples:
+            rs, _ = _fit_sinusoid_metrics(ts, ys, ds, p_a)
+            if np.isfinite(rs):
+                sub_r2s.append(rs)
+        score = (0.5 * r2_all + 0.5 * float(np.median(sub_r2s))) if (np.isfinite(r2_all) and sub_r2s) else (r2_all if np.isfinite(r2_all) else -1.0)
+        if score > best_score:
+            best_score = score
+            best_f = fa
+
+    best_p = 1.0 / best_f
+    best_pow = float(ls.power(best_f))
+    best_r2, best_amp_pp = _fit_sinusoid_metrics(t, y_rel, dy, best_p)
+    try:
+        best_fap = float(ls.false_alarm_probability(best_pow, method="baluev", maximum_frequency=f_max, minimum_frequency=f_min))
+    except Exception:
+        best_fap = float("nan")
+
+    return {
+        "best_period_d": float(best_p),
+        "best_power": float(best_pow),
+        "best_r2": float(best_r2),
+        "best_amp_pp": float(best_amp_pp),
+        "best_fap": float(best_fap),
+        "n_subsamples": len(subsamples),
+        "coarse_period_d": float(coarse_p),
+    }
+
+
 def _periods_agree(p1: float, p2: float, tol: float = 0.02) -> bool:
     """Return True if two periods match at 1x, 2x, 0.5x, or a 1/2-day solar/sidereal beat alias."""
     if not (np.isfinite(p1) and np.isfinite(p2) and p1 > 0.0 and p2 > 0.0):
@@ -580,6 +708,136 @@ def compute_trimmed_chi2_red(y_rel: np.ndarray, dy: np.ndarray, n_trim: int = 2)
     s = np.sort(chi2_i)
     keep = s[: n - int(n_trim)] if int(n_trim) > 0 else s
     return float(np.sum(keep) / max(1, len(keep) - 1))
+
+
+def solve_narrow_eclipser_period(
+    t: np.ndarray,
+    y_rel: np.ndarray,
+    dy: np.ndarray,
+    sig_dip: np.ndarray,
+    mc_p: float = float("nan"),
+    mc_fap: float = float("nan"),
+    mc_n_base: int = -1,
+    ray_p: float = float("nan"),
+    ray_r: float = float("nan"),
+    ray_w: float = float("nan"),
+    p_min: float = 0.03,
+    p_max: float = 15.0,
+) -> tuple[float, str]:
+    """Solve orbital period for ECLIPSE_STRONG / DEEP_DIPPER WDs without noise LS fallback.
+
+    1. Uses MC zero-baseline period if valid, testing sub-harmonics P/k (k=2..5) so
+       integer multiples fold down to the fundamental period.
+    2. Uses high-coherence Rayleigh dip timing with a narrow-core baseline veto
+       (testing P and 2*P for secondary/equal-minima eclipsers) verified via MC FAP <= 0.02.
+    3. Else runs homoscedastic narrow-duty-cycle BLS (median dy so bright noise doesn't
+       dominate) over [0.03, 15.0] d, testing P/k (k=1..5) for >=3 dip nights and <=2
+       flat baseline points in the eclipse core.
+    4. Else returns (NaN, 'INDETERMINATE_SPARSE_DIPS') rather than a spurious LS peak.
+    """
+    t = np.asarray(t, dtype=np.float64)
+    y_rel = np.asarray(y_rel, dtype=np.float64)
+    sig_dip = np.asarray(sig_dip, dtype=bool)
+    n_tot = len(t)
+    if n_tot < 20 or int(np.sum(sig_dip)) < 3:
+        return float("nan"), "INDETERMINATE_SPARSE_DIPS"
+
+    def _check_zero_base(p_cand: float, half_phi: float = 0.04, dip_subset: np.ndarray | None = None) -> tuple[int, int]:
+        """Return (n_sig_dip_nights_captured, n_flat_base_in_core) around best phase."""
+        if not (np.isfinite(p_cand) and p_min <= p_cand <= p_max):
+            return 0, 999
+        dm = sig_dip if dip_subset is None else dip_subset
+        td = t[dm]
+        if len(td) == 0:
+            return 0, 999
+        ang = 2.0 * math.pi * ((td - td[0]) / p_cand)
+        phi0 = (math.atan2(float(np.mean(np.sin(ang))), float(np.mean(np.cos(ang)))) / (2.0 * math.pi)) % 1.0
+        t0 = td[0] + phi0 * p_cand
+        dphi_all = np.abs(((t - t0) / p_cand + 0.5) % 1.0 - 0.5)
+        in_core = dphi_all <= half_phi
+        n_dip_n = _count_distinct_nights(t[in_core & sig_dip])
+        n_base = int(np.sum(in_core & (np.abs(y_rel) < 0.15)))
+        return n_dip_n, n_base
+
+    # Branch 1: valid zero-baseline MC period (fold down P/k multiples if clean!)
+    if np.isfinite(mc_p) and mc_p > 0.0 and np.isfinite(mc_fap) and mc_fap < 0.05 and (0 <= int(mc_n_base) <= 3):
+        p_best = float(mc_p)
+        n_dip_tot = _count_distinct_nights(t[sig_dip])
+        for k in (5, 4, 3, 2):
+            p_sub = float(mc_p) / float(k)
+            if p_sub < p_min or is_diurnal_alias(1.0 / p_sub):
+                continue
+            hp = 0.025 if p_sub < 0.25 else 0.040
+            n_cap, n_b = _check_zero_base(p_sub, half_phi=hp)
+            if n_b <= 2 and n_cap >= max(3, int(0.70 * n_dip_tot)):
+                p_best = p_sub
+                break
+        return p_best, "MC_ZERO_BASE_DIP_FOLD"
+
+    n_dip_tot = _count_distinct_nights(t[sig_dip])
+
+    # Branch 2: Rayleigh dip-time coherence + narrow-core baseline veto + MC FAP verification
+    if n_dip_tot >= 4:
+        if not np.isfinite(ray_p):
+            ray = _scan_rayleigh_dips(t, y_rel, p_min=max(p_min, 0.03), p_max=5.0, oversample=12.0, dip_mask=sig_dip)
+            ray_p = float(ray["ray_period_d"])
+            ray_r = float(ray["ray_r"])
+            ray_w = float(ray["ray_arc_width"])
+        if np.isfinite(ray_p) and ray_p >= p_min and np.isfinite(ray_r) and ray_r >= 0.90 and np.isfinite(ray_w) and ray_w <= 0.10:
+            p0 = float(ray_p)
+            p_cand = float("nan")
+            n_cap_035, _ = _check_zero_base(p0, half_phi=0.035)
+            _, n_b_020 = _check_zero_base(p0, half_phi=0.020)
+            if n_b_020 <= 2 and n_cap_035 >= 4:
+                p_cand = p0
+            elif 2.0 * p0 <= p_max and n_dip_tot >= 6:
+                p2 = 2.0 * p0
+                med_dip = float(np.median(y_rel[sig_dip]))
+                deep_mask = sig_dip & (y_rel >= med_dip)
+                _, n_b_2p = _check_zero_base(p2, half_phi=0.015, dip_subset=deep_mask)
+                n_cap_2p, _ = _check_zero_base(p2, half_phi=0.025, dip_subset=deep_mask)
+                if n_b_2p <= 2 and n_cap_2p >= 3:
+                    p_cand = p2
+            if np.isfinite(p_cand):
+                mc = verify_eclipse_monte_carlo(t, y_rel, p_cand, thr=0.35, n_trials=200, seed=42, dip_mask=sig_dip)
+                if np.isfinite(mc["mc_fap"]) and mc["mc_fap"] <= 0.02:
+                    p_out = float(mc["mc_p_mid_d"]) if (np.isfinite(mc["mc_p_mid_d"]) and 0 <= int(mc["mc_n_base_in_arc"]) <= 4) else float(p_cand)
+                    return p_out, "RAYLEIGH_NARROW_CORE_MC"
+
+    # Branch 3: homoscedastic narrow-duty-cycle BLS scan over [0.03, 15.0] d
+    med_dy = float(np.nanmedian(dy)) if len(dy) > 0 and np.any(np.isfinite(dy)) else 0.05
+    dy_homo = np.full(n_tot, max(med_dy, 0.015), dtype=np.float64)
+    bls_s1 = _scan_bls_stage(t, y_rel, dy_homo, p_min=p_min, p_max=0.50, n_freq=15000, durations_d=np.array([0.002, 0.004, 0.008, 0.015]))
+    bls_s2 = _scan_bls_stage(t, y_rel, dy_homo, p_min=0.50, p_max=p_max, n_freq=10000, durations_d=np.array([0.005, 0.010, 0.020, 0.035]))
+    best_bls = bls_s1 if bls_s1["sde"] >= bls_s2["sde"] else bls_s2
+    bp = float(best_bls["period_d"])
+    if np.isfinite(bp) and bp > 0.0 and float(best_bls["sde"]) >= 6.0 and float(best_bls["depth_mag"]) >= 0.25:
+        for k in (5, 4, 3, 2, 1):
+            p_try = bp / float(k)
+            if p_try < p_min or is_diurnal_alias(1.0 / p_try):
+                continue
+            hp = 0.025 if p_try < 0.25 else 0.040
+            n_cap, n_b = _check_zero_base(p_try, half_phi=hp)
+            if n_b <= 2 and n_cap >= max(3, int(0.65 * n_dip_tot)):
+                return float(p_try), "HOMOSCEDASTIC_BLS_ECLIPSE"
+
+    return float("nan"), "INDETERMINATE_SPARSE_DIPS"
+
+
+def classify_astrophysical_signal_class(phot_class: str, period_method: str = "NONE") -> str:
+    """Map raw pre-halo photometric class to decoupled astrophysical signal label."""
+    if phot_class == "ECLIPSE_STRONG" or (
+        phot_class == "DEEP_DIPPER"
+        and period_method in ("MC_ZERO_BASE_DIP_FOLD", "RAYLEIGH_NARROW_CORE_MC", "HOMOSCEDASTIC_BLS_ECLIPSE")
+    ):
+        return "CONFIRMED_ECLIPSING_WD"
+    if phot_class == "DEEP_DIPPER":
+        return "CANDIDATE_DIPPER_WD"
+    if phot_class == "PERIODIC":
+        return "CONFIRMED_PERIODIC_WD"
+    if phot_class == "ERUPTIVE_OR_IRREG":
+        return "CONFIRMED_ERUPTIVE_OR_IRREG_WD"
+    return "NONE_OR_ARTIFACT"
 
 
 def audit_wd_per_oid(

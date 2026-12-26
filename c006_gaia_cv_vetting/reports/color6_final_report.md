@@ -118,3 +118,12 @@ Todas las **`7`** con `ZTF ≥ 30` épocas situadas debajo de la secuencia princ
 - Las CVs quiescentes con muy poca actividad durante la ventana de ZTF (~2018–2024) pueden aparecer en `CANDIDATE_CV_VALLEY_VARIABLE` en lugar de `CONFIRMED_CV_ERUPTIVE_OR_STATE_CHANGER`.
 - Algunas estrellas en campos muy densos del plano galáctico (`|b| < 15°`) no alcanzan 30 épocas limpias a `≤ 2.0"` en ZTF (`INSUFFICIENT_ZTF_DATA`).
 - La confirmación espectroscópica final (líneas de emisión de Balmer/He) siempre es recomendable para las candidatas nuevas del valle.
+
+---
+
+## 6. Actualización `v1.1`: Rutas de entrada transparentes y auditoría de conflictos `VSX`
+
+- **Recuperación estricta vs amplia en las `300` CVs reales conocidas (`ZTF ≥ 30` épocas):**
+  - Estricta (`CONFIRMED_CV_ERUPTIVE_OR_STATE_CHANGER`): **`264/300` (88.0%)**.
+  - Amplia (`CONFIRMED_CV` + `CANDIDATE_CV_VALLEY_VARIABLE`): **`299/300` (99.7%)**.
+- **Nuevas columnas `cv_entry_route` y `vsx_conflict_note`:** documentan explícitamente la vía fotométrica de entrada de cada fila y señalan las **`7`** etiquetas históricas «no-CV» de VSX con `ZTF ≥ 30` épocas situadas en el valle CV — **`2` `EA/WD` pre-CV** (`580790014913812608`, `623895200049917184` marcadas como `DETACHED_PRE_CV_EA_WD_IN_CONFIRMED_BUCKET`) y **`5`** variables del valle con etiquetas `HADS:`, `SR`, `YSO`, `RRAB` o `EW` (`0/7` rechazadas como MS/plana en la tubería ciega; se reporta la solapación real sin inflar métricas).

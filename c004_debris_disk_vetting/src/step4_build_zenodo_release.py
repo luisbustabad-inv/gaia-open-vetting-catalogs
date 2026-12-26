@@ -24,7 +24,7 @@ SRC_DIR = C4_DIR / "src"
 TEST_DIR = C4_DIR / "tests"
 REL_DIR = C4_DIR / "zenodo_release"
 
-ZIP_NAME = "tw17_mdwarf_mir_excess_vetting_v1.0.zip"
+ZIP_NAME = "tw17_mdwarf_mir_excess_vetting_v1.1.zip"
 
 
 def _sha256_file(path: Path) -> str:
@@ -114,7 +114,10 @@ Este catálogo abierto y reproducible simplifica las **584 enanas rojas** con ex
         f"{fc['FALSE_POSITIVE_W3_VANISHES_OR_ARTIFACT']} ({fp['FALSE_POSITIVE_W3_VANISHES_OR_ARTIFACT']:.1f}%) vanished <em>W3</em> or artifacts, and "
         f"{fc['NON_MDWARF_OR_OUTSIDE_COVERAGE']} ({fp['NON_MDWARF_OR_OUTSIDE_COVERAGE']:.1f}%) distant giants or outside Legacy Survey coverage. "
         f"Validated on {uc['n_ls_covered']} real Upper Sco M-dwarf disk hosts "
-        f"({uc['n_w3_excess_survive']}/{uc['n_ls_covered']} <em>W3</em> excess survival; all centroids &le; {uc['w3_max_offset_arcsec']}&Prime;).</p>"
+        f"({uc['n_w3_excess_survive']}/{uc['n_ls_covered']} <em>W3</em> excess survival; all centroids &le; {uc['w3_max_offset_arcsec']}&Prime;). "
+        f"v1.1 adds <code>w3_quality_tier</code> (<strong>89</strong> Tier A: S/N &ge; 5 &amp; sep &le; 2&Prime;; <strong>95</strong> Tier B), "
+        f"empirical off-center blank-control confusion rates (4.20% at S/N &ge; 2.5 vs. 0.22% at S/N &ge; 5.0), "
+        f"synthetic Gaussian PSF injection scatter vs. S/N, and exact integer <code>ls_objid</code> formatting.</p>"
         f"<p><strong>Espa&ntilde;ol:</strong> Cat&aacute;logo abierto y reproducible que limpia y clasifica en 5 grupos "
         f"las <strong>584 enanas rojas</strong> con excesos infrarrojos extremos de <em>Theissen &amp; West (2017)</em> "
         f"combinando Gaia DR3, DESI Legacy Survey (DR10-South / DR9-North), CatWISE2020, centroides directos unWISE <em>W3</em>, "
@@ -124,10 +127,10 @@ Este catálogo abierto y reproducible simplifica las **584 enanas rojas** con ex
 
     metadata = {
         "metadata": {
-            "title": "Independent Multi-Survey Vetting Catalog of Theissen & West (2017) Extreme Mid-IR Excess M-Dwarf Candidates (v1.0)",
+            "title": "Independent Multi-Survey Vetting Catalog of Theissen & West (2017) Extreme Mid-IR Excess M-Dwarf Candidates (v1.1)",
             "upload_type": "dataset",
-            "version": "1.0",
-            "publication_date": "2026-12-20",
+            "version": "1.1",
+            "publication_date": "2026-12-26",
             "description": description_html,
             "creators": [{"name": "Bustabad Alonso, Luis", "orcid": "0009-0007-7015-0353"}],
             "access_right": "open",
@@ -156,13 +159,13 @@ Este catálogo abierto y reproducible simplifica las **584 enanas rojas** con ex
             ],
         }
     }
-    meta_path = REL_DIR / "zenodo_metadata_v1.0.json"
+    meta_path = REL_DIR / "zenodo_metadata_v1.1.json"
     meta_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
 
     # Collect archive members (src_path -> arcname)
     members: list[tuple[Path, str]] = [
         (readme_path, "README.md"),
-        (meta_path, "zenodo_metadata_v1.0.json"),
+        (meta_path, "zenodo_metadata_v1.1.json"),
         (REP_DIR / "color4_final_report.md", "reports/color4_final_report.md"),
         (REP_DIR / "color4_phase2_summary.json", "reports/color4_phase2_summary.json"),
         (PROC_DIR / "color4_tw17_master.csv", "data/color4_tw17_master.csv"),

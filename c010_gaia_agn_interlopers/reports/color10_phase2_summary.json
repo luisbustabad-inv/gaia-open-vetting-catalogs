@@ -48,6 +48,9 @@
     "n_desi_star": 19,
     "n_desi_extragal": 45,
     "n_decided_binary": 11,
+    "n_abstained_blended": 40,
+    "n_abstained_ambiguous": 13,
+    "binary_coverage_frac": 0.1719,
     "confusion_matrix_by_pred": {
       "AMBIGUOUS": {
         "EXTRAGAL": 7,
@@ -71,8 +74,17 @@
     "tn_extragal": 4,
     "fn_star_missed": 1,
     "accuracy_decided": 0.8182,
+    "accuracy_decided_wilson95": [
+      0.523,
+      0.9486
+    ],
     "star_precision_decided": 0.8333,
+    "star_precision_decided_wilson95": [
+      0.4365,
+      0.9699
+    ],
     "star_recall_decided": 0.8333,
+    "star_recall_incl_abstentions": 0.2632,
     "extragal_precision_decided": 0.8,
     "extragal_recall_decided": 0.8,
     "n_desi_qso_high_ruwe_ge_1p4": 7

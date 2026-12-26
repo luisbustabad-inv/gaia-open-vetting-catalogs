@@ -130,3 +130,23 @@ def test_refine_eclipse_consistency_interval_synthetic() -> None:
     assert res["n_baseline_in_core"] == 0
     assert res["n_faint_captured"] == 15
     assert abs(((res["t0_mid"] - t0_true) / true_p + 0.5) % 1.0 - 0.5) < 0.01
+
+
+def test_c001_v1_2_vsx_oid_and_mc_ul95() -> None:
+    """Verify exact integer vsx_oid strings and exact Clopper-Pearson MC UL95 bounds."""
+    import pandas as pd
+    pg = Path(__file__).resolve().parents[1] / "data" / "processed" / "valley_gold_crossmatched.csv"
+    pv = Path(__file__).resolve().parents[1] / "data" / "processed" / "phase3_vetted_eclipsers.csv"
+    if not pg.exists() or not pv.exists():
+        pytest.skip("Processed CSVs absent in standalone ZIP test")
+    dfg = pd.read_csv(pg, dtype=str, keep_default_na=False)
+    if "vsx_oid" in dfg.columns:
+        vals = [v for v in dfg["vsx_oid"].tolist() if v]
+        assert all(v.isdigit() for v in vals), f"Non-integer vsx_oid values found: {vals[:5]}"
+    dfv = pd.read_csv(pv, dtype={"source_id": str})
+    assert "mc_fap_ul95_onesided" in dfv.columns
+    assert "mc_fap_est" in dfv.columns
+    k0 = dfv[dfv["mc_n_exceed"] == 0]
+    assert len(k0) == 5
+    assert float(k0.iloc[0]["mc_fap_est"]) == pytest.approx(1.0 / 501.0, abs=1e-6)
+    assert float(k0.iloc[0]["mc_fap_ul95_onesided"]) == pytest.approx(0.005974, abs=1e-4)

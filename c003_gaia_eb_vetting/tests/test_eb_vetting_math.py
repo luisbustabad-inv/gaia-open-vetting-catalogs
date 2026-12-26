@@ -19,6 +19,7 @@ from c003_gaia_eb_vetting.src.eb_vetting_math import (
     angular_separation_arcsec,
     blind_ztf_period_search,
     classify_eb_vetting,
+    classify_ztf_eclipse_morphology,
     compare_periods,
     is_diurnal_alias,
     lightcurve_basic_stats,
@@ -256,6 +257,18 @@ def test_select_final_period_tiebreaker() -> None:
     assert sel_2x["selection_source"] == "GAIA_2X_ODD_EVEN" or sel_2x["selection_source"].startswith("BLIND_")
 
 
+def test_pure_sinusoid_morphology_not_localized_eclipse() -> None:
+    """Pure 600-point sinusoid (P=2.374 d) must be labeled continuous sinusoid, not distinct eclipse dip."""
+    rng = np.random.default_rng(707)
+    t = np.sort(rng.uniform(58200.0, 60200.0, 600))
+    p = 2.374
+    err = np.full_like(t, 0.02)
+    mag = 16.0 + 0.25 * np.sin(2.0 * np.pi * t / p) + rng.normal(0.0, err)
+    morph, has_dip = classify_ztf_eclipse_morphology(t, mag, err, p)
+    assert morph == "CONTINUOUS_EW_OR_ELLIPSOIDAL_SINUSOID"
+    assert has_dip is False
+
+
 def test_narrow_equal_minima_not_halved_and_drift_polished() -> None:
     """Verify equal-minima EBs are not spuriously halved and small Gaia period drifts are polished."""
     rng = np.random.default_rng(505)
@@ -287,3 +300,18 @@ def test_narrow_equal_minima_not_halved_and_drift_polished() -> None:
     sel_dr = select_final_period(t_dr, mag_dr, err_dr, p_drifted, blind_dr)
     assert sel_dr["period_rel"] == "EXACT_MATCH"
     assert sel_dr["gaia_r2"] > 0.80
+
+
+def test_secondary_band_coherence_confirms_borderline_primary() -> None:
+    """Verify strong secondary-band coherence rescues borderline primary R^2 (e.g. 4463909564008041472)."""
+    cls_no_sec, _ = classify_eb_vetting(
+        1203, 12.0, 0.25, 0.347, 1e-50, 0.16, 0.347, 1e-50, 0.16, 5.0, "EXACT_MATCH", 0.5,
+    )
+    assert cls_no_sec == "VARIABLE_NON_EB_OR_AMBIGUOUS"
+
+    cls_with_sec, rsn = classify_eb_vetting(
+        1203, 12.0, 0.25, 0.347, 1e-50, 0.16, 0.347, 1e-50, 0.16, 5.0, "EXACT_MATCH", 0.5,
+        sec_r2=0.573, sec_f_pval=1e-40,
+    )
+    assert cls_with_sec == "CONFIRMED_EB_EXACT_PERIOD"
+    assert rsn == "MATCH_GAIA_P"

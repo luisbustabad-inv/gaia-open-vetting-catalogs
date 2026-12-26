@@ -1,0 +1,63 @@
+{
+  "metadata": {
+    "title": "Independent Multi-Survey Vetting of High-Galactic-Latitude (|b| > 35 deg) Gaia DR3 ML YSO Candidates (v1.1)",
+    "upload_type": "dataset",
+    "version": "1.1",
+    "publication_date": "2026-12-26",
+    "description": "<p><strong>English:</strong> Reproducible, unit-tested open-data vetting catalog simplifying all <strong>533</strong> high-Galactic-latitude (|b| &gt; 35&deg;, dec &gt; -28&deg;) variable YSO candidates from the Gaia DR3 machine-learning classifier (<em>gaiadr3.vari_classifier_result</em>; 517/533 = 97.0% unvetted auto-copies in AAVSO VSX). Using Gaia DR3, AllWISE, DESI Legacy Survey DR10-South + DR9-North Tractor photometry, direct unWISE <em>W3</em> centroiding (epoch 2010.4), 10.5-year NEOWISE-R light curves, and 6-year ZTF DR periodicity/variability analysis, the catalog cleanly separates: 11 (2.1%) confirmed disk YSO candidates, 31 (5.8%) periodic rotators or eclipsing binaries, 233 (43.7%) disk-free elevated irregular/unvetted stars, 206 (38.6%) disk-free multiples or field stars, and 52 (9.8%) flat, blended-IR, or offset-<em>W3</em> false positives. v1.1 separates IR excess, W3 association tier (4 Tier A strict: 3 W2-excess + 4466400095283726080 at S/N=38.5, 0.20&Prime;, v_tan=83.1 km/s; 7 Tier B), and kinematic/youth follow-up status (<code>ir_excess_support</code>, <code>w3_association_tier</code>, <code>v_tan_kms</code>, <code>youth_kinematic_status</code>), plus exact integer <code>ls_objid</code> formatting.</p><p><strong>Espa&ntilde;ol:</strong> Cat&aacute;logo abierto y reproducible que revisa una a una las <strong>533 supuestas estrellas beb&eacute; (YSO)</strong> de Gaia DR3 lejos de la V&iacute;a L&aacute;ctea (|b| &gt; 35&deg;, dec &gt; -28&deg;) y las simplifica en 5 grupos claros.</p>",
+    "creators": [
+      {
+        "name": "Bustabad Alonso, Luis",
+        "orcid": "0009-0007-7015-0353"
+      }
+    ],
+    "access_right": "open",
+    "license": "cc-by-4.0",
+    "keywords": [
+      "astronomy",
+      "Gaia DR3",
+      "YSO",
+      "young stellar objects",
+      "high galactic latitude",
+      "ZTF",
+      "DESI Legacy Survey",
+      "unWISE",
+      "NEOWISE-R",
+      "eclipsing binaries",
+      "open data",
+      "reproducible catalog"
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "10.1051/0004-6361/202245591",
+        "relation": "isSupplementTo",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.1051/0004-6361/202244101",
+        "relation": "isSupplementTo",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25327086",
+        "relation": "references",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25382203",
+        "relation": "references",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25458152",
+        "relation": "references",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25482491",
+        "relation": "references",
+        "scheme": "doi"
+      }
+    ]
+  }
+}

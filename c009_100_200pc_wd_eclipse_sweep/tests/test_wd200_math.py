@@ -227,3 +227,29 @@ def test_low_amplitude_dual_band_periodic_rescued() -> None:
     res = audit_wd_per_oid(pd.concat([df_g, df_r], ignore_index=True), 180.0, 20.0, n_mc_trials=30, seed=11)
     assert res["phot_class"] == "PERIODIC"
     assert abs(res["best_period_d"] - true_p) / true_p < 1e-3
+
+
+def test_v1_1_unaliased_ls_and_decoupled_classes() -> None:
+    """Verify Nyquist-resolved LS alias duel, sparse dipper indeterminate flag, and decoupled signal class."""
+    from c009_100_200pc_wd_eclipse_sweep.src.wd200_math import (
+        classify_astrophysical_signal_class,
+        refine_periodic_wd_unaliased,
+        solve_narrow_eclipser_period,
+    )
+
+    assert classify_astrophysical_signal_class("ECLIPSE_STRONG") == "CONFIRMED_ECLIPSING_WD"
+    assert classify_astrophysical_signal_class("DEEP_DIPPER") == "CANDIDATE_DIPPER_WD"
+    assert classify_astrophysical_signal_class("PERIODIC") == "CONFIRMED_PERIODIC_WD"
+    assert classify_astrophysical_signal_class("FP_OID_OR_NOISE") == "NONE_OR_ARTIFACT"
+
+    rng = np.random.default_rng(909)
+    t = _sim_ztf_times(n=280, baseline_d=1600.0, seed=910)
+    true_p = 0.559375
+    y = 0.14 * np.sin(2.0 * np.pi * t / true_p) + rng.normal(0.0, 0.02, len(t))
+    dy = np.full(len(t), 0.025)
+    fc = np.where(np.arange(len(t)) % 2 == 0, "zg", "zr")
+    ref = refine_periodic_wd_unaliased(t, y, dy, fc, p_min=0.04, p_max=5.0, samples_per_peak=8)
+    assert abs(ref["best_period_d"] - true_p) < 0.001
+
+    p_ind, meth_ind = solve_narrow_eclipser_period(t, np.zeros_like(t), dy, np.zeros(len(t), dtype=bool))
+    assert np.isnan(p_ind) and meth_ind == "INDETERMINATE_SPARSE_DIPS"

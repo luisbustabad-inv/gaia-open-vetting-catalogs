@@ -19,8 +19,8 @@ import requests
 
 C2_DIR = Path(__file__).resolve().parents[1]
 REL_DIR = C2_DIR / "zenodo_release"
-DEFAULT_ZIP = REL_DIR / "gaia_100pc_wd_ir_excess_v1.0.zip"
-DEFAULT_META = REL_DIR / "zenodo_metadata_v1.0.json"
+DEFAULT_ZIP = REL_DIR / "gaia_100pc_wd_ir_excess_v1.1.zip"
+DEFAULT_META = REL_DIR / "zenodo_metadata_v1.1.json"
 ZENODO_DEPOSITIONS_URL = "https://zenodo.org/api/deposit/depositions"
 
 
@@ -93,9 +93,11 @@ def main() -> None:
     group.add_argument("--draft-id", type=int, default=None, help="Reuse and clean an existing draft deposition ID.")
     group.add_argument(
         "--new-version-of",
+        "--new-version",
+        dest="new_version_of",
         type=int,
         default=None,
-        help="Create a new version draft from a published Zenodo record ID.",
+        help="Create or reuse a new version draft from a published Zenodo record ID.",
     )
     parser.add_argument("--dry-run", action="store_true", help="Validate local ZIP, MD5, and JSON metadata only.")
     parser.add_argument("--metadata-only", action="store_true", help="Update draft metadata only and skip ZIP upload.")

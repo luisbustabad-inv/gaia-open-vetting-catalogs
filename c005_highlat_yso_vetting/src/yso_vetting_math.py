@@ -929,3 +929,58 @@ def classify_highlat_yso_final(rec: dict[str, Any]) -> dict[str, str]:
         "final_reason": z_cls.lower() if z_cls else "no_ztf_data",
         "sub_label": sub,
     }
+
+
+def clean_int_id_str(val: Any) -> str:
+    """Serialize nullable 64-bit integer IDs without trailing '.0' or 'nan' literals."""
+    if val is None or (isinstance(val, float) and np.isnan(val)):
+        return ""
+    s = str(val).strip()
+    if s.lower() in ("", "nan", "none", "<na>", "null"):
+        return ""
+    if s.endswith(".0") and s[:-2].lstrip("-").isdigit():
+        return s[:-2]
+    return s
+
+
+def classify_yso_v1_1_evidence(rec: dict[str, Any]) -> dict[str, Any]:
+    """Compute v1.1 transparent IR-excess support, W3 association tier, v_tan, and kinematic status."""
+    has_w2 = _to_bool(rec.get("has_w2_disk_excess", False))
+    has_w3 = _to_bool(rec.get("has_w3_excess", False))
+    if not has_w3:
+        w3_snr_cat = _to_float(rec.get("w3_img_snr"))
+        has_w3 = bool(np.isfinite(w3_snr_cat) and w3_snr_cat >= 2.5 and _to_float(rec.get("sigma_w3")) >= 3.0)
+    if has_w2 and has_w3:
+        ir_sup = "DUAL_W2_AND_W3"
+    elif has_w2:
+        ir_sup = "W2_ONLY"
+    elif has_w3:
+        ir_sup = "W3_ONLY"
+    else:
+        ir_sup = "NONE"
+
+    final_b = str(rec.get("final_bucket", "") or "")
+    w3_snr = _to_float(rec.get("w3_img_snr"))
+    w3_off = _to_float(rec.get("w3_offset_arcsec"))
+    if final_b == FINAL_DISK_YSO:
+        if np.isfinite(w3_snr) and w3_snr >= 5.0 and np.isfinite(w3_off) and w3_off <= 1.25:
+            w3_tier = "TIER_A_STRICT"
+        else:
+            w3_tier = "TIER_B_TENTATIVE_W3"
+    else:
+        w3_tier = "REJECTED_OR_DISKFREE"
+
+    v_tan = _to_float(rec.get("v_tan_km_s"))
+    if not np.isfinite(v_tan):
+        v_tan = float(tangential_velocity_km_s(_to_float(rec.get("parallax")), _to_float(rec.get("pmra")), _to_float(rec.get("pmdec"))))
+    if np.isfinite(v_tan) and v_tan >= 50.0:
+        kin_status = "HIGH_VTAN_NEEDS_LI_HALPHA_KINEMATIC_CHECK"
+    else:
+        kin_status = "LOW_VTAN_NEEDS_LI_HALPHA_SPEC_AGE"
+
+    return {
+        "ir_excess_support": ir_sup,
+        "w3_association_tier": w3_tier,
+        "v_tan_kms": round(v_tan, 2) if np.isfinite(v_tan) else float("nan"),
+        "youth_kinematic_status": kin_status,
+    }

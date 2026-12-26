@@ -1,0 +1,72 @@
+{
+  "metadata": {
+    "title": "Independent Multi-Survey Vetting of Nearby (d <= 500 pc) Gaia DR3 ML Cataclysmic Variable Candidates (v1.1)",
+    "upload_type": "dataset",
+    "version": "1.1",
+    "publication_date": "2026-12-26",
+    "description": "<p><strong>English:</strong> Reproducible, unit-tested open-data vetting catalog simplifying all <strong>437</strong> nearby (d &le; 500 pc, dec &gt; -28&deg;, G &ge; 13.0, parallax/err &ge; 5) Gaia DR3 machine-learning Cataclysmic Variable (CV) candidates (<em>gaiadr3.vari_classifier_result</em>; 373/437 in AAVSO VSX, 195 in Ritter &amp; Kolb) using unclipped dual-band ZTF DR light curves, Gaia DR3, GALEX AIS UV, and DESI Legacy Survey DR10-South/DR9-North Tractor photometry. <strong>5-bucket classification:</strong> 292 (66.8%) confirmed eruptive/state-changing/short-period eclipsing CVs, 87 (19.9%) variable CV-valley candidates, 2 (0.5%) non-CV main-sequence variables, 28 (6.4%) flat/extended false positives, and 28 (6.4%) with &lt;30 clean ZTF epochs. Validated on ground truth (ZTF &ge; 30 epochs): 299/300 (99.7%) known CV recovery; all 7 VSX &ldquo;non-CV&rdquo; entries sit deep below the Main Sequence (+1.8 to +7.2 mag: 2 EA/WD pre-CVs and 5 deep-valley variables warranting VSX review; 0/7 rejected as MS/flat). v1.1 adds <code>cv_entry_route</code> separating the 3 confirmation pathways, explicit <code>vsx_conflict_note</code> flags on all 7 non-CV VSX entries (highlighting detached EA/WD eclipsers 580790014913812608 and 623895200049917184), and reports both strict (264/300 = 88.0%) and broad (299/300 = 99.7%) recovery side-by-side.</p><p><strong>Espa&ntilde;ol:</strong> Cat&aacute;logo abierto y reproducible que limpia y clasifica en 5 grupos las <strong>437 candidatas cercanas a variables catacl&iacute;smicas (CV)</strong> de Gaia DR3 (d &le; 500 pc) combinando ZTF DR, Gaia DR3, GALEX UV, Ritter &amp; Kolb, Legacy Survey y VSX.</p>",
+    "creators": [
+      {
+        "name": "Bustabad Alonso, Luis",
+        "orcid": "0009-0007-7015-0353"
+      }
+    ],
+    "access_right": "open",
+    "license": "cc-by-4.0",
+    "keywords": [
+      "astronomy",
+      "cataclysmic variables",
+      "dwarf novae",
+      "Gaia DR3",
+      "ZTF",
+      "GALEX",
+      "Ritter and Kolb",
+      "AAVSO VSX",
+      "DESI Legacy Survey",
+      "open data",
+      "reproducible catalog"
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "10.1051/0004-6361/202245591",
+        "relation": "isSupplementTo",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.1051/0004-6361/202245353",
+        "relation": "references",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.1051/0004-6361:20030330",
+        "relation": "references",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25327086",
+        "relation": "references",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25382203",
+        "relation": "references",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25458152",
+        "relation": "references",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25482491",
+        "relation": "references",
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25485637",
+        "relation": "references",
+        "scheme": "doi"
+      }
+    ]
+  }
+}

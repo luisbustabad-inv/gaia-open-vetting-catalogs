@@ -216,3 +216,21 @@ def test_classify_syst_all_five_buckets() -> None:
 
     b5, _, _ = classify_syst_candidate(False, False, "NOT_IN_VSX", "S_TYPE_GIANT", False, "FLAT_CONSTANT", False, False, 0, 3.1)
     assert b5 == FINAL_FP_FLAT_OR_INSUFF
+
+
+def test_v1_1_merc2026_uv_and_trigger_helpers() -> None:
+    """Verify Merc et al. (2026) lookup, UV coverage status, and trigger mode tags."""
+    from c007_gaia_syst_vetting.src.syst_vetting_math import (
+        MERC_2026_SPEC,
+        classify_uv_coverage_status,
+        classify_variability_trigger_mode,
+    )
+
+    assert len(MERC_2026_SPEC) == 6
+    assert MERC_2026_SPEC["2163480206474053376"][0] == "CONFIRMED_SYMBIOTIC_SPEC"
+    assert MERC_2026_SPEC["1861714292419512960"][0] == "CONFIRMED_PULSATING_GIANT_NON_SYST_SPEC"
+    assert classify_uv_coverage_status(True, True) == "GALEX_DETECTED"
+    assert classify_uv_coverage_status(False, True) == "GALEX_FOOTPRINT_NONDETECTION"
+    assert classify_uv_coverage_status(False, False) == "OUTSIDE_GALEX_AIS_FOOTPRINT"
+    assert classify_variability_trigger_mode(True, "SYMBIOTIC_OUTBURST_OR_ERRATIC", True, False) == "UV_EXCESS+ZTF_OUTBURST_ERRATIC+NEO_VAR"
+    assert classify_variability_trigger_mode(False, "FLAT_CONSTANT", False, False) == "NONE_OR_INSUFF"
