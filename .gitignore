@@ -57,6 +57,7 @@ c020_dr4_exoplanet_transit_vetting/data/processed/c020_phase1_host_metrics.csv
 c020_dr4_exoplanet_transit_vetting/data/processed/color20_dr4_exoplanet_master.csv
 c020_dr4_exoplanet_transit_vetting/data/processed/sweep_progress.log
 c021_dr4_bh_candidates_vetting/data/processed/sweep_progress.log
+c022_dr4_microlensing_vetting/data/processed/sweep_progress.log
 dr4_staging/
 
 # OS / IDE artifacts

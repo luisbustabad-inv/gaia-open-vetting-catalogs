@@ -1,0 +1,65 @@
+{
+  "total_rows": 1360,
+  "unique_source_ids": 1360,
+  "elapsed_s": 69.3,
+  "companion_tables_status": {
+    "gaia_source": {
+      "status": "ok",
+      "rows": 1360,
+      "n_in_gaia_source": 1359,
+      "n_rescued_from_all_source": 1
+    },
+    "vari_summary": {
+      "status": "ok",
+      "rows": 1360
+    },
+    "spurious_signal": {
+      "status": "ok",
+      "rows": 1360
+    },
+    "science_alerts": {
+      "status": "ok",
+      "rows": 151
+    },
+    "vari_flaring_star": {
+      "status": "ok",
+      "rows": 0
+    },
+    "vari_eclipsing_binary": {
+      "status": "ok",
+      "rows": 0
+    },
+    "vari_agn": {
+      "status": "ok",
+      "rows": 0
+    },
+    "galaxy_candidates": {
+      "status": "ok",
+      "rows": 0
+    },
+    "nss_two_body_orbit": {
+      "status": "ok",
+      "rows": 1
+    }
+  },
+  "n_companion_tables_ok": 9,
+  "n_companion_tables_attempted": 9,
+  "download_errors": {
+    "neowise_errors": 0,
+    "ztf_errors": 0,
+    "vsx_errors": 0,
+    "allwise_errors": 0
+  },
+  "dr3_to_dr4_retention": {
+    "dr3_total": 363,
+    "dr4_exact_id_match": 240,
+    "dr3_sky_match_0p5arc": 246,
+    "dr4_brand_new": 1114
+  },
+  "n_rescued_from_all_source": 1,
+  "n_ztf_visible": 631,
+  "n_ztf_clean_vettable": 107,
+  "n_neowise_ge6_visits": 262,
+  "n_neowise_ir_vetted": 262,
+  "n_neowise_w1_saturated": 3
+}

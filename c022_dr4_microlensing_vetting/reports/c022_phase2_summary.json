@@ -1,0 +1,405 @@
+{
+  "catalog_id": "c022",
+  "catalog_name": "All-Sky Multi-Survey Audit of Gaia DR4 Gravitational Microlensing Candidates",
+  "version": "1.0",
+  "total_rows": 1360,
+  "unique_source_ids": 1360,
+  "prior_series_overlap_count": 0,
+  "new_unique_stars": 1360,
+  "prior_series_overlaps": [],
+  "bucket_counts": {
+    "CLEAN_ASTROMETRIC_OR_LONG_TE_DARK_LENS_CANDIDATE": 103,
+    "CLEAN_STANDARD_PHOTOMETRIC_MICROLENSING_CANDIDATE": 302,
+    "CROWDED_BLEND_OR_AMBIGUOUS_FIT_NEEDING_FOLLOWUP": 722,
+    "REPEATING_ERUPTIVE_CV_YSO_AGN_OR_LPV_IMPOSTOR": 20,
+    "DEGENERATE_FIT_PINNED_BOUNDARY_OR_SCANANGLE_ARTIFACT": 213
+  },
+  "sub_class_counts": {
+    "SEVERE_2P5ARC_NEIGHBOR_BLEND": 631,
+    "CLEAN_SINGLE_BUMP_MICROLENS": 302,
+    "PINNED_U0_ZERO_ERROR": 167,
+    "SHALLOW_U0_GT_1P0": 86,
+    "LONG_TE_GE100D_HEAVY_LENS_CANDIDATE": 60,
+    "CLEAN_ASTROMETRIC_THETA_E_CANDIDATE": 37,
+    "NO_MAGNIFICATION_U0_GT_1P5": 24,
+    "REPEATING_CV_NOVA_OR_FLARE_IMPOSTOR": 11,
+    "SCANANGLE_IPD_ARTIFACT": 9,
+    "UNPHYSICAL_TE": 7,
+    "JOINT_MASS_ASTROMETRIC_DARK_LENS_CANDIDATE": 6,
+    "POOR_PHOT_CHI2_GT_15": 6,
+    "LPV_OR_IR_VARIABLE_IMPOSTOR": 5,
+    "DR3_CONFLICTING_VAR_CLASS": 3,
+    "MODERATE_PHOT_CHI2_GT_5": 2,
+    "PERIODIC_EB_OR_PULS_IMPOSTOR": 2,
+    "AGN_OR_GALAXY_IMPOSTOR": 1,
+    "YSO_OR_DISK_IMPOSTOR": 1
+  },
+  "vetting_coverage_counts": {
+    "GAIA_ONLY_NO_CLEAN_OPT_IR": 1205,
+    "ZTF_ONLY": 57,
+    "ZTF_AND_NEOWISE": 50,
+    "NEOWISE_ONLY": 48
+  },
+  "vetting_coverage_by_bucket": {
+    "CLEAN_ASTROMETRIC_OR_LONG_TE_DARK_LENS_CANDIDATE": {
+      "GAIA_ONLY_NO_CLEAN_OPT_IR": 73,
+      "NEOWISE_ONLY": 11,
+      "ZTF_AND_NEOWISE": 10,
+      "ZTF_ONLY": 9
+    },
+    "CLEAN_STANDARD_PHOTOMETRIC_MICROLENSING_CANDIDATE": {
+      "GAIA_ONLY_NO_CLEAN_OPT_IR": 240,
+      "ZTF_ONLY": 25,
+      "NEOWISE_ONLY": 21,
+      "ZTF_AND_NEOWISE": 16
+    },
+    "CROWDED_BLEND_OR_AMBIGUOUS_FIT_NEEDING_FOLLOWUP": {
+      "GAIA_ONLY_NO_CLEAN_OPT_IR": 686,
+      "NEOWISE_ONLY": 14,
+      "ZTF_AND_NEOWISE": 12,
+      "ZTF_ONLY": 10
+    },
+    "REPEATING_ERUPTIVE_CV_YSO_AGN_OR_LPV_IMPOSTOR": {
+      "ZTF_AND_NEOWISE": 8,
+      "GAIA_ONLY_NO_CLEAN_OPT_IR": 7,
+      "ZTF_ONLY": 4,
+      "NEOWISE_ONLY": 1
+    },
+    "DEGENERATE_FIT_PINNED_BOUNDARY_OR_SCANANGLE_ARTIFACT": {
+      "GAIA_ONLY_NO_CLEAN_OPT_IR": 199,
+      "ZTF_ONLY": 9,
+      "ZTF_AND_NEOWISE": 4,
+      "NEOWISE_ONLY": 1
+    }
+  },
+  "trap22_audit": {
+    "epoch_offset_median_d": 5197.499999999996,
+    "missing_from_gaia_source_all_source_only": 1,
+    "pinned_u0_zero_error": 167,
+    "unphysical_te": 8,
+    "poor_phot_chi2_gt_15": 8,
+    "no_magnification_u0_gt_1p5": 36,
+    "scanangle_ipd_artifact": 10,
+    "degenerate_fit_veto_total": 213,
+    "pi_e_positive_total": 1150,
+    "pinned_pi_e_zero_error": 960,
+    "parallax_pi_e_valid": 92,
+    "theta_e_negative": 298,
+    "theta_e_naive_3sig": 380,
+    "astrom_theta_e_valid": 62,
+    "theta_e_naive_3sig_vetoed": 318,
+    "joint_valid_m_lens_count": 8,
+    "theta_e_veto_reason_counts": {
+      "HIGH_ASTROM_CHI2_DOF,ASTRO_SCANANGLE_ARTIFACT,SEVERE_2ARC_BLEND": 83,
+      "SEVERE_2ARC_BLEND": 46,
+      "HIGH_ASTROM_CHI2_DOF,SEVERE_2ARC_BLEND": 34,
+      "HIGH_ASTROM_CHI2_DOF,NEGATIVE_OR_EXTREME_SOURCE_PARALLAX,ASTRO_SCANANGLE_ARTIFACT,SEVERE_2ARC_BLEND": 30,
+      "HIGH_ASTROM_CHI2_DOF,ASTRO_SCANANGLE_ARTIFACT": 20,
+      "HIGH_ASTROM_CHI2_DOF": 18,
+      "ASTRO_SCANANGLE_ARTIFACT,SEVERE_2ARC_BLEND": 15,
+      "HIGH_ASTROM_CHI2_DOF,NEGATIVE_OR_EXTREME_SOURCE_PARALLAX,SEVERE_2ARC_BLEND": 10,
+      "DEGENERATE_PHOT_FIT,HIGH_ASTROM_CHI2_DOF,SEVERE_2ARC_BLEND": 10,
+      "DEGENERATE_PHOT_FIT,HIGH_ASTROM_CHI2_DOF,ASTRO_SCANANGLE_ARTIFACT,SEVERE_2ARC_BLEND": 9,
+      "ASTRO_SCANANGLE_ARTIFACT": 6,
+      "DEGENERATE_PHOT_FIT,HIGH_ASTROM_CHI2_DOF,ASTRO_SCANANGLE_ARTIFACT": 6,
+      "DEGENERATE_PHOT_FIT,SEVERE_2ARC_BLEND": 6,
+      "DEGENERATE_PHOT_FIT,HIGH_ASTROM_CHI2_DOF,NEGATIVE_OR_EXTREME_SOURCE_PARALLAX,ASTRO_SCANANGLE_ARTIFACT,SEVERE_2ARC_BLEND": 5,
+      "HIGH_ASTROM_CHI2_DOF,NEGATIVE_OR_EXTREME_SOURCE_PARALLAX,ASTRO_SCANANGLE_ARTIFACT": 4,
+      "DEGENERATE_PHOT_FIT": 3,
+      "DEGENERATE_PHOT_FIT,HIGH_ASTROM_CHI2_DOF": 3,
+      "HIGH_ASTROM_CHI2_DOF,NEGATIVE_OR_EXTREME_SOURCE_PARALLAX": 2,
+      "DEGENERATE_PHOT_FIT,HIGH_ASTROM_CHI2_DOF,NEGATIVE_OR_EXTREME_SOURCE_PARALLAX,ASTRO_SCANANGLE_ARTIFACT": 2,
+      "DEGENERATE_PHOT_FIT,ASTRO_SCANANGLE_ARTIFACT,SEVERE_2ARC_BLEND": 2,
+      "DEGENERATE_PHOT_FIT,ASTRO_SCANANGLE_ARTIFACT": 2,
+      "NEGATIVE_OR_EXTREME_SOURCE_PARALLAX": 1,
+      "NEGATIVE_OR_EXTREME_SOURCE_PARALLAX,SEVERE_2ARC_BLEND": 1
+    }
+  },
+  "dr3_to_dr4_retention": {
+    "dr3_total": 363,
+    "dr4_exact_id_match": 240,
+    "dr3_sky_match_0p5arc": 246,
+    "dr4_brand_new": 1114
+  },
+  "blind_benchmarks": {
+    "vsx_indep_microlens_total": 0,
+    "vsx_indep_microlens_blind_clean": 0,
+    "vsx_indep_microlens_blind_clean_or_b3": 0,
+    "vsx_indep_microlens_blind_impostor": 0,
+    "gsa_microlens_total": 24,
+    "gsa_microlens_blind_clean": 10,
+    "gsa_microlens_blind_clean_or_b3": 20,
+    "gsa_microlens_blind_impostor": 0,
+    "vsx_indep_impostor_total": 6,
+    "vsx_indep_impostor_blind_caught": 0,
+    "gsa_impostor_total": 0,
+    "gsa_impostor_blind_caught": 0
+  },
+  "survey_coverage": {
+    "min_nearest_dr3_nbr_arcsec": 0.3954704043334815,
+    "ztf_visible_dec_gt_m28": 631,
+    "ztf_clean_vettable": 107,
+    "ztf_caught_event": 18,
+    "ztf_repeating_outburst_flag": 13,
+    "ztf_variable_baseline_flag": 0,
+    "ztf_periodic_baseline_flag": 0,
+    "neowise_ge6_visits": 262,
+    "neowise_ir_vetted": 262,
+    "neowise_w1_saturated": 3,
+    "neowise_crowded_6arc": 1116,
+    "neowise_impostor_var_flag": 3,
+    "gsa_matched_total": 153,
+    "gsa_multi_episode": 0,
+    "vsx_provenance_counts": {
+      "NOT_IN_VSX": 1315,
+      "VSX_GAIA_DR_AUTO": 24,
+      "VSX_GAIA_ALERT": 15,
+      "VSX_INDEPENDENT": 6
+    },
+    "companion_tables_status": {
+      "gaia_source": {
+        "status": "ok",
+        "rows": 1360,
+        "n_in_gaia_source": 1359,
+        "n_rescued_from_all_source": 1
+      },
+      "vari_summary": {
+        "status": "ok",
+        "rows": 1360
+      },
+      "spurious_signal": {
+        "status": "ok",
+        "rows": 1360
+      },
+      "science_alerts": {
+        "status": "ok",
+        "rows": 151
+      },
+      "vari_flaring_star": {
+        "status": "ok",
+        "rows": 0
+      },
+      "vari_eclipsing_binary": {
+        "status": "ok",
+        "rows": 0
+      },
+      "vari_agn": {
+        "status": "ok",
+        "rows": 0
+      },
+      "galaxy_candidates": {
+        "status": "ok",
+        "rows": 0
+      },
+      "nss_two_body_orbit": {
+        "status": "ok",
+        "rows": 1
+      }
+    },
+    "n_companion_tables_ok": 9,
+    "n_companion_tables_attempted": 9,
+    "download_errors": {
+      "neowise_errors": 0,
+      "ztf_errors": 0,
+      "vsx_errors": 0,
+      "allwise_errors": 0
+    }
+  },
+  "top_dark_lens_candidates": [
+    {
+      "source_id": "4061275548455342080",
+      "sub_class": "JOINT_MASS_ASTROMETRIC_DARK_LENS_CANDIDATE",
+      "vetting_coverage": "ZTF_AND_NEOWISE",
+      "te_used_d": 152.41756,
+      "u0_used": 0.8208455780261459,
+      "theta_e_mas": 1.7222883,
+      "pi_e": 0.1667753428811904,
+      "m_lens_msun": 1.268026252831707,
+      "m_lens_err_msun": 0.4192535611519893,
+      "vsx_name": "",
+      "gsa_names": ""
+    },
+    {
+      "source_id": "5860179620698137600",
+      "sub_class": "JOINT_MASS_ASTROMETRIC_DARK_LENS_CANDIDATE",
+      "vetting_coverage": "NEOWISE_ONLY",
+      "te_used_d": 109.49831,
+      "u0_used": 0.010724798899892352,
+      "theta_e_mas": 0.52132344,
+      "pi_e": 0.06934562465278331,
+      "m_lens_msun": 0.9230865516273884,
+      "m_lens_err_msun": 0.170587330557506,
+      "vsx_name": "",
+      "gsa_names": "Gaia19bld"
+    },
+    {
+      "source_id": "2929944672635931264",
+      "sub_class": "JOINT_MASS_ASTROMETRIC_DARK_LENS_CANDIDATE",
+      "vetting_coverage": "ZTF_ONLY",
+      "te_used_d": 83.83378,
+      "u0_used": 0.5382289599657082,
+      "theta_e_mas": 2.3730931,
+      "pi_e": 0.3635167837076206,
+      "m_lens_msun": 0.8015757045388127,
+      "m_lens_err_msun": 0.35146292750539776,
+      "vsx_name": "",
+      "gsa_names": "Gaia18cov"
+    },
+    {
+      "source_id": "5877538053093722368",
+      "sub_class": "JOINT_MASS_ASTROMETRIC_DARK_LENS_CANDIDATE",
+      "vetting_coverage": "GAIA_ONLY_NO_CLEAN_OPT_IR",
+      "te_used_d": 81.54761,
+      "u0_used": 0.839307309180428,
+      "theta_e_mas": 1.815175,
+      "pi_e": 0.84856088910043,
+      "m_lens_msun": 0.2626574518243843,
+      "m_lens_err_msun": 0.06510281362603636,
+      "vsx_name": "",
+      "gsa_names": ""
+    },
+    {
+      "source_id": "5836049669868173568",
+      "sub_class": "JOINT_MASS_ASTROMETRIC_DARK_LENS_CANDIDATE",
+      "vetting_coverage": "GAIA_ONLY_NO_CLEAN_OPT_IR",
+      "te_used_d": 84.18642,
+      "u0_used": 0.6853938982089903,
+      "theta_e_mas": 1.0139693,
+      "pi_e": 0.7182419559726809,
+      "m_lens_msun": 0.17334378343170526,
+      "m_lens_err_msun": 0.05087616726773613,
+      "vsx_name": "",
+      "gsa_names": ""
+    },
+    {
+      "source_id": "5304738163418696192",
+      "sub_class": "JOINT_MASS_ASTROMETRIC_DARK_LENS_CANDIDATE",
+      "vetting_coverage": "GAIA_ONLY_NO_CLEAN_OPT_IR",
+      "te_used_d": 92.53598,
+      "u0_used": 0.15695996665972878,
+      "theta_e_mas": 0.7845312,
+      "pi_e": 1.7803962844149224,
+      "m_lens_msun": 0.054106292561597845,
+      "m_lens_err_msun": 0.014343432011579841,
+      "vsx_name": "",
+      "gsa_names": "Gaia18dep"
+    },
+    {
+      "source_id": "2078420406388651520",
+      "sub_class": "LONG_TE_GE100D_HEAVY_LENS_CANDIDATE",
+      "vetting_coverage": "GAIA_ONLY_NO_CLEAN_OPT_IR",
+      "te_used_d": 1122.1094,
+      "u0_used": 0.01572319927531881,
+      "theta_e_mas": 7.6035137,
+      "pi_e": 0.5403265865689262,
+      "m_lens_msun": null,
+      "m_lens_err_msun": null,
+      "vsx_name": "",
+      "gsa_names": "Gaia19duw"
+    },
+    {
+      "source_id": "5957816455046521472",
+      "sub_class": "LONG_TE_GE100D_HEAVY_LENS_CANDIDATE",
+      "vetting_coverage": "GAIA_ONLY_NO_CLEAN_OPT_IR",
+      "te_used_d": 742.914,
+      "u0_used": 0.020272229945872966,
+      "theta_e_mas": 2.5619378,
+      "pi_e": 1.2886929296684806,
+      "m_lens_msun": null,
+      "m_lens_err_msun": null,
+      "vsx_name": "",
+      "gsa_names": ""
+    },
+    {
+      "source_id": "4060931336940814848",
+      "sub_class": "LONG_TE_GE100D_HEAVY_LENS_CANDIDATE",
+      "vetting_coverage": "GAIA_ONLY_NO_CLEAN_OPT_IR",
+      "te_used_d": 719.5028,
+      "u0_used": 0.1262682782499169,
+      "theta_e_mas": 6.0338197,
+      "pi_e": 0.04546505867466678,
+      "m_lens_msun": null,
+      "m_lens_err_msun": null,
+      "vsx_name": "",
+      "gsa_names": ""
+    },
+    {
+      "source_id": "4063503163420014976",
+      "sub_class": "LONG_TE_GE100D_HEAVY_LENS_CANDIDATE",
+      "vetting_coverage": "GAIA_ONLY_NO_CLEAN_OPT_IR",
+      "te_used_d": 563.83844,
+      "u0_used": 0.03079558847786108,
+      "theta_e_mas": 0.06244434,
+      "pi_e": 0.776142776273598,
+      "m_lens_msun": null,
+      "m_lens_err_msun": null,
+      "vsx_name": "",
+      "gsa_names": "Gaia17ail"
+    },
+    {
+      "source_id": "4055637222800442496",
+      "sub_class": "LONG_TE_GE100D_HEAVY_LENS_CANDIDATE",
+      "vetting_coverage": "GAIA_ONLY_NO_CLEAN_OPT_IR",
+      "te_used_d": 544.7569,
+      "u0_used": 0.014253154134494623,
+      "theta_e_mas": -4.6299725,
+      "pi_e": 9.939338327117373,
+      "m_lens_msun": null,
+      "m_lens_err_msun": null,
+      "vsx_name": "",
+      "gsa_names": ""
+    },
+    {
+      "source_id": "5995134605563805056",
+      "sub_class": "LONG_TE_GE100D_HEAVY_LENS_CANDIDATE",
+      "vetting_coverage": "GAIA_ONLY_NO_CLEAN_OPT_IR",
+      "te_used_d": 476.41962,
+      "u0_used": 0.05787509971619008,
+      "theta_e_mas": 6.499192,
+      "pi_e": 0.02560272614099399,
+      "m_lens_msun": null,
+      "m_lens_err_msun": null,
+      "vsx_name": "",
+      "gsa_names": "Gaia18cbf"
+    },
+    {
+      "source_id": "6061372587630941952",
+      "sub_class": "LONG_TE_GE100D_HEAVY_LENS_CANDIDATE",
+      "vetting_coverage": "GAIA_ONLY_NO_CLEAN_OPT_IR",
+      "te_used_d": 398.50037,
+      "u0_used": 0.06037631255384363,
+      "theta_e_mas": 5.2041845,
+      "pi_e": 0.20031159984590202,
+      "m_lens_msun": null,
+      "m_lens_err_msun": null,
+      "vsx_name": "",
+      "gsa_names": ""
+    },
+    {
+      "source_id": "4651390761991393536",
+      "sub_class": "LONG_TE_GE100D_HEAVY_LENS_CANDIDATE",
+      "vetting_coverage": "GAIA_ONLY_NO_CLEAN_OPT_IR",
+      "te_used_d": 286.58142,
+      "u0_used": 0.03708106724342576,
+      "theta_e_mas": 1.2046193,
+      "pi_e": 0.8389101737779378,
+      "m_lens_msun": null,
+      "m_lens_err_msun": null,
+      "vsx_name": "",
+      "gsa_names": "Gaia19eie"
+    },
+    {
+      "source_id": "4254940846504352640",
+      "sub_class": "LONG_TE_GE100D_HEAVY_LENS_CANDIDATE",
+      "vetting_coverage": "GAIA_ONLY_NO_CLEAN_OPT_IR",
+      "te_used_d": 282.3895,
+      "u0_used": 0.1344080923672487,
+      "theta_e_mas": 0.4142657,
+      "pi_e": 0.11691420090767118,
+      "m_lens_msun": null,
+      "m_lens_err_msun": null,
+      "vsx_name": "",
+      "gsa_names": ""
+    }
+  ]
+}

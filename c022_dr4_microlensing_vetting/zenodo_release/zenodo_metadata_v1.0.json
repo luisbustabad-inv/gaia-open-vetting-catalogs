@@ -1,0 +1,35 @@
+{
+  "metadata": {
+    "title": "All-Sky Multi-Survey Audit of All 1,360 Gaia DR4 Gravitational Microlensing Candidates (v1.0)",
+    "upload_type": "dataset",
+    "version": "1.0",
+    "publication_date": "2026-12-27",
+    "description": "<p>Reproducible, unit-tested open-data multi-survey vetting catalog auditing 100% of <code>gaiadr4.vari_microlensing</code> (N = 1,360 unique 64-bit source_ids; 631 ZTF-visible at dec &gt; -28&deg;, 1,360 all-sky NEOWISE-R) against Gaia DR4 companion tables, <code>gaiadr3.vari_microlensing</code>, Cambridge Gaia Science Alerts, IRSA DR3 &le;30&Prime; neighbor cones, Harvard VizieR AAVSO VSX &amp; AllWISE, 10.5-year NEOWISE-R (W1 &lt; 7.0 saturation &amp; &le;6&Prime; crowding guards), and unclipped SNAD ZTF DR light curves (HMJD_UTC &rarr; BJD_TDB).</p><p><b>5-Bucket Summary:</b> 103 dark-lens / valid-&theta;_E / t_E&ge;100 d candidates, 302 clean standard microlensing events, 722 crowded/ambiguous fits, 20 repeating CV/YSO/AGN/LPV impostors, and 213 degenerate/pinned/scan-angle artifacts. <b>Trap #22:</b> 5197.5 d mixed epoch offset, 1/1,360 <code>in_gaia_source=False</code> orphan rescued from <code>all_source_astrometry</code>/<code>all_source_photometry</code>, 960/1150 zero/1-ULP (&lt;1e-6) error &pi;_E, 298 negative &theta;_E, 318/380 naive &theta;_E&ge;3&sigma; vetoed (8 joint valid M_lens, incl. Gaia19bld).</p>",
+    "creators": [
+      {
+        "name": "Bustabad Alonso, Luis",
+        "orcid": "0009-0007-7015-0353"
+      }
+    ],
+    "access_right": "open",
+    "license": "cc-by-4.0",
+    "keywords": [
+      "Gaia DR4",
+      "microlensing",
+      "gravitational microlensing",
+      "isolated black holes",
+      "astrometric microlensing",
+      "NEOWISE-R",
+      "ZTF",
+      "open data",
+      "vetting catalog"
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs",
+        "relation": "isSupplementTo",
+        "resource_type": "software"
+      }
+    ]
+  }
+}
