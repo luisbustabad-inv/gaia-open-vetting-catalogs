@@ -45,6 +45,10 @@ def main() -> None:
     bc = js["bucket_counts"]
     t20 = js["trap20_unrefuted_audit"]
     sc = js["survey_coverage"]
+    br = js["benchmark_refuted_level3"]
+    n_ext_ref = int(br.get("refuted_with_external_survey_indicator", 7))
+    n_ztf_ref = int(br.get("refuted_with_ztf_eclipses", 1))
+    n_gg_ref = int(br.get("refuted_gaia_or_glare_only", 11))
     n_comp_ok = int(sc.get("n_companion_tables_ok", 7))
     n_comp_att = int(sc.get("n_companion_tables_attempted", 8))
     comp_note = (
@@ -133,7 +137,10 @@ def main() -> None:
                 f"WISE-saturated giants)/unconstrained/mass-gap (1.4&ndash;3.0 Msun)/modest-amplitude Gaia-LPV "
                 f"(incl. Level-1 Gaia-BH15, &Delta;W1=0.052 mag) needing spectra, "
                 f"{bc['LPV_PHOTOCENTER_JITTER_EB_OR_TRIPLE_IMPOSTOR']} LPV/RVB/EB impostors, and "
-                f"{bc['GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT']} Gaia DR4 refuted or spurious extreme-e orbits.</p>"
+                f"{bc['GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT']} Gaia DR4 refuted or spurious extreme-e orbits "
+                f"(Level-3 additional flags: {br['refuted_with_independent_impostor_flag']}/71 = {n_ext_ref} "
+                f"external incl. {n_ztf_ref} ZTF EB BHOI-053 p_est=1/201 + {n_gg_ref} Gaia/glare-only; "
+                f"joint K_Gaia/K0 diagnostic flags BHOI-123 at K/K0=0.308 and supports BH15 at K/K0=0.984).</p>"
             ),
             "creators": [{"name": "Bustabad Alonso, Luis", "orcid": "0009-0007-7015-0353"}],
             "access_right": "open",

@@ -68,7 +68,7 @@ def _find_prior_overlaps(source_ids: set[str]) -> dict[str, list[str]]:
         ("c016", "c016_hotsd_compact_binaries/data/processed/*master*.csv"),
         ("c017", "c017_gaia_sb1_dark_companions/data/processed/*master*.csv"),
         ("c018", "c018_wd_200_400pc_megasweep/data/processed/*master*.csv"),
-        ("c019", "c019_hotsd_candidates_megasweep/data/processed/*master*.csv"),
+        ("c019", "c019_hotsd_candidates_megasweep/data/processed/*.csv"),
         ("c020", "c020_dr4_exoplanet_transit_vetting/data/processed/*master*.csv"),
     ]
     for label, pat in master_patterns:
@@ -156,9 +156,10 @@ def main() -> None:
         "significance", "m1", "m2", "m2_lower", "m2_upper", "eff_single_ms_glare_ratio",
         "f_ratio_single_ms_585nm", "f_ratio_single_ms_860nm", "eff_inner_pair_glare_ratio",
         "rules_out_single_ms", "rules_out_inner_ms_ms_triple", "luminous_host_marginal_glare",
-        "r1_over_rl1", "pred_ellip_amp_mag",
+        "r1_over_rl1", "pred_ellip_amp_mag", "k0_dark_pred_kms", "rv_k_over_k0_dark", "rv_astrom_status",
         "n_neo_visits", "neowise_ir_vetted", "neowise_vetting_status", "neo_w1_saturated",
-        "neo_w1_intra_visit_iqr_med", "neo_w1_range", "neo_w1_chi2_red", "n_ztf_clean", "ztf_chi2_trim",
+        "neo_w1_intra_visit_iqr_med", "neo_w1_range", "neo_w1_chi2_red", "n_ztf_clean", "ztf_clean_vetted",
+        "ztf_forced_period_tested", "ztf_chi2_trim",
         "ztf_mag_range_98_02", "forced_amp_p2p_mag", "forced_lono_log10_fap", "halo_class",
         "nearest_nbr_arcsec", "nearest_nbr_gmag", "vsx_name", "vsx_type", "vsx_provenance",
         "prior_series_overlap", "evidence_tags", "notes_clean",
@@ -175,20 +176,29 @@ def main() -> None:
 
     unrefuted = df[~_bool_col(df, "is_gaia_refuted")]
     refuted = df[_bool_col(df, "is_gaia_refuted")]
-    ref_with_indep_flag = int(
-        (
-            _bool_col(refuted, "note_is_lpv")
-            | _bool_col(refuted, "in_vari_lpv")
-            | _bool_col(refuted, "in_vari_eb")
-            | _bool_col(refuted, "note_is_eb")
-            | _bool_col(refuted, "note_is_be_gcas")
-            | _bool_col(refuted, "note_is_stripped_be")
-            | _bool_col(refuted, "neo_lpv_or_ir_var_flag")
-            | _bool_col(refuted, "fails_ms_glare_veto")
-            | _bool_col(refuted, "ztf_bls_valid")
-            | refuted["evidence_tags"].astype(str).str.contains("VSX_INDEP_|ZTF_LPV_PULSATION|TRAP16_INNER", regex=True)
-        ).sum()
+    ext_mask = (
+        _bool_col(refuted, "neo_lpv_or_ir_var_flag")
+        | _bool_col(refuted, "ztf_bls_valid")
+        | refuted["evidence_tags"].astype(str).str.contains("VSX_INDEP_|ZTF_LPV_PULSATION|TRAP16_INNER", regex=True)
     )
+    any_mask = (
+        ext_mask
+        | _bool_col(refuted, "note_is_lpv")
+        | _bool_col(refuted, "in_vari_lpv")
+        | _bool_col(refuted, "in_vari_eb")
+        | _bool_col(refuted, "note_is_eb")
+        | _bool_col(refuted, "note_is_be_gcas")
+        | _bool_col(refuted, "note_is_stripped_be")
+        | _bool_col(refuted, "fails_ms_glare_veto")
+    )
+    ref_with_indep_flag = int(any_mask.sum())
+    ref_with_ext_indicator = int(ext_mask.sum())
+    ref_with_ztf_ecl = int(_bool_col(refuted, "ztf_bls_valid").sum())
+    ref_gaia_or_glare_only = int((any_mask & ~ext_mask).sum())
+
+    # Joint RV-vs-astrometry summary across unrefuted AstroSpectroSB1 orbits.
+    asb_unr = unrefuted[unrefuted["solution_type"].astype(str).str.strip() == "AstroSpectroSB1"].copy()
+    rv_status_counts = {str(k): int(v) for k, v in asb_unr["rv_astrom_status"].value_counts().items()} if "rv_astrom_status" in asb_unr.columns else {}
 
     p1_meta = json.loads(PHASE1_JSON.read_text(encoding="utf-8")) if PHASE1_JSON.exists() else {}
     n_overlap = int((df["prior_series_overlap"].astype(str).str.strip() != "").sum())
@@ -251,7 +261,19 @@ def main() -> None:
         "benchmark_refuted_level3": {
             "total_refuted": int(len(refuted)),
             "refuted_with_independent_impostor_flag": ref_with_indep_flag,
+            "refuted_with_any_additional_flag": ref_with_indep_flag,
+            "refuted_with_external_survey_indicator": ref_with_ext_indicator,
+            "refuted_with_ztf_eclipses": ref_with_ztf_ecl,
+            "refuted_gaia_or_glare_only": ref_gaia_or_glare_only,
+            "external_indicator_ids": sorted(refuted.loc[ext_mask, "gaia_black_hole_candidate_id"].astype(str).tolist()),
+            "gaia_or_glare_only_ids": sorted(refuted.loc[any_mask & ~ext_mask, "gaia_black_hole_candidate_id"].astype(str).tolist()),
             "refuted_reason_counts": {str(k): int(v) for k, v in refuted["refute_reason_clean"].value_counts().items()},
+        },
+        "joint_rv_consistency_summary": {
+            "n_unrefuted_astrospectrosb1": int(len(asb_unr)),
+            "status_counts": rv_status_counts,
+            "b1_forced_period_testable_count": int(_bool_col(b1_df, "ztf_forced_period_tested").sum()) if "ztf_forced_period_tested" in b1_df.columns else 0,
+            "follow_up_targets_csv_rows": int(len(df_clean)),
         },
         "survey_coverage": {
             "neowise_with_visits": int((pd.to_numeric(df["n_neo_visits"], errors="coerce").fillna(0) >= 6).sum()),
@@ -308,7 +330,7 @@ def main() -> None:
         d = level_cross[f"level_{lvl}"]
         print(f"  Level {lvl}: B1={d[BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED]:2d} B2={d[BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT]:2d} B3={d[BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA]:2d} B4={d[BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR]:2d} B5={d[BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT]:2d}")
     print(f"\nClean targets exported: {len(df_clean)} -> {CLEAN_TARGETS_CSV.name}")
-    print(f"Refuted Level-3 rows independently flagged: {ref_with_indep_flag}/{len(refuted)}")
+    print(f"Refuted Level-3 rows flagged: {ref_with_indep_flag}/{len(refuted)} ({ref_with_ext_indicator} external incl. {ref_with_ztf_ecl} ZTF EB + {ref_gaia_or_glare_only} Gaia/glare-only)")
     print(f"Min nearest DR3 neighbor sep: {summary['survey_coverage']['min_nearest_dr3_nbr_arcsec']:.4f}\"")
 
 

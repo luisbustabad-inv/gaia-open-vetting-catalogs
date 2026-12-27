@@ -2,7 +2,7 @@
   "total_rows": 126,
   "unique_source_ids": 126,
   "utf8_mojibake_repaired_rows": 3,
-  "elapsed_s": 281.8,
+  "elapsed_s": 243.8,
   "companion_tables_status": {
     "gaia_source": {
       "status": "ok",

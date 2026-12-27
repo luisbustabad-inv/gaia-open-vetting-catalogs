@@ -236,7 +236,7 @@ def test_longp_permutation_fap_bounds() -> None:
     e = np.full(60, 0.01)
     y[[5, 19, 41]] = 0.25
     pfap = compute_longp_permutation_fap(t, y, e, dep_mag=0.25, dur_d=0.06, n_nights_obs=3, n_trials=40, seed=42)
-    assert 0.0 <= pfap <= 1.0
+    assert 0.0 < pfap <= 1.0
 
 
 def test_all_5_buckets_classification() -> None:
@@ -569,3 +569,85 @@ def test_gaia_lpv_flagged_modest_amp_routes_to_bucket3_while_vsx_rvb_routes_to_b
     b_rvb, sc_rvb, tags_rvb = classify_dr4_bh_candidate(r_rvb)
     assert b_rvb == BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR
     assert "LPV" in sc_rvb and "VSX_INDEP_LPV_MIRA_SR" in tags_rvb
+
+
+def test_joint_rv_consistency_bhoi123_deficit_bh15_backing_and_bhoi075_excess() -> None:
+    from dr4_bh_math import compute_joint_rv_consistency
+    # Gaia-BHOI-123: K_Gaia=25.52 vs K0~82.93 -> K/K0~0.308 RV deficit alert.
+    r123 = compute_joint_rv_consistency(
+        solution_type="AstroSpectroSB1",
+        semi_major_axis_mas=1.315, parallax_mas=1.9625, tentative_parallax_bias_mas=0.0,
+        period_d=125.112, eccentricity=0.0, inclination_deg=90.0,
+        semi_amplitude_primary_kms=25.52, significance=30.0,
+    )
+    assert r123["rv_astrom_status"] == "RV_DEFICIT_ALERT"
+    assert r123["rv_k_over_k0_dark"] < 0.65
+
+    # Gaia-BH15: K_Gaia=56.81 vs K0~57.71 -> consistent dark-orbit dynamic backing.
+    r15 = compute_joint_rv_consistency(
+        solution_type="AstroSpectroSB1",
+        semi_major_axis_mas=4.602, parallax_mas=0.3694, tentative_parallax_bias_mas=0.0,
+        period_d=2620.75, eccentricity=0.0, inclination_deg=90.0,
+        semi_amplitude_primary_kms=56.81, significance=30.0,
+    )
+    # Approximate check (exact i, e from CSV tested in hygiene test below).
+    assert r15["k0_dark_pred_kms"] > 0.0 and math.isfinite(r15["rv_k_over_k0_dark"])
+
+    # Gaia-BHOI-075: K_Gaia=43.61 vs K0=28.20 -> excess secondary light alert.
+    r75 = compute_joint_rv_consistency(
+        solution_type="AstroSpectroSB1",
+        semi_major_axis_mas=0.861, parallax_mas=0.3776, tentative_parallax_bias_mas=0.0,
+        period_d=873.53, eccentricity=0.0, inclination_deg=90.0,
+        semi_amplitude_primary_kms=43.61, significance=20.0,
+    )
+    assert r75["rv_astrom_status"] == "RV_EXCESS_SECONDARY_LIGHT"
+    assert r75["rv_k_over_k0_dark"] > 1.35
+
+    # Orbital-only solution -> NOT_APPLICABLE.
+    ro = compute_joint_rv_consistency(
+        solution_type="Orbital",
+        semi_major_axis_mas=1.0, parallax_mas=1.0, period_d=100.0,
+        eccentricity=0.2, inclination_deg=60.0, semi_amplitude_primary_kms=50.0,
+    )
+    assert ro["rv_astrom_status"] == "NOT_APPLICABLE"
+
+
+def test_audit_hygiene_no_minus1_prob_finite_mc_fap_5_overlaps_and_18_7_split() -> None:
+    master_p = C21_ROOT / "data" / "processed" / "color21_dr4_bh_master.csv"
+    summary_p = C21_ROOT / "reports" / "c021_phase2_summary.json"
+    if not (master_p.exists() and summary_p.exists()):
+        pytest.skip("Outputs not generated yet.")
+    df = pd.read_csv(master_p, dtype={"source_id": str}, keep_default_na=False, na_values=SAFE_NA_VALUES)
+    js = json.loads(summary_p.read_text(encoding="utf-8"))
+
+    # Zero -1.0 sentinels in vari_best_class_prob.
+    probs = pd.to_numeric(df["vari_best_class_prob"], errors="coerce")
+    assert int((probs == -1.0).sum()) == 0
+
+    # Zero exact 0.0 Monte Carlo permutation p-values (Phipson & Smyth 2010: >= 1/(n+1)).
+    pfaps = pd.to_numeric(df["ztf_bls_perm_fap"], errors="coerce").dropna()
+    assert len(pfaps) >= 1 and (pfaps > 0.0).all()
+
+    # Exact 5 prior overlaps (incl. Gaia-BH6 in c019 ledger).
+    assert js["prior_series_overlap_count"] == 5
+    assert js["new_unique_stars"] == 121
+    ov_ids = {o["source_id"] for o in js["prior_series_overlaps"]}
+    assert "482419939396318208" in ov_ids
+
+    # Exact 18/71 = 7 external (incl. 1 ZTF EB) + 11 Gaia/glare-only Level-3 split.
+    br = js["benchmark_refuted_level3"]
+    assert br["refuted_with_any_additional_flag"] == 18
+    assert br["refuted_with_external_survey_indicator"] == 7
+    assert br["refuted_with_ztf_eclipses"] == 1
+    assert br["refuted_gaia_or_glare_only"] == 11
+
+    # Exact K/K0 checks on master CSV rows.
+    b123 = df[df["gaia_black_hole_candidate_id"] == "Gaia-BHOI-123"].iloc[0]
+    assert b123["rv_astrom_status"] == "RV_DEFICIT_ALERT"
+    assert abs(float(b123["rv_k_over_k0_dark"]) - 0.308) < 0.01
+    b15 = df[df["gaia_black_hole_name"] == "Gaia-BH15"].iloc[0]
+    assert b15["rv_astrom_status"] == "CONSISTENT_DARK_ORBIT"
+    assert abs(float(b15["rv_k_over_k0_dark"]) - 0.984) < 0.01
+    b75 = df[df["gaia_black_hole_candidate_id"] == "Gaia-BHOI-075"].iloc[0]
+    assert b75["rv_astrom_status"] == "RV_EXCESS_SECONDARY_LIGHT"
+    assert abs(float(b75["rv_k_over_k0_dark"]) - 1.546) < 0.01

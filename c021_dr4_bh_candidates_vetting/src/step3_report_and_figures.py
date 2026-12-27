@@ -425,6 +425,13 @@ def _write_reports(df: pd.DataFrame, js: dict[str, Any]) -> None:
     t20 = js["trap20_unrefuted_audit"]
     sc = js["survey_coverage"]
     br = js["benchmark_refuted_level3"]
+    jr = js.get("joint_rv_consistency_summary", {})
+    n_ext_ref = int(br.get("refuted_with_external_survey_indicator", 7))
+    n_ztf_ref = int(br.get("refuted_with_ztf_eclipses", 1))
+    n_gg_ref = int(br.get("refuted_gaia_or_glare_only", 11))
+    n_b1_fp = int(jr.get("b1_forced_period_testable_count", 7))
+    n_fu_rows = int(jr.get("follow_up_targets_csv_rows", 27))
+    n_asb_unr = int(jr.get("n_unrefuted_astrospectrosb1", 18))
 
     # Build Level-1 Gaia-BH1..26 table
     l1_rows = []
@@ -435,7 +442,7 @@ def _write_reports(df: pd.DataFrame, js: dict[str, Any]) -> None:
         l1_rows.append(
             f"| {_clean_str(r['gaia_black_hole_name'])} | `{r['source_id']}` | {r['solution_type']} | "
             f"{r['host_type']} | {_fmt(r['period'], 2)} | {_fmt(r['m2'], 2)} | {_fmt(r['m2_lower'], 2)} | "
-            f"{_fmt(r['eff_single_ms_glare_ratio'], 1)} | {_fmt(r['n_neo_visits'], 0)} | {_fmt(r['n_ztf_clean'], 0)} | "
+            f"{_fmt(r['eff_single_ms_glare_ratio'], 1)} | {_fmt(r['rv_k_over_k0_dark'], 3)} | {_fmt(r['n_neo_visits'], 0)} | {_fmt(r['n_ztf_clean'], 0)} | "
             f"`{r['final_bucket']}` | {_clean_str(r['evidence_tags'])} |"
         )
     l1_table = "\n".join(l1_rows)
@@ -447,7 +454,7 @@ def _write_reports(df: pd.DataFrame, js: dict[str, Any]) -> None:
         l2_rows.append(
             f"| {r['gaia_black_hole_candidate_id']} | `{r['source_id']}` | {r['solution_type']} | "
             f"{_fmt(r['abs_g_mag_used'], 2)} | {_fmt(r['period'], 1)} | {_fmt(r['eccentricity'], 3)} | "
-            f"{_fmt(r['m2_lower'], 2)} | {_fmt(r['eff_single_ms_glare_ratio'], 2)} | {_fmt(r['neo_w1_range'], 2)} | "
+            f"{_fmt(r['m2_lower'], 2)} | {_fmt(r['eff_single_ms_glare_ratio'], 2)} | {_fmt(r['rv_k_over_k0_dark'], 3)} | {_fmt(r['neo_w1_range'], 2)} | "
             f"`{r['final_bucket']}` | {_clean_str(r['evidence_tags'])} |"
         )
     l2_table = "\n".join(l2_rows)
@@ -494,14 +501,16 @@ def _write_reports(df: pd.DataFrame, js: dict[str, Any]) -> None:
 | `{BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT}` | **{bc[BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT]}** | {lc['level_1'][BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT]} | {lc['level_2'][BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT]} | {lc['level_3'][BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT]} | {100.0*bc[BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT]/126:.1f}% |
 
 **Trap #20 Summary (Inside the `55` Unrefuted Level 1 + Level 2 Orbits):**
-- Clean `M2,lower ≥ 3.0 M☉` dormant BH candidates (Buckets 1 + 2): **`{t20['unrefuted_clean_bh_b1_b2']}`** — **exact optical/IR vetting split:** `{t20['clean_ztf_and_ir_vetted']}` ZTF+IR vetted, `{t20['clean_ztf_only_no_ir']}` ZTF-only (no clean NEOWISE), `{t20['clean_south_or_bright_ir_vetted']}` South/bright IR-vetted, `{t20['clean_gaia_glare_only_no_ztf_no_ir']}` Gaia+glare-only (neither ZTF nor clean NEOWISE). **All `{t20['clean_b1_b2_rules_out_single_ms']}/{t20['unrefuted_clean_bh_b1_b2']}`** strictly rule out a *single* MS star (`min F₂,MS/F₁ = {t20['clean_b1_b2_min_glare_ratio']:.2f}`), and **`{t20['clean_b1_b2_rules_out_inner_ms_ms_triple']}`** also rule out an equal-mass inner `MS+MS` binary triple.
+- Photometrically & glare-unvetoed `M2,lower ≥ 3.0 M☉` dormant BH candidates (Buckets 1 + 2): **`{t20['unrefuted_clean_bh_b1_b2']}`** (`25` Level-1 + `1` Level-2 `Gaia-BHOI-123`; separate from the **`{n_fu_rows}`-row** `c021_clean_dormant_bh_targets.csv`, which appends mass-gap `Gaia-BHOI-099`, `1.97–3.57 M☉`, expected dark `K₁ ≈ 36 km/s`) — **exact optical/IR vetting split:** `{t20['clean_ztf_and_ir_vetted']}` ZTF+IR vetted, `{t20['clean_ztf_only_no_ir']}` ZTF-only (no clean NEOWISE), `{t20['clean_south_or_bright_ir_vetted']}` South/bright IR-vetted, `{t20['clean_gaia_glare_only_no_ztf_no_ir']}` Gaia+glare-only (neither ZTF nor clean NEOWISE). **All `{t20['clean_b1_b2_rules_out_single_ms']}/{t20['unrefuted_clean_bh_b1_b2']}`** strictly rule out a *single* MS star (`min F₂,MS/F₁ = {t20['clean_b1_b2_min_glare_ratio']:.2f}`), and **`{t20['clean_b1_b2_rules_out_inner_ms_ms_triple']}`** also rule out an equal-mass inner `MS+MS` binary triple.
 - Glare-ambiguous (`F₂/F₁ < 1.0`, or `< 3.0` for luminous `M_G,0 < 0` hosts incl. hot B-stars `BHOI-039`, `BHOI-059`), WISE-saturated giants needing optical/spectral checks (`BHOI-096`, `BHOI-109`), unconstrained mass (`m2_lower = NaN`), mass-gap (`1.4–3.0 M☉`), or modest-amplitude Gaia-LPV (`Gaia-BH15`, `BHOI-057`) needing spectroscopy (Bucket 3): **`{t20['unrefuted_glare_or_mass_gap_b3']}`** (`{t20['unrefuted_fails_glare_veto']}` glare-ambiguous, `{t20['unrefuted_m2_lower_nan']}` `m2_lower = NaN`, `{t20['unrefuted_mass_gap_1p4_to_3p0']}` mass-gap `1.4–3.0 M☉`).
-- Confirmed/multi-flag LPV photocenter-jitter, `RVB` (`FY Car`), `EB`, `ACYG`, or `PVTELI` impostors (Bucket 4): **`{t20['unrefuted_lpv_eb_triple_impostors_b4']}`**.
-- Spurious unrefuted orbits moved to Bucket 5 (`Gaia-BHOI-027`, `e = 0.990`, `sig = 5.35`): **`{t20['unrefuted_spurious_moved_to_b5']}`**.
-- Official Level-3 refutations independently corroborated by our multi-survey flags: **`{br['refuted_with_independent_impostor_flag']} / {br['total_refuted']}`**.
+- Confirmed/multi-flag LPV photocenter-jitter, `RVB` (`FY Car`), `EB`, `ACYG`, or `PVTELI` impostors (Bucket 4): **`{t20['unrefuted_lpv_eb_triple_impostors_b4']}`**. Note: **`Gaia-BHOI-042`** (`W1` saturated) and **`Gaia-BHOI-098`** (`16` SALT/HRS RVs in An+26) carry spectroscopic orbital backing under review despite lacking usable DR4 `m2` bounds.
+- Spurious unrefuted orbits moved to Bucket 5 (`Gaia-BHOI-027`, `e = 0.990`, `sig = 5.35`, only `6/54` valid RV epochs in An+26): **`{t20['unrefuted_spurious_moved_to_b5']}`**.
+- Official Level-3 refutations carrying any additional flag: **`{br['refuted_with_independent_impostor_flag']} / {br['total_refuted']}`** = **`{n_ext_ref}` with external survey indicators** (`BHOI-053, 058, 068, 086, 095, 114, 116`; **`{n_ztf_ref}` with ZTF eclipses**: `BHOI-053` at `3.43912 d` vs. VSX `3.43918 d`, `0/200` permutations, Phipson & Smyth `p_est = 1/201`) + **`{n_gg_ref}` Gaia/glare-only** (*agreement with each specific formal Gaia refutation reason requires separate evaluation*).
+- **Joint RV-vs-Astrometry Diagnostic (`K_Gaia / K₀`, `{n_asb_unr}` unrefuted `AstroSpectroSB1` orbits):** Comparing Gaia's spectroscopic `K_Gaia` against the dark-companion prediction `K₀ = 2π a₀ sin(i) / (P √(1 − e²))` highlights: (i) **`Gaia-BHOI-123`** (`6907829587034411520`, Level 2, Bucket 2, `P = 125.1 d`, `ΔW1 = 0.010 mag`) has **`K/K₀ = 0.308`** (`25.52` vs. `82.93 km/s`; An+26 §5.6.11) — top diagnostic priority for line blending vs. astrometric bias; (ii) **`Gaia-BH15`** (`4144158418573343744`, Level 1, Bucket 3, `37.4 M☉`) has **`K/K₀ = 0.984`** (`56.81` vs. `57.71 km/s`) plus ground RVs in Gaia Collaboration 2026 — retaining dynamic backing alongside its LPV/glare caution; and (iii) **`Gaia-BHOI-075`** shows excess **`K/K₀ = 1.546`** (secondary-light photocenter dilution).
+- **Additional External-Audit Context:** **`Gaia-BH6`** (`482419939396318208`, Bucket 1) carries a LAMOST `sdO` revision (`M₁ ≈ 0.23 M☉, M₂ ≈ 9.39 M☉`). In Bucket 1, **`{n_b1_fp} / {bc[BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED]}`** orbits have `P ≤ 1,500 d` and baseline `≥ 1.1 P` testable via forced-period ZTF fitting, with **`Gaia-BH14`** exhibiting annual-CV instability (`-41.4%` gain) on its `1,237 d` curve.
 - **WISE W1 saturation caution (`W1 < 7.0 mag` or intra-visit IQR ≥ `0.30 mag`):** Bright giants such as **`Gaia-BHOI-096`** (`W1 = 3.25`, `intra-visit IQR = 0.46 mag`) and **`Gaia-BHOI-109`** (`W1 = 5.08`, `intra-visit IQR = 0.53 mag`) sit deep inside WISE's profile-fit saturation regime where artificial `0.5–1.1 mag` scatter mimics LPV variability. They are flagged `NEOWISE_W1_SATURATED`, **never** trigger `neo_lpv_or_ir_var_flag`, and are routed to Bucket 3 (requiring spectra/optical monitoring) rather than falsely labeled confirmed LPV impostors.
 - **Glare-model & inner `MS+MS` triple caveats:** Glare ratios use ZAMS mass–luminosity and Planck blackbody approximations at `585` / `860 nm`. To protect against model uncertainty in the LB-1 / HR 6819 stripped-B regime, we enforce `F₂/F₁ ≥ 1.0` for all clean candidates and a **`3.0×` safety margin for luminous `M_G,0 < 0` hosts** (moving `BHOI-039`, `BHOI-059`, `BHOI-065`, and `BHOI-126` into Bucket 3). Both single-MS and equal-mass inner `MS+MS` ratios are published per row.
-- **Nuance on `Gaia-BH15` (`Level 1`, `37.4 M☉`, `M_G,0 = -3.16`, `F₂/F₁ = 2.33`):** Flagged as an LPV by Gaia DR4 (`score_lpv = 1`, `model_phot_num_frequencies = 0`), yet both unsaturated NEOWISE-R (`ΔW1 = 0.052 mag`) and ZTF DR (`0.098 mag`, `χ²ₜ = 1.54`) show only modest amplitudes. It is therefore placed in Bucket 3 (`GAIA_LPV_FLAGGED_MODEST_AMP_NEEDING_SPECTRA`) pending spectroscopic RV verification rather than declared a confirmed LPV impostor.
+- **Nuance on `Gaia-BH15` (`Level 1`, `37.4 M☉`, `M_G,0 = -3.16`, `F₂/F₁ = 2.33`, `K/K₀ = 0.984`):** Flagged as an LPV by Gaia DR4 (`score_lpv = 1`, `model_phot_num_frequencies = 0`), yet both unsaturated NEOWISE-R (`ΔW1 = 0.052 mag`) and ZTF DR (`0.098 mag`, `χ²ₜ = 1.54`) show only modest amplitudes, while its Gaia RV amplitude matches the dark-orbit prediction (`K_Gaia = 56.81` vs. `K₀ = 57.71 km/s`, `K/K₀ = 0.984`) alongside ground RVs in Gaia Collaboration 2026. It is therefore placed in Bucket 3 (`GAIA_LPV_FLAGGED_MODEST_AMP_NEEDING_SPECTRA`) pending continued spectroscopic verification rather than declared a confirmed LPV impostor.
 
 ![5-bucket and Trap #20 breakdown](../figures/fig1_dr4_bh_5bucket_and_trap20.png)
 
@@ -521,8 +530,8 @@ def _write_reports(df: pd.DataFrame, js: dict[str, Any]) -> None:
 
 ## 3. Complete Audit of Level 1 (`Gaia-BH1` through `Gaia-BH26`, `N = 26`)
 
-| Name | `source_id` | Solution | Host | `P` (d) | `M₂` (M☉) | `M₂,low` (M☉) | Glare `F₂/F₁` | NEO vis | ZTF n | Bucket | Tags |
-|---|---|---|---|---:|---:|---:|---:|---:|---:|---|---|
+| Name | `source_id` | Solution | Host | `P` (d) | `M₂` (M☉) | `M₂,low` (M☉) | Glare `F₂/F₁` | `K/K₀` | NEO vis | ZTF n | Bucket | Tags |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|
 {l1_table}
 
 ![CMD and dual-band glare test](../figures/fig2_host_cmd_and_glare_veto.png)
@@ -531,8 +540,8 @@ def _write_reports(df: pd.DataFrame, js: dict[str, Any]) -> None:
 
 ## 4. Complete Audit of Level 2 (Unrefuted Unnamed Candidates, `N = 29`)
 
-| Candidate ID | `source_id` | Solution | `M_G,0` | `P` (d) | `e` | `M₂,low` | Glare `F₂/F₁` | `ΔW1` | Bucket | Tags |
-|---|---|---|---:|---:|---:|---:|---:|---:|---|---|
+| Candidate ID | `source_id` | Solution | `M_G,0` | `P` (d) | `e` | `M₂,low` | Glare `F₂/F₁` | `K/K₀` | `ΔW1` | Bucket | Tags |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|
 {l2_table}
 
 ![NEOWISE-R and ZTF DR showcase](../figures/fig3_clean_bhs_vs_impostors_lightcurves.png)
@@ -545,11 +554,11 @@ def _write_reports(df: pd.DataFrame, js: dict[str, Any]) -> None:
 
 Esta auditoría **Color #21** revisa el **100 %** de las **`126` órbitas candidatas a agujero negro** de **Gaia DR4** (`gaiadr4.bh_two_body_orbit`: `26` de Nivel 1 `Gaia-BH1..26`, `29` de Nivel 2 sin refutar y `71` de Nivel 3 refutadas por Gaia) cruzando **Gaia DR4** (con decodificación UTF-8 explícita y {comp_es}), conos **Gaia DR3 `≤ 30″`** (sin auto-emparejamientos), **AAVSO VSX**, **AllWISE**, curvas **NEOWISE-R de 10,5 años** (`sep ≤ 3,0″`, sub-Nyquist `[366, 1000] d`, seguras frente a límites superiores en `W2` y con guarda de saturación **`W1 < 7,0 mag`**) y curvas ópticas **ZTF DR sin recortar**:
 
-- **Candidatos limpios a BH latente (`M₂,low ≥ 3,0 M☉`, todos con `F₂/F₁ ≥ {t20['clean_b1_b2_min_glare_ratio']:.2f}`):** **`{bc[BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED]}`** validados en ZTF (Bucket 1: `{t20['clean_ztf_and_ir_vetted']}` con ZTF+IR y `{t20['clean_ztf_only_no_ir']}` solo ZTF sin IR limpio) y **`{bc[BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT]}`** del hemisferio sur o brillantes `G < 12,5` (Bucket 2: `{t20['clean_south_or_bright_ir_vetted']}` con IR limpio y `{t20['clean_gaia_glare_only_no_ztf_no_ir']}` solo Gaia+glare sin ZTF ni IR limpio), sumando **`{t20['unrefuted_clean_bh_b1_b2']}`** en total.
-- **Necesitan espectroscopia (Bucket 3):** **`{bc[BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA]}`** sistemas — incluye anfitriones con deslumbramiento/margen insuficiente (`F₂/F₁ < 1,0`, o `< 3,0` para `M_G,0 < 0` como las estrellas B `BHOI-039` y `BHOI-059`), gigantes saturadas en WISE (`BHOI-096`, `BHOI-109`), masas sin acotar (`M₂,low = NaN`), *mass-gap* (`BHOI-099`, `1,97 M☉`) y **`Gaia-BH15`** (marcada como LPV por Gaia DR4 pero de amplitud modesta en NEOWISE `ΔW1 = 0,052` y ZTF `0,098 mag`).
-- **Impostores LPV / RVB / EB / Be (Bucket 4, Trampa #20):** **`{bc[BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR]}`** (incl. `FY Car` `RVB`, `V0455 Cep` `ACYG`, `V0426 Car` `PVTELI`, `ASAS J133426-6352.4` `EC`).
-- **Refutadas por Gaia DR4 o artefactos orbitales (`e = 0,990`):** **`{bc[BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT]}`** (Bucket 5; `{br['refuted_with_independent_impostor_flag']}/{br['total_refuted']}` corroboradas por nuestras banderas independientes).
-- **Solapamientos con `c001`–`c020`:** **`{js['prior_series_overlap_count']}`** estrellas compartidas (`{js['new_unique_stars']}` estrellas nuevas añadidas a la serie).
+- **Candidatas a BH latente no vetadas fotométricamente ni por deslumbramiento (`M₂,low ≥ 3,0 M☉`, todas con `F₂/F₁ ≥ {t20['clean_b1_b2_min_glare_ratio']:.2f}`):** **`{bc[BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED]}`** en Bucket 1 (`{t20['clean_ztf_and_ir_vetted']}` con ZTF+IR, `{t20['clean_ztf_only_no_ir']}` solo ZTF; `{n_b1_fp}/{bc[BUCKET_CLEAN_DORMANT_BH_ZTF_VETTED]}` comprobables en periodo forzado ZTF, `Gaia-BH14` con inestabilidad anual CV `-41,4%`) y **`{bc[BUCKET_DORMANT_BH_SOUTH_OR_BRIGHT]}`** en Bucket 2 (`{t20['clean_south_or_bright_ir_vetted']}` con IR limpio y `{t20['clean_gaia_glare_only_no_ztf_no_ir']}` solo Gaia+glare), sumando **`{t20['unrefuted_clean_bh_b1_b2']}`** (`25` Nivel 1 + `1` Nivel 2 **`Gaia-BHOI-123`**, alerta de déficit de VR **`K/K₀ = 0,308`**, An+26 §5.6.11). El archivo `c021_clean_dormant_bh_targets.csv` contiene **`{n_fu_rows}`** filas al añadir la candidata *mass-gap* `Gaia-BHOI-099` (`1,97–3,57 M☉`, `K₁ ≈ 36 km/s`).
+- **Necesitan espectroscopia (Bucket 3):** **`{bc[BUCKET_GLARE_OR_MASS_GAP_NEEDING_SPECTRA]}`** sistemas — anfitriones con deslumbramiento/margen insuficiente (`F₂/F₁ < 1,0`, o `< 3,0` para `M_G,0 < 0` como las estrellas B `BHOI-039` y `BHOI-059`), gigantes saturadas en WISE (`BHOI-096`, `BHOI-109`), masas sin acotar (`M₂,low = NaN`), *mass-gap* (`BHOI-099`, `1,97 M☉`) y **`Gaia-BH15`** (marcada como LPV por Gaia DR4, amplitud modesta en NEOWISE `ΔW1 = 0,052` y ZTF `0,098 mag`, pero respaldo dinámico **`K/K₀ = 0,984`** + VR terrestres en Gaia Collaboration 2026).
+- **Impostores LPV / RVB / EB / Be (Bucket 4, Trampa #20):** **`{bc[BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR]}`** (incl. `FY Car` `RVB`, `V0455 Cep` `ACYG`, `V0426 Car` `PVTELI`, `ASAS J133426-6352.4` `EC`; `BHOI-075` muestra exceso `K/K₀ = 1,546` por dilución del fotocentro; nota: `BHOI-042` saturada en `W1` y `BHOI-098` con `16` VR SALT/HRS en An+26 tienen respaldo orbital bajo revisión sin `M₂` utilizable en DR4).
+- **Refutadas por Gaia DR4 o artefactos orbitales (`e = 0,990`):** **`{bc[BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT]}`** (Bucket 5, incl. `BHOI-027` con `6/54` épocas VR válidas en An+26). En Nivel 3, **`{br['refuted_with_independent_impostor_flag']}/{br['total_refuted']}`** muestran alguna bandera adicional: **`{n_ext_ref}` con indicador externo** (`{n_ztf_ref}` con eclipses ZTF: `BHOI-053` a `3,43912 d` vs. VSX `3,43918 d`, `0/200` permutaciones, `p_est = 1/201`) + **`{n_gg_ref}` solo Gaia/deslumbramiento** (*la concordancia con cada motivo formal de refutación requiere evaluación específica*).
+- **Solapamientos con `c001`–`c020`:** **`{js['prior_series_overlap_count']}`** estrellas compartidas (`{js['new_unique_stars']}` estrellas nuevas añadidas a la serie; incluye **`Gaia-BH6`**, revisión LAMOST `sdO`: `M₁ ≈ 0,23, M₂ ≈ 9,39 M☉`).
 """
     REPORT_MD.write_text(report, encoding="utf-8")
 
@@ -569,8 +578,8 @@ Complete, reproducible, unit-tested open-data audit of **all 126 official Gaia D
 | `{BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR}` | **{bc[BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR]}** | {100.0*bc[BUCKET_LPV_JITTER_EB_OR_TRIPLE_IMPOSTOR]/126:.1f}% |
 | `{BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT}` | **{bc[BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT]}** | {100.0*bc[BUCKET_GAIA_DR4_REFUTED_OR_SPURIOUS_ORBIT]/126:.1f}% |
 
-- **Clean dormant BHs (`{t20['unrefuted_clean_bh_b1_b2']}` total, all `F₂/F₁ ≥ {t20['clean_b1_b2_min_glare_ratio']:.2f}`):** `{t20['clean_ztf_and_ir_vetted']}` ZTF+IR vetted, `{t20['clean_ztf_only_no_ir']}` ZTF-only (no clean NEOWISE), `{t20['clean_south_or_bright_ir_vetted']}` South/bright IR-vetted, `{t20['clean_gaia_glare_only_no_ztf_no_ir']}` Gaia+glare-only.
-- **Trap #20 & saturation audit inside the `55` unrefuted Level 1+2 orbits:** **`{t20['unrefuted_lpv_eb_triple_impostors_b4']}`** LPV/RVB/EB/Be impostors, **`{t20['unrefuted_glare_or_mass_gap_b3']}`** needing spectra (glare-ambiguous incl. B-stars `BHOI-039`/`059`, WISE-saturated giants `BHOI-096`/`109`, `m2_lower = NaN`, mass-gap `BHOI-099`, and modest-amplitude Gaia-LPV `Gaia-BH15`), and **`{t20['unrefuted_spurious_moved_to_b5']}`** spurious extreme-`e` orbit (`BHOI-027`).
+- **Photometrically & glare-unvetoed dormant BHs (`{t20['unrefuted_clean_bh_b1_b2']}` selected = `25` L1 + `1` L2 `BHOI-123`, all `F₂/F₁ ≥ {t20['clean_b1_b2_min_glare_ratio']:.2f}`):** `{t20['clean_ztf_and_ir_vetted']}` ZTF+IR vetted, `{t20['clean_ztf_only_no_ir']}` ZTF-only (no clean NEOWISE), `{t20['clean_south_or_bright_ir_vetted']}` South/bright IR-vetted, `{t20['clean_gaia_glare_only_no_ztf_no_ir']}` Gaia+glare-only. Joint `K_Gaia/K₀` flags **`Gaia-BHOI-123`** (`K/K₀ = 0.308` RV deficit, An+26 §5.6.11) as top diagnostic priority; follow-up CSV has `{n_fu_rows}` rows (`+` mass-gap `BHOI-099`, `1.97–3.57 M☉`).
+- **Trap #20, Level-3 split & saturation audit:** Inside `55` unrefuted L1+L2 orbits: **`{t20['unrefuted_lpv_eb_triple_impostors_b4']}`** LPV/RVB/EB/Be impostors (`BHOI-075` `K/K₀ = 1.546`), **`{t20['unrefuted_glare_or_mass_gap_b3']}`** needing spectra (glare-ambiguous incl. B-stars `BHOI-039`/`059`, WISE-saturated giants `BHOI-096`/`109`, `m2_lower = NaN`, mass-gap `BHOI-099`, & modest-amp Gaia-LPV **`Gaia-BH15`** with `K/K₀ = 0.984` dynamic backing), and **`{t20['unrefuted_spurious_moved_to_b5']}`** spurious extreme-`e` orbit (`BHOI-027`). Level-3 flagged: **`{br['refuted_with_independent_impostor_flag']}/{br['total_refuted']}`** (`{n_ext_ref}` external incl. `{n_ztf_ref}` ZTF EB `BHOI-053` `3.43912 d`, `0/200`, `p_est = 1/201` + `{n_gg_ref}` Gaia/glare-only).
 - **Full report (EN + ES):** [`reports/c021_final_report.md`](reports/c021_final_report.md)
 - **Data tables:** [`data/processed/color21_dr4_bh_master.csv`](data/processed/color21_dr4_bh_master.csv) (`126` rows) & [`data/processed/c021_clean_dormant_bh_targets.csv`](data/processed/c021_clean_dormant_bh_targets.csv) (clean follow-up priority list).
 - **CSV loading note:** Always pass `dtype={{"source_id": str}}` and `keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"]`.

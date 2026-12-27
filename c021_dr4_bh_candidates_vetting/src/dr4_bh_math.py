@@ -41,6 +41,7 @@ J2000_MJD = 51544.5
 GAIA_DR4_REF_MJD = J2000_MJD + (GAIA_DR4_EPOCH_YEAR - J2000_EPOCH_YEAR) * 365.25  # 57936.375
 GAIA_DR3_REF_MJD = J2000_MJD + (GAIA_DR3_EPOCH_YEAR - J2000_EPOCH_YEAR) * 365.25  # 57388.5
 DAYS_PER_JULIAN_YEAR = 365.25
+AU_KM = 149597870.7
 
 SIDEREAL_FREQ_INV_DAY = 1.002737909350795
 SYNODIC_MONTH_D = 29.530588
@@ -831,6 +832,70 @@ def align_ztf_per_oid(df_ztf: pd.DataFrame) -> pd.DataFrame:
     return df.sort_values("mjd").reset_index(drop=True)
 
 
+def compute_joint_rv_consistency(
+    *,
+    solution_type: str,
+    semi_major_axis_mas: float,
+    parallax_mas: float,
+    tentative_parallax_bias_mas: float = 0.0,
+    period_d: float,
+    eccentricity: float,
+    inclination_deg: float,
+    semi_amplitude_primary_kms: float,
+    significance: float = float("nan"),
+) -> dict[str, Any]:
+    """Compare spectroscopic ``K_Gaia`` vs. dark-companion astrometric prediction ``K0`` (``AstroSpectroSB1``).
+
+    For a truly dark companion (``F2/F1 = 0``), the photocenter semi-major axis equals the
+    primary's physical orbit ``a0 = a_mas / (plx - bias)`` (AU), giving:
+    ``K0 = 2 * pi * a0 * sin(i) / (P * sqrt(1 - e^2))`` (km/s).
+    - ``K / K0 < 0.65``: ``RV_DEFICIT_ALERT`` (line blending or astrometric bias, e.g. ``BHOI-123``).
+    - ``K / K0 > 1.35``: ``RV_EXCESS_SECONDARY_LIGHT`` (photocenter dilution by luminous secondary, e.g. ``BHOI-075``).
+    - ``e >= 0.95`` & ``sig < 8.0``: ``EXTREME_ECC_LOW_SIG`` (poorly constrained periastron spike, e.g. ``BHOI-027``).
+    """
+    out: dict[str, Any] = {
+        "a0_photocenter_au": float("nan"),
+        "k0_dark_pred_kms": float("nan"),
+        "rv_k_over_k0_dark": float("nan"),
+        "rv_astrom_status": "NOT_APPLICABLE",
+    }
+    if str(solution_type or "").strip() != "AstroSpectroSB1":
+        return out
+    a_mas = _to_float(semi_major_axis_mas)
+    plx = _to_float(parallax_mas)
+    bias = _to_float(tentative_parallax_bias_mas)
+    per = _to_float(period_d)
+    ecc = _to_float(eccentricity)
+    inc = _to_float(inclination_deg)
+    k_g = _to_float(semi_amplitude_primary_kms)
+    sig = _to_float(significance)
+    plx_c = plx - (bias if math.isfinite(bias) else 0.0)
+    if not all(math.isfinite(v) for v in (a_mas, plx_c, per, ecc, inc, k_g)):
+        return out
+    if a_mas <= 0.0 or plx_c <= 0.0 or per <= 0.0 or ecc < 0.0 or ecc >= 1.0:
+        return out
+    a0_au = a_mas / plx_c
+    k0 = (2.0 * math.pi * a0_au * AU_KM * math.sin(math.radians(inc))) / (
+        per * 86400.0 * math.sqrt(max(1e-6, 1.0 - ecc * ecc))
+    )
+    if not math.isfinite(k0) or k0 <= 0.0:
+        return out
+    ratio = k_g / k0
+    if ecc >= 0.95 and (not math.isfinite(sig) or sig < 8.0):
+        status = "EXTREME_ECC_LOW_SIG"
+    elif ratio < 0.65:
+        status = "RV_DEFICIT_ALERT"
+    elif ratio > 1.35:
+        status = "RV_EXCESS_SECONDARY_LIGHT"
+    else:
+        status = "CONSISTENT_DARK_ORBIT"
+    out["a0_photocenter_au"] = float(a0_au)
+    out["k0_dark_pred_kms"] = float(k0)
+    out["rv_k_over_k0_dark"] = float(ratio)
+    out["rv_astrom_status"] = status
+    return out
+
+
 def compute_longp_permutation_fap(
     t_days: np.ndarray,
     y_rel: np.ndarray,
@@ -897,7 +962,8 @@ def compute_longp_permutation_fap(
                 break
         if found:
             hits += 1
-    return float(hits / max(1, int(n_trials)))
+    # Phipson & Smyth (2010) finite-sample Monte Carlo p-value: strictly > 0.
+    return float((hits + 1) / (max(1, int(n_trials)) + 1))
 
 
 def _compare_gaia_ztf_period(p_gaia: float, p_ztf: float) -> str:
@@ -980,6 +1046,8 @@ def analyze_ztf_bh_curve(
         "ztf_bls_depth_mag": float("nan"),
         "ztf_bls_snr": float("nan"),
         "ztf_bls_n_nights_in": 0,
+        "ztf_bls_perm_hits": -1,
+        "ztf_bls_perm_trials": 0,
         "ztf_bls_perm_fap": float("nan"),
         "ztf_bls_veto_reason": "",
         "ztf_best_period_d": float("nan"),
@@ -1143,10 +1211,13 @@ def analyze_ztf_bh_curve(
                 if len(dip_idx) > 0 and reverted >= max(2, int(0.5 * len(dip_idx))):
                     veto = "TRAP17_85S_DITHER_DROPOUT"
             if not veto and p_b > 1.025:
+                n_tr = 200
                 seed = int(str(source_id)[-8:]) if str(source_id).isdigit() and len(str(source_id)) >= 4 else 42
                 pfap = compute_longp_permutation_fap(
-                    t, y, e, dep_mag=dep_b, dur_d=dur_b, n_nights_obs=ng_in, n_trials=200, seed=seed
+                    t, y, e, dep_mag=dep_b, dur_d=dur_b, n_nights_obs=ng_in, n_trials=n_tr, seed=seed
                 )
+                out["ztf_bls_perm_trials"] = n_tr
+                out["ztf_bls_perm_hits"] = max(0, int(round(pfap * (n_tr + 1))) - 1)
                 out["ztf_bls_perm_fap"] = pfap
                 thr = 0.025 if ng_in <= 4 else 0.05
                 if pfap > thr:
@@ -1242,6 +1313,15 @@ def classify_dr4_bh_candidate(row: dict[str, Any]) -> tuple[str, str, str]:
         tags.append("EXTREME_ECC_LOW_SIG")
     if math.isfinite(nb_sep) and nb_sep <= 2.0 and math.isfinite(nb_g) and math.isfinite(tg) and nb_g <= tg + 2.0:
         tags.append("SEVERE_ASTROMETRIC_BLEND")
+
+    # Append joint RV-vs-astrometry diagnostic tag (does NOT alter historical 5-bucket routing).
+    rv_status = str(row.get("rv_astrom_status", "") or "").strip()
+    if rv_status == "RV_DEFICIT_ALERT":
+        tags.append("RV_AMPLITUDE_DEFICIT_ALERT")
+    elif rv_status == "RV_EXCESS_SECONDARY_LIGHT":
+        tags.append("RV_EXCESS_SECONDARY_LIGHT")
+    elif rv_status == "CONSISTENT_DARK_ORBIT":
+        tags.append("RV_ASTROM_CONSISTENT")
 
     # Bucket 5: Official Gaia DR4 refutations + spurious unrefuted orbits / blends / sub-NS mass.
     if is_refuted:

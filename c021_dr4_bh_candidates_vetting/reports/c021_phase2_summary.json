@@ -132,6 +132,32 @@
   "benchmark_refuted_level3": {
     "total_refuted": 71,
     "refuted_with_independent_impostor_flag": 18,
+    "refuted_with_any_additional_flag": 18,
+    "refuted_with_external_survey_indicator": 7,
+    "refuted_with_ztf_eclipses": 1,
+    "refuted_gaia_or_glare_only": 11,
+    "external_indicator_ids": [
+      "Gaia-BHOI-053",
+      "Gaia-BHOI-058",
+      "Gaia-BHOI-068",
+      "Gaia-BHOI-086",
+      "Gaia-BHOI-095",
+      "Gaia-BHOI-114",
+      "Gaia-BHOI-116"
+    ],
+    "gaia_or_glare_only_ids": [
+      "Gaia-BHOI-032",
+      "Gaia-BHOI-040",
+      "Gaia-BHOI-066",
+      "Gaia-BHOI-067",
+      "Gaia-BHOI-080",
+      "Gaia-BHOI-081",
+      "Gaia-BHOI-082",
+      "Gaia-BHOI-100",
+      "Gaia-BHOI-105",
+      "Gaia-BHOI-106",
+      "Gaia-BHOI-112"
+    ],
     "refuted_reason_counts": {
       "bad bootstrap": 41,
       "inconsistent with RV": 16,
@@ -142,6 +168,17 @@
       "luminous companion": 1,
       "implausibly large eccentricity": 1
     }
+  },
+  "joint_rv_consistency_summary": {
+    "n_unrefuted_astrospectrosb1": 18,
+    "status_counts": {
+      "CONSISTENT_DARK_ORBIT": 15,
+      "RV_DEFICIT_ALERT": 1,
+      "RV_EXCESS_SECONDARY_LIGHT": 1,
+      "EXTREME_ECC_LOW_SIG": 1
+    },
+    "b1_forced_period_testable_count": 7,
+    "follow_up_targets_csv_rows": 27
   },
   "survey_coverage": {
     "neowise_with_visits": 106,
@@ -230,7 +267,7 @@
       "m2_lower_msun": 8.487028,
       "final_bucket": "CLEAN_DORMANT_BH_ZTF_VETTED",
       "sub_class": "PUBLISHED_BENCHMARK_DORMANT_BH",
-      "evidence_tags": ""
+      "evidence_tags": "RV_ASTROM_CONSISTENT"
     },
     {
       "name": "Gaia-BH10",
@@ -266,7 +303,7 @@
       "m2_lower_msun": 8.981961,
       "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
-      "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
+      "evidence_tags": "RV_ASTROM_CONSISTENT,SOUTH_SKY_OUTSIDE_ZTF"
     },
     {
       "name": "Gaia-BH13",
@@ -302,7 +339,7 @@
       "m2_lower_msun": 35.678238,
       "final_bucket": "LUMINOUS_HOST_GLARE_OR_MASS_GAP_NEEDING_SPECTRA",
       "sub_class": "GAIA_LPV_FLAGGED_MODEST_AMP_NEEDING_SPECTRA",
-      "evidence_tags": "NOTE_LPV,DR4_VARI_LPV,DR4_ML_LPV,MS_GLARE_AMBIGUOUS,LUMINOUS_HOST_MARGINAL_GLARE"
+      "evidence_tags": "NOTE_LPV,DR4_VARI_LPV,DR4_ML_LPV,MS_GLARE_AMBIGUOUS,LUMINOUS_HOST_MARGINAL_GLARE,RV_ASTROM_CONSISTENT"
     },
     {
       "name": "Gaia-BH16",
@@ -326,7 +363,7 @@
       "m2_lower_msun": 6.5231714,
       "final_bucket": "CLEAN_DORMANT_BH_ZTF_VETTED",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
-      "evidence_tags": "NO_CLEAN_NEOWISE_IR_COVERAGE"
+      "evidence_tags": "RV_ASTROM_CONSISTENT,NO_CLEAN_NEOWISE_IR_COVERAGE"
     },
     {
       "name": "Gaia-BH18",
@@ -362,7 +399,7 @@
       "m2_lower_msun": 8.741115,
       "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT",
       "sub_class": "PUBLISHED_BENCHMARK_DORMANT_BH",
-      "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
+      "evidence_tags": "RV_ASTROM_CONSISTENT,SOUTH_SKY_OUTSIDE_ZTF"
     },
     {
       "name": "Gaia-BH20",
@@ -446,7 +483,7 @@
       "m2_lower_msun": 7.335252,
       "final_bucket": "CLEAN_DORMANT_BH_ZTF_VETTED",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
-      "evidence_tags": ""
+      "evidence_tags": "RV_ASTROM_CONSISTENT"
     },
     {
       "name": "Gaia-BH3",
@@ -458,7 +495,7 @@
       "m2_lower_msun": 30.504982,
       "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT",
       "sub_class": "PUBLISHED_BENCHMARK_DORMANT_BH",
-      "evidence_tags": "ZTF_SATURATED_BRIGHT_G_LT_12P5"
+      "evidence_tags": "RV_ASTROM_CONSISTENT,ZTF_SATURATED_BRIGHT_G_LT_12P5"
     },
     {
       "name": "Gaia-BH4",
@@ -470,7 +507,7 @@
       "m2_lower_msun": 8.014464,
       "final_bucket": "CLEAN_DORMANT_BH_SOUTH_OR_BRIGHT",
       "sub_class": "CLEAN_DORMANT_BH_CANDIDATE",
-      "evidence_tags": "SOUTH_SKY_OUTSIDE_ZTF"
+      "evidence_tags": "RV_ASTROM_CONSISTENT,SOUTH_SKY_OUTSIDE_ZTF"
     },
     {
       "name": "Gaia-BH5",

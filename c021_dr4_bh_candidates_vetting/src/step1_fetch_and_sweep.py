@@ -54,6 +54,7 @@ from dr4_bh_math import (
     classify_bright_halo_contamination,
     classify_vsx_provenance,
     compute_host_glare_and_roche_metrics,
+    compute_joint_rv_consistency,
     compute_neowise_bh_metrics,
     is_self_match_dr3_neighbor,
     parse_bh_notes_flags,
@@ -232,13 +233,13 @@ def _ensure_bh_and_companions() -> tuple[pd.DataFrame, dict[str, pd.DataFrame], 
                 time.sleep(0.8)
             except Exception as exc:
                 _log(f"  [WARN] Companion '{key}' fetch failed ({exc}); writing empty marker.")
-                path.write_text("source_id\n", encoding="utf-8")
+                path.write_text("#FAILED_EMPTY_MARKER\n", encoding="utf-8")
         raw_txt = path.read_text(encoding="utf-8").strip()
         lines = raw_txt.splitlines() if raw_txt else []
         hdr_line = lines[0].strip() if lines else ""
-        if not raw_txt or len(lines) <= 1:
+        if not raw_txt or hdr_line == "#FAILED_EMPTY_MARKER" or len(lines) <= 1:
             comps[key] = pd.DataFrame(columns=["source_id"])
-            status = "failed_empty_marker" if hdr_line in ("", "source_id") else "ok"
+            status = "failed_empty_marker" if (not raw_txt or hdr_line == "#FAILED_EMPTY_MARKER") else "ok"
             companion_status[key] = {"status": status, "rows": 0}
         else:
             cdf = pd.read_csv(io.StringIO(raw_txt), dtype={"source_id": str}, keep_default_na=False, na_values=SAFE_NA_VALUES)
@@ -725,14 +726,18 @@ def main() -> None:
     nm_ids = set(comps["nss_multiple"]["source_id"].astype(str)) if len(comps["nss_multiple"]) else set()
     nv_ids = set(comps["nss_vim"]["source_id"].astype(str)) if len(comps["nss_vim"]) else set()
 
-    # Take highest-probability classifier entry per source_id when multiple classifiers appear.
+    # Take highest-probability classifier entry per source_id; keep real NaN (never -1.0 sentinel!).
     vcls_map: dict[str, tuple[str, float]] = {}
     if len(comps["vari_classifier"]) and "classifier_best_class_name" in comps["vari_classifier"].columns:
         vdf = comps["vari_classifier"].copy()
-        vdf["prob"] = pd.to_numeric(vdf["classifier_best_class_prob"], errors="coerce").fillna(-1.0)
+        vdf["_prob_num"] = pd.to_numeric(vdf["classifier_best_class_prob"], errors="coerce")
+        vdf["_prob_sort"] = vdf["_prob_num"].fillna(-1.0)
         for sid, grp in vdf.groupby("source_id"):
-            top = grp.sort_values("prob", ascending=False).iloc[0]
-            vcls_map[str(sid)] = (str(top["classifier_best_class_name"] or ""), float(top["prob"]))
+            top = grp.sort_values("_prob_sort", ascending=False).iloc[0]
+            cls_raw = top["classifier_best_class_name"]
+            cls_name = "" if (pd.isna(cls_raw) or str(cls_raw).strip().lower() == "nan") else str(cls_raw).strip()
+            prob_val = _to_f(top["_prob_num"])
+            vcls_map[str(sid)] = (cls_name, prob_val)
 
     halo_map = df_halo.set_index("source_id").to_dict(orient="index")
     vsx_map = df_vsx.set_index("source_id").to_dict(orient="index")
@@ -789,9 +794,31 @@ def main() -> None:
             allwise_w1=aw1,
         )
 
+        # Joint spectroscopic-vs-astrometric dark-orbit consistency (AstroSpectroSB1 only).
+        rv_chk = compute_joint_rv_consistency(
+            solution_type=str(r.get("solution_type", "")),
+            semi_major_axis_mas=_to_f(r.get("semi_major_axis")),
+            parallax_mas=plx,
+            tentative_parallax_bias_mas=_to_f(r.get("tentative_parallax_bias")),
+            period_d=per,
+            eccentricity=_to_f(r.get("eccentricity")),
+            inclination_deg=_to_f(r.get("inclination")),
+            semi_amplitude_primary_kms=_to_f(r.get("semi_amplitude_primary")),
+            significance=_to_f(r.get("significance")),
+        )
+
         # ZTF DR unclipped optical forced + blind sweep.
         df_ztf = _load_ztf_df(sid) if (math.isfinite(dec) and dec > -28.0) else pd.DataFrame()
         ztf_m = analyze_ztf_bh_curve(df_ztf, p_gaia_d=per, phot_g_mean_mag=gmag, source_id=sid)
+
+        halo_rec = halo_map.get(sid, {})
+        halo_cls = str(halo_rec.get("halo_class", "CLEAN_ISOLATED") or "CLEAN_ISOLATED").strip()
+        ztf_clean_vetted = (
+            int(ztf_m.get("n_ztf_clean", 0)) >= 40
+            and (not bool(ztf_m.get("ztf_saturated_bright", False)))
+            and (halo_cls == "CLEAN_ISOLATED")
+        )
+        ztf_forced_tested = math.isfinite(_to_f(ztf_m.get("forced_amp_p2p_mag")))
 
         vc_name, vc_prob = vcls_map.get(sid, ("", float("nan")))
         rec = dict(r)
@@ -806,12 +833,15 @@ def main() -> None:
         rec["in_vari_compact_companion"] = sid in vc_ids
         rec["in_nss_multiple_orbits"] = sid in nm_ids
         rec["in_nss_vim_fl"] = sid in nv_ids
-        rec.update(halo_map.get(sid, {}))
+        rec.update(halo_rec)
         rec.update(vsx_map.get(sid, {}))
         rec.update(aw_map.get(sid, {}))
         rec.update(glare)
+        rec.update(rv_chk)
         rec.update(neo_m)
         rec.update(ztf_m)
+        rec["ztf_clean_vetted"] = ztf_clean_vetted
+        rec["ztf_forced_period_tested"] = ztf_forced_tested
         out_rows.append(rec)
         if idx % 25 == 0 or idx == len(df_bh):
             _log(f"  Metrics computed: {idx}/{len(df_bh)}")
