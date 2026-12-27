@@ -70,11 +70,25 @@ Across all **173,887 unique audited stars** (**174,996** primary star-catalog au
 
 ---
 
+## Reusable Toolkit: `gaia_vetting` (`v1.0.0`) & `vetting-audit` CLI
+
+All **22 empirical anti-trap recipes** and forensic audit checks are now packaged as a standalone, **100 % offline** Python package at [`gaia_vetting/`](gaia_vetting/) (see [`gaia_vetting/README.md`](gaia_vetting/README.md)):
+
+```bash
+python -m gaia_vetting traps                          # List all 22 traps (filter with --survey)
+python -m gaia_vetting audit --all --exclude c022     # Read-only forensic audit of published catalogs
+python -m gaia_vetting audit c021_dr4_bh_candidates_vetting --strict
+python -m gaia_vetting check-csv path/to/catalog.csv  # Detect float64 IDs, -1 probs, self-matches & 1-ULP
+```
+
+---
+
 ## Repository Structure
 
 ```text
 .
 ├── SURVEY_TRAPS_GUIDE.md              # Standalone guide to all 22 empirical cross-survey traps
+├── gaia_vetting/                      # Modular offline Python library + vetting-audit CLI (36 tests)
 ├── c001_hr_valley_eclipsers/        # Color #1: Gaia DR3 H-R valley eclipsers (13 tests)
 ├── c002_wd_ir/                      # Color #2: 100 pc WD IR excess (8 tests)
 ├── c003_gaia_eb_vetting/            # Color #3: d <= 200 pc Gaia DR3 EBs (12 tests)
@@ -97,7 +111,7 @@ Across all **173,887 unique audited stars** (**174,996** primary star-catalog au
 ├── c020_dr4_exoplanet_transit_vetting/# Color #20: 9,595 Gaia DR4 exoplanet cands (31 tests)
 ├── c021_dr4_bh_candidates_vetting/    # Color #21: 126 Gaia DR4 BH candidate orbits (31 tests)
 ├── c022_dr4_microlensing_vetting/     # Color #22: 1,360 Gaia DR4 microlensing events (19 tests)
-├── pytest.ini                         # Discovers all 456 offline unit tests across 22 colors
+├── pytest.ini                         # Discovers all 492 offline unit tests (library + 22 colors)
 ├── catalogs_index.json                # Machine-readable catalog series index (JSON)
 ├── CITATION.cff                 # Standard software citation metadata
 ├── CONTRIBUTING.md              # Contribution & offline test guidelines (EN/ES)
@@ -113,7 +127,7 @@ Across all **173,887 unique audited stars** (**174,996** primary star-catalog au
 
 ## Quickstart & Running Unit Tests
 
-All **456 mathematical and classification unit tests** across all 22 catalogs run completely offline:
+All **492 mathematical, library, and classification unit tests** across `gaia_vetting` and all 22 catalogs run completely offline:
 
 ```bash
 python -m venv .venv
@@ -153,5 +167,5 @@ Este repositorio reúne una serie de **22 catálogos abiertos, independientes y 
 
 - **Guía de trampas sistemáticas:** [`SURVEY_TRAPS_GUIDE.md`](SURVEY_TRAPS_GUIDE.md) recopila y cuantifica las **22 trampas reales** detectadas en **Gaia DR3**, **Gaia DR4**, **ZTF DR**, **DESI DR1**, **WISE / Legacy Survey**, **AAVSO VSX**, `pandas` (`float64` y `"NA"` → `NaN`), ponderación `1/magerr²` en BLS, batidos lunares (`1.0726 d`, `0.508 d`, `0.964 d`), triples jerárquicas / deslumbramiento de gigantes en banda RVS `860 nm` en `SB1`, ciclos de trabajo invertidos en `BLS` / *dropouts* de *dithering* a `85 s`, alineaciones por azar multi-noche en `BLS` disperso `1–30 d`, banderas `REJECTED`/`SB2`/`SPURIOUS` ocultas en `gaiadr4.vari_planetary_transit`, impostores LPV/supergigantes/`e → 0,99` + codificación UTF-8/`³ Cas` en `gaiadr4.bh_two_body_orbit`, el doble retardo de Rømer en `"mjd"` (`HMJD_UTC`) de la API de SNAD ZTF (**Trampa #21**) y las épocas mixtas (`5197,50 d`), la fuente huérfana `in_gaia_source=False` (`1821196872314044032`), los errores `0,0` o `1-ULP` IEEE-754 en `π_E`/`u₀` y los falsos `θ_E ≥ 3σ` en `gaiadr4.vari_microlensing` (**Trampa #22**).
 - El código está bajo licencia **MIT** y las tablas, informes y figuras bajo **CC-BY 4.0**.
-- Las **456 pruebas unitarias** se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
+- Las **492 pruebas unitarias** (`36` de `gaia_vetting` + `456` de los 22 catálogos) se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
 - Las cachés crudas (`data/raw/`) y los `.zip` de Zenodo no se suben a Git para mantener el repositorio ligero; las versiones definitivas con DOI están archivadas en Zenodo.

@@ -6,11 +6,13 @@
   "license_code": "MIT",
   "license_data": "CC-BY-4.0",
   "total_catalogs": 22,
-  "total_unit_tests": 456,
+  "catalog_unit_tests": 456,
+  "library_unit_tests": 36,
+  "total_unit_tests": 492,
   "unique_audited_stars": 173887,
   "star_catalog_audits": 174996,
   "traps_documented": 22,
-  "notes": "c001-c021 verified published on Zenodo with exact Concept + latest Version DOIs (c001 v1.2, c002-c018 v1.1, c019-c021 v1.0; c021 v1.0: 10.5281/zenodo.25651021, concept 10.5281/zenodo.25651020, external-audit polish applied: K_Gaia/K0 joint RV diagnostic flagging BHOI-123 at 0.308 & backing BH15 at 0.984, Phipson-Smyth permutation p-values, tracked c019_all_26955_source_ids.csv for clean-clone 5 overlaps, NaN instead of -1.0 classifier prob, 18/71 = 7 ext + 11 Gaia/glare-only Level-3 split); c022 v1.0 complete (1,360/1,360 gaiadr4.vari_microlensing, 0 errors, Trap #22 incl. 5197.50 d mixed epoch offset, 1/1,360 in_gaia_source=False orphan 1821196872314044032 rescued from all_source_*, 960/1,150 zero or IEEE-754 1-ULP <1e-6 error pi_E, 298 negative theta_E, 318/380 naive theta_E>=3sig vetoed, Holl+23 scanangle_red_chi2<=25, 8 joint valid M_lens incl. Gaia19bld).",
+  "notes": "c001-c021 verified published on Zenodo with exact Concept + latest Version DOIs (c001 v1.2, c002-c018 v1.1, c019-c021 v1.0; c021 v1.0: 10.5281/zenodo.25651021, concept 10.5281/zenodo.25651020, external-audit polish applied: K_Gaia/K0 joint RV diagnostic flagging BHOI-123 at 0.308 & backing BH15 at 0.984, Phipson-Smyth permutation p-values, tracked c019_all_26955_source_ids.csv for clean-clone 5 overlaps, NaN instead of -1.0 classifier prob, 18/71 = 7 ext + 11 Gaia/glare-only Level-3 split); c022 v1.0 complete (1,360/1,360 gaiadr4.vari_microlensing, 0 errors, Trap #22); gaia_vetting v1.0.0 modular offline Python library & vetting-audit CLI added (36 library tests, 492 total).",
   "catalogs": [
     {
       "color": 1,

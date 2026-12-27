@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-title: "Gaia DR3 Open-Data Multi-Survey Vetting Catalogs"
+title: "Gaia DR3 & DR4 Open-Data Multi-Survey Vetting Catalogs and gaia_vetting Python Toolkit"
 message: "If you use this software or these vetting catalogs, please cite the relevant Zenodo dataset DOI and/or this repository."
 authors:
   - family-names: "Bustabad Alonso"
@@ -10,6 +10,8 @@ license: MIT
 keywords:
   - astronomy
   - "Gaia DR3"
+  - "Gaia DR4"
+  - "gaia-vetting"
   - ZTF
   - "DESI Legacy Survey"
   - WISE

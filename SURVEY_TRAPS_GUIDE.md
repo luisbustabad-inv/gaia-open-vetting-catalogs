@@ -355,7 +355,7 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
 
 ## Reproducing the Tests
 
-Every mathematical gate above is covered by **456 offline unit tests** across all 22 catalogs:
+Every mathematical gate above is covered by **492 offline unit tests** (`36` in [`gaia_vetting/`](gaia_vetting/) + `456` across all 22 catalogs):
 
 ```bash
 pip install pytest numpy scipy pandas astropy

@@ -1,7 +1,11 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "gaia-open-vetting-catalogs"
-version = "1.19.0"
-description = "Independent, reproducible, unit-tested Gaia DR3 open-data multi-survey vetting catalogs (Colors #1-#19)"
+version = "1.22.0"
+description = "Independent, reproducible Gaia DR3 & DR4 open-data multi-survey vetting catalogs (Colors #1-#22) and the reusable gaia_vetting Python toolkit"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
@@ -12,9 +16,13 @@ keywords = [
   "astronomy",
   "astrophysics",
   "gaia-dr3",
+  "gaia-dr4",
   "ztf",
   "wise",
   "white-dwarfs",
+  "exoplanets",
+  "black-holes",
+  "microlensing",
   "variable-stars",
   "open-data",
   "reproducible-science",
@@ -45,6 +53,13 @@ dev = [
   "requests>=2.31",
   "pillow>=10.0",
 ]
+
+[project.scripts]
+vetting-audit = "gaia_vetting.cli:main"
+gaia-vet = "gaia_vetting.cli:main"
+
+[tool.setuptools]
+packages = ["gaia_vetting"]
 
 [project.urls]
 Repository = "https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs"
