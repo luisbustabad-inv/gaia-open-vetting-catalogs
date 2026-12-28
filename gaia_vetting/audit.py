@@ -8,7 +8,7 @@ Automates the exact checks performed by independent auditors across Colors #1–
 - Exact ``0.0`` Monte Carlo permutation p-values (recommends Phipson & Smyth).
 - Strict RFC-8259 JSON validation (no ``NaN``/``Infinity`` tokens).
 - Markdown hygiene (no ``| nan |`` cells, no escaping ``](../`` in release READMEs,
-  valid relative file links, optional 3-way README parity check).
+  valid relative file links, two on-disk README copies compared).
 - Standalone Zenodo release ZIP CRC + 100% ``MANIFEST_SHA256.txt`` verification.
 - Clean-clone ``git ls-files`` check for cross-catalog CSV string literals.
 """
@@ -174,6 +174,59 @@ def _check_strict_json(jp: Path) -> AuditFinding | None:
         return AuditFinding("ERROR", "INVALID_JSON", jp.name, str(exc))
 
 
+def _check_zip_manifest(zp: Path, man_p: Path, report: CatalogAuditReport, stats: dict[str, Any]) -> None:
+    """Check all regular files against a flat SHA256SUMS manifest, preserving spaces."""
+    def error(code: str, message: str) -> None:
+        report.errors.append(AuditFinding("ERROR", code, zp.name, message))
+
+    try:
+        raw = man_p.read_bytes()
+        manifest: dict[str, str] = {}
+        for number, line in enumerate(raw.decode("utf-8-sig").splitlines(), start=1):
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            match = re.fullmatch(r"([0-9a-fA-F]{64}) [ *](.+)", line)
+            if not match:
+                error("MANIFEST_FORMAT", f"Invalid line {number}")
+                continue
+            digest, name = match.groups()
+            if name in manifest:
+                error("MANIFEST_DUPLICATE", name)
+            manifest[name] = digest.lower()
+        stats["manifest_entries"] = len(manifest)
+        if not manifest:
+            error("MANIFEST_EMPTY", "No valid hashes")
+        with zipfile.ZipFile(zp) as zf:
+            paths = [info.filename for info in zf.infolist() if not info.is_dir()]
+            names = set(paths)
+            if len(paths) != len(names):
+                error("ZIP_DUPLICATE", "Multiple entries for the same path")
+            corrupt = zf.testzip()
+            if corrupt is not None:
+                error("ZIP_CRC_ERROR", corrupt)
+                return
+            embedded = names & {man_p.name, "zenodo_release/" + man_p.name}
+            if len(embedded) > 1:
+                error("MANIFEST_DUPLICATE", "Multiple embedded manifests")
+            for name in embedded:
+                if zf.read(name).splitlines() != raw.splitlines():
+                    error("MANIFEST_DISAGREES", "Embedded and external manifests differ")
+            for name in sorted(names - set(manifest) - embedded):
+                error("ZIP_UNLISTED_MEMBER", name)
+            for name, expected in manifest.items():
+                if name not in names:
+                    error("ZIP_MISSING_MEMBER", name)
+                    continue
+                actual = hashlib.sha256()
+                with zf.open(name) as member:
+                    for part in iter(lambda: member.read(1024 * 1024), b""):
+                        actual.update(part)
+                if actual.hexdigest() != expected:
+                    error("ZIP_SHA256_MISMATCH", name)
+    except (OSError, UnicodeError, zipfile.BadZipFile, RuntimeError, EOFError, ValueError) as exc:
+        error("ZIP_OPEN_ERROR", str(exc))
+
+
 def audit_catalog_dir(
     cat_dir: Path,
     *,
@@ -187,18 +240,43 @@ def audit_catalog_dir(
     report = CatalogAuditReport(catalog_id=cid, directory=d.name)
     stats: dict[str, Any] = {"csv_files": 0, "json_files": 0, "md_files": 0, "zip_checked": False}
 
+    if not d.is_dir():
+        report.errors.append(AuditFinding("ERROR", "CATALOG_DIR_MISSING", d.name, "Not a directory"))
+        report.stats = stats
+        return report
+    if (d / "catalogs_index.json").is_file():
+        report.errors.append(AuditFinding("ERROR", "USE_ALL", d.name, "Use --all to audit a monorepo"))
+        report.stats = stats
+        return report
+
     # 1. Processed CSVs
+    rows = 0
     proc_dir = d / "data" / "processed"
     if proc_dir.exists():
         for cp in sorted(proc_dir.glob("*.csv")):
-            errs, warns, _ = audit_csv_file(cp)
+            errs, warns, file_stats = audit_csv_file(cp)
+            rows += file_stats["rows"]
             report.errors.extend(errs)
             report.warnings.extend(warns)
             stats["csv_files"] += 1
 
+    if not rows:
+        report.errors.append(AuditFinding("ERROR", "NO_CATALOG_ROWS", d.name, "No data rows in data/processed/*.csv"))
+
     # 2. Strict RFC-8259 JSONs
     rel_dir = d / "zenodo_release"
     rep_dir = d / "reports"
+    man_p = rel_dir / "MANIFEST_SHA256.txt"
+    manifest_members: set[str] = set()
+    if man_p.is_file():
+        try:
+            for ln in man_p.read_bytes().decode("utf-8-sig").splitlines():
+                m_man = re.fullmatch(r"([0-9a-fA-F]{64}) [ *](.+)", ln)
+                if m_man:
+                    manifest_members.add(m_man.group(2).strip().lstrip("./"))
+        except (OSError, UnicodeError):
+            pass
+
     json_files: list[Path] = []
     for folder in (proc_dir, rep_dir, rel_dir):
         if folder.exists():
@@ -221,16 +299,24 @@ def audit_catalog_dir(
         stats["md_files"] += 1
         if "| nan |" in txt.lower():
             report.errors.append(AuditFinding("ERROR", "MD_NAN_CELL", rel_name, "Contains '| nan |' table cell"))
-        is_release_readme = rel_name == "zenodo_release/README.md"
-        if is_release_readme and "](../" in txt:
+        is_release_md = rel_name.startswith("zenodo_release/")
+        if is_release_md and "](../" in txt:
             report.errors.append(AuditFinding("ERROR", "RELEASE_README_ESCAPES_ZIP", rel_name, "Contains '../' link escaping standalone ZIP"))
-        base_dir = d if is_release_readme else mp.parent
+        base_dir = d if is_release_md else mp.parent
         for m in _LINK_RE.finditer(txt):
             tgt = m.group(1).strip().split("#")[0].split("?")[0]
             if not tgt or "://" in tgt or tgt.startswith("mailto:"):
                 continue
-            if not (base_dir / tgt).resolve().exists():
-                report.errors.append(AuditFinding("ERROR", "BROKEN_MD_LINK", rel_name, f"Target not found: {tgt}"))
+            if (base_dir / tgt).resolve().exists():
+                continue
+            if is_release_md:
+                if (mp.parent / tgt).resolve().exists():
+                    continue
+                tgt_path = Path(tgt)
+                norm_tgt = tgt_path.as_posix().lstrip("./")
+                if not tgt_path.is_absolute() and ".." not in tgt_path.parts and norm_tgt in manifest_members:
+                    continue
+            report.errors.append(AuditFinding("ERROR", "BROKEN_MD_LINK", rel_name, f"Target not found: {tgt}"))
 
     main_rm = d / "README.md"
     rel_rm = rel_dir / "README.md"
@@ -251,34 +337,16 @@ def audit_catalog_dir(
 
         man_p = rel_dir / "MANIFEST_SHA256.txt"
         zips = sorted(rel_dir.glob("*.zip"))
-        if check_zip and zips and man_p.exists():
-            zp = zips[-1]
-            stats["zip_checked"] = True
-            stats["zip_name"] = zp.name
-            try:
-                with zipfile.ZipFile(zp, "r") as zf:
-                    bad = zf.testzip()
-                    if bad is not None:
-                        report.errors.append(AuditFinding("ERROR", "ZIP_CRC_ERROR", zp.name, f"Corrupted member: {bad}"))
-                    names = set(zf.namelist())
-                    n_entries = 0
-                    for ln in man_p.read_text(encoding="utf-8").strip().splitlines():
-                        if not ln.strip() or ln.startswith("#"):
-                            continue
-                        parts = ln.split()
-                        if len(parts) < 2:
-                            continue
-                        exp_h, arc = parts[0], parts[-1]
-                        n_entries += 1
-                        if arc not in names:
-                            report.errors.append(AuditFinding("ERROR", "ZIP_MISSING_MEMBER", zp.name, f"Missing manifest member: {arc}"))
-                        else:
-                            got_h = hashlib.sha256(zf.read(arc)).hexdigest()
-                            if got_h != exp_h:
-                                report.errors.append(AuditFinding("ERROR", "ZIP_SHA256_MISMATCH", zp.name, f"SHA-256 mismatch for {arc}"))
-                    stats["manifest_entries"] = n_entries
-            except Exception as exc:
-                report.errors.append(AuditFinding("ERROR", "ZIP_OPEN_ERROR", zp.name, str(exc)))
+        if check_zip and zips:
+            if len(zips) != 1:
+                report.errors.append(AuditFinding("ERROR", "ZIP_AMBIGUOUS", rel_dir.name, "Expected one ZIP per manifest"))
+            elif not man_p.is_file():
+                report.errors.append(AuditFinding("ERROR", "MANIFEST_MISSING", zips[0].name, man_p.name))
+            else:
+                zp = zips[0]
+                stats["zip_checked"] = True
+                stats["zip_name"] = zp.name
+                _check_zip_manifest(zp, man_p, report, stats)
 
     # 5. Clean-clone cross-catalog reference check
     if repo_root is not None and (repo_root / ".git").exists() and (d / "src").exists():
@@ -310,8 +378,13 @@ def audit_catalog_dir(
             pass
 
     if strict and report.warnings:
+        promoted = len(report.warnings)
         for w in report.warnings:
             report.errors.append(AuditFinding("ERROR", f"STRICT_{w.code}", w.target, w.message))
+        report.warnings = []
+        stats["strict_promoted_warnings"] = promoted
+    else:
+        stats["strict_promoted_warnings"] = 0
 
     report.stats = stats
     return report
@@ -331,17 +404,53 @@ def audit_monorepo(
     idx_errors: list[dict[str, str]] = []
     reports: list[CatalogAuditReport] = []
 
-    if not idx_path.exists():
-        idx_errors.append({"code": "INDEX_MISSING", "message": "catalogs_index.json not found"})
-        return {"passed": False, "index_errors": idx_errors, "catalogs": []}
+    def invalid(code: str, message: str) -> dict[str, Any]:
+        return {
+            "passed": False, "catalogs_audited": 0, "catalogs_passed": 0,
+            "excluded": sorted(excl), "index_errors": [{"code": code, "message": message}],
+            "total_errors": 1, "total_warnings": 0, "total_strict_promoted_warnings": 0, "catalogs": [],
+        }
 
+    if not idx_path.is_file():
+        return invalid("INDEX_MISSING", "catalogs_index.json not found")
     finding = _check_strict_json(idx_path)
     if finding is not None:
-        idx_errors.append({"code": finding.code, "message": finding.message})
-        return {"passed": False, "index_errors": idx_errors, "catalogs": []}
-
+        return invalid(finding.code, finding.message)
     idx = json.loads(idx_path.read_text(encoding="utf-8"))
-    cats = idx.get("catalogs", [])
+    cats = idx.get("catalogs") if isinstance(idx, dict) else None
+    if not isinstance(cats, list) or not cats:
+        return invalid("INDEX_INVALID", "Expected a non-empty catalogs list")
+    ids: set[str] = set()
+    dirs: set[Path] = set()
+    for entry in cats:
+        if not isinstance(entry, dict):
+            return invalid("INDEX_INVALID", "Each catalog must be an object")
+        for key in ("id", "directory"):
+            val = entry.get(key)
+            if not isinstance(val, str) or not val.strip():
+                return invalid("INDEX_INVALID", f"Required field: {key}")
+        cid = entry["id"].strip().lower()
+        if cid in ids:
+            return invalid("INDEX_DUPLICATE", f"Repeated id: {cid}")
+        ids.add(cid)
+        for key in ("directory", "readme_path"):
+            if key not in entry:
+                continue
+            val = entry[key]
+            if not isinstance(val, str) or not val.strip() or Path(val).is_absolute():
+                return invalid("INDEX_INVALID_PATH", f"{cid} {key}")
+            resolved = (root / val).resolve()
+            if root not in resolved.parents:
+                return invalid("INDEX_INVALID_PATH", f"{cid} {key}")
+            if key == "directory":
+                if resolved in dirs:
+                    return invalid("INDEX_DUPLICATE", f"Repeated directory: {val}")
+                dirs.add(resolved)
+    if not ids - excl:
+        return invalid("NO_CATALOGS_SELECTED", "All catalogs were excluded")
+    totals = [idx.get("library_unit_tests", 0), idx.get("total_unit_tests"), idx.get("total_catalogs")]
+    if any(type(n) is not int or n < 0 for n in totals + [c.get("unit_tests", 0) for c in cats]):
+        return invalid("INDEX_INVALID", "Counts must be non-negative integers")
     if idx.get("total_catalogs") != len(cats):
         idx_errors.append({"code": "TOTAL_CATALOGS_MISMATCH", "message": f"{idx.get('total_catalogs')} != {len(cats)}"})
     cat_ut = sum(int(c.get("unit_tests", 0)) for c in cats)
@@ -360,7 +469,7 @@ def audit_monorepo(
         if cid.lower() in excl:
             continue
         cdir = root / str(c.get("directory", ""))
-        if not cdir.exists():
+        if not cdir.is_dir():
             idx_errors.append({"code": "CATALOG_DIR_MISSING", "message": f"{cid}: {cdir.name} missing"})
             continue
         reports.append(audit_catalog_dir(cdir, repo_root=root, check_zip=check_zip, strict=strict))
@@ -375,5 +484,6 @@ def audit_monorepo(
         "index_errors": idx_errors,
         "total_errors": len(idx_errors) + sum(len(r.errors) for r in reports),
         "total_warnings": sum(len(r.warnings) for r in reports),
+        "total_strict_promoted_warnings": sum(int(r.stats.get("strict_promoted_warnings", 0)) for r in reports),
         "catalogs": [r.to_dict() for r in reports],
     }

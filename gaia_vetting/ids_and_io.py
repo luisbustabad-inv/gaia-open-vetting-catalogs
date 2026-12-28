@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
@@ -65,8 +66,8 @@ def validate_gaia_source_ids(
     Checks that every non-missing entry is a pure decimal integer string with
     ``10 <= len <= 20`` digits (rejecting scientific notation ``e+``, trailing ``.0``,
     and non-digits). Also flags systematic IEEE-754 ``float64`` roundoff when
-    ``>= 20`` 19-digit IDs all satisfy ``int(float(v)) == v`` (which catches true
-    ``float64`` truncation without false-positiving on Gaia's 7-bit-aligned ``% 128 == 0`` IDs).
+    ``>= 20`` distinct 19-digit IDs all satisfy ``int(float(v)) == v``.
+    This is a sample-level heuristic, not proof of corruption.
     """
     raw_list = list(values)
     cleaned: list[str] = []
@@ -82,7 +83,7 @@ def validate_gaia_source_ids(
             bad_examples.append("<MISSING>")
             continue
         low = s.lower()
-        if "e+" in low or "e-" in low or "." in s or not s.isdigit() or not (10 <= len(s) <= 20):
+        if "e+" in low or "e-" in low or "." in s or not (10 <= len(s) <= 20) or not re.fullmatch(r"[0-9]+", s) or int(s) >= 2**64:
             if len(bad_examples) < 5:
                 bad_examples.append(s)
             continue
@@ -92,9 +93,9 @@ def validate_gaia_source_ids(
 
     unique_count = len(set(cleaned))
     dup_count = max(0, len(cleaned) - unique_count)
-    suspected_float64 = bool(len(int_19) >= 20 and all(int(float(v)) == v for v in int_19))
+    suspected_float64 = bool(len(set(int_19)) >= 20 and all(int(float(v)) == v for v in int_19))
     valid = (
-        len(bad_examples) == 0
+        bool(cleaned) and len(bad_examples) == 0
         and (allow_duplicates or dup_count == 0)
         and (not suspected_float64)
     )
@@ -116,7 +117,7 @@ def parse_nullable_int64_str(series: pd.Series) -> pd.Series:
     """
     out: list[str] = []
     for item in series.tolist():
-        if item is None or isinstance(item, (bool, np.bool_)):
+        if item is None or item is pd.NA or item is pd.NaT or isinstance(item, (bool, np.bool_)):
             out.append("")
             continue
         if isinstance(item, (int, np.integer)):
@@ -126,6 +127,8 @@ def parse_nullable_int64_str(series: pd.Series) -> pd.Series:
             if not math.isfinite(float(item)):
                 out.append("")
                 continue
+            if not float(item).is_integer():
+                raise ValueError(f"Fractional secondary ID: {item!r}")
             if abs(float(item)) >= 1e15:
                 raise ValueError(f"Precision-losing float64 secondary ID encountered: {item!r}")
             out.append(str(int(item)))
@@ -144,7 +147,7 @@ def parse_nullable_int64_str(series: pd.Series) -> pd.Series:
             if core.lstrip("-").isdigit():
                 out.append(str(int(core)))
                 continue
-        if not s.lstrip("-").isdigit():
+        if not re.fullmatch(r"-?[0-9]+", s):
             raise ValueError(f"Non-integer secondary ID value: {s!r}")
         out.append(s)
     return pd.Series(out, index=series.index, dtype=object)
@@ -153,25 +156,24 @@ def parse_nullable_int64_str(series: pd.Series) -> pd.Series:
 def read_astro_csv(
     path: Path | str,
     *,
-    id_cols: Sequence[str] = ("source_id", "dr3_source_id"),
+    id_cols: Sequence[str] = CANONICAL_ID_COLS,
     **kwargs: Any,
 ) -> pd.DataFrame:
     """Read an astronomical CSV preserving 64-bit IDs (Trap #11) and VSX ``"NA"`` (Trap #13)."""
     p = Path(path)
-    hdr = pd.read_csv(p, nrows=0, encoding="utf-8").columns.tolist()
-    dtype_map = dict(kwargs.pop("dtype", {}) or {})
-    for col in id_cols:
-        if col in hdr and col not in dtype_map:
-            dtype_map[col] = str
+    # pandas ignores absent keys. A separate header pass would lose sep, skiprows, etc.
+    dtype = kwargs.pop("dtype", None)
+    if dtype is None or isinstance(dtype, dict):
+        dtype = {**dict.fromkeys(id_cols, str), **(dtype or {})}
     kwargs.setdefault("keep_default_na", False)
     kwargs.setdefault("na_values", SAFE_NA_VALUES)
     kwargs.setdefault("encoding", "utf-8")
-    return pd.read_csv(p, dtype=dtype_map, **kwargs)
+    return pd.read_csv(p, dtype=dtype, **kwargs)
 
 
 def classify_vsx_provenance(vsx_name: Any) -> str:
-    """Separate unvetted VSX Gaia auto-copies from independent entries (Trap #8)."""
-    if vsx_name is None or (isinstance(vsx_name, float) and not math.isfinite(vsx_name)):
+    """Separate Gaia alerts, DR auto-copies and other VSX names (Trap #8)."""
+    if vsx_name is None or vsx_name is pd.NA or (isinstance(vsx_name, float) and not math.isfinite(vsx_name)):
         return "NOT_IN_VSX"
     s = str(vsx_name).strip()
     if not s or s.lower() == "nan":
@@ -179,6 +181,8 @@ def classify_vsx_provenance(vsx_name: Any) -> str:
     low = s.lower()
     if low.startswith(("gaia dr3", "gaia dr2", "gaia dr4", "gaia edr3")):
         return "VSX_GAIA_AUTO"
+    if re.fullmatch(r"gaia[0-9]{2}[a-z]+", low):
+        return "VSX_GAIA_ALERT"
     return "VSX_INDEPENDENT"
 
 

@@ -17,6 +17,7 @@ import astropy.units as u
 import numpy as np
 from astropy.coordinates import EarthLocation, SkyCoord
 from astropy.time import Time
+from astropy.utils import iers
 
 GAIA_DR3_EPOCH_YEAR = 2016.0
 GAIA_DR4_EPOCH_YEAR = 2017.5
@@ -104,8 +105,9 @@ def mjd_utc_to_bjd_tdb(
     ok = np.isfinite(arr)
     if np.any(ok) and math.isfinite(float(ra_deg)) and math.isfinite(float(dec_deg)):
         sc = SkyCoord(ra=float(ra_deg) * u.deg, dec=float(dec_deg) * u.deg, frame="icrs")
-        tm = Time(arr[ok], format="mjd", scale="utc", location=location)
-        out[ok] = tm.tdb.jd + tm.light_travel_time(sc, kind="barycentric").to_value(u.day)
+        with iers.conf.set_temp("auto_download", False):
+            tm = Time(arr[ok], format="mjd", scale="utc", location=location)
+            out[ok] = tm.tdb.jd + tm.light_travel_time(sc, kind="barycentric").to_value(u.day)
     return float(out[0]) if was_scalar else out
 
 
@@ -127,11 +129,11 @@ def hmjd_utc_to_bjd_tdb(
     ok = np.isfinite(arr)
     if np.any(ok) and math.isfinite(float(ra_deg)) and math.isfinite(float(dec_deg)):
         sc = SkyCoord(ra=float(ra_deg) * u.deg, dec=float(dec_deg) * u.deg, frame="icrs")
-        t_in = arr[ok]
-        tm_approx = Time(t_in, format="mjd", scale="utc", location=location)
-        ltt_helio0 = tm_approx.light_travel_time(sc, kind="heliocentric").to_value(u.day)
-        tm_obs = Time(t_in - ltt_helio0, format="mjd", scale="utc", location=location)
-        out[ok] = tm_obs.tdb.jd + tm_obs.light_travel_time(sc, kind="barycentric").to_value(u.day)
+        with iers.conf.set_temp("auto_download", False):
+            tm_approx = Time(arr[ok], format="mjd", scale="utc", location=location)
+            ltt_helio0 = tm_approx.light_travel_time(sc, kind="heliocentric").to_value(u.day)
+            tm_obs = Time(arr[ok] - ltt_helio0, format="mjd", scale="utc", location=location)
+            out[ok] = tm_obs.tdb.jd + tm_obs.light_travel_time(sc, kind="barycentric").to_value(u.day)
     return float(out[0]) if was_scalar else out
 
 

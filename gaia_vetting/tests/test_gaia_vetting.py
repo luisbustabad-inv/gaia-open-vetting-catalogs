@@ -18,8 +18,6 @@ from astropy.time import Time
 import gaia_vetting as gv
 from gaia_vetting.cli import main as cli_main
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-
 
 def test_to_finite_float_and_is_true_flag() -> None:
     assert gv.to_finite_float("3.14") == pytest.approx(3.14)
@@ -380,22 +378,160 @@ def test_audit_detects_synthetic_corrupted_catalog(tmp_path: Path) -> None:
     assert "SUSPECTED_1ULP_ERROR" in wcodes
 
 
-def test_audit_c021_strict_and_cli_smoke(capsys: pytest.CaptureFixture[str]) -> None:
-    c21 = REPO_ROOT / "c021_dr4_bh_candidates_vetting"
-    if not c21.exists():
-        pytest.skip("c021 directory not present")
+def test_audit_valid_synthetic_catalog_strict_and_cli_smoke(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cat = tmp_path / "c900_clean_demo"
+    (cat / "data" / "processed").mkdir(parents=True)
+    (cat / "reports").mkdir(parents=True)
+    (cat / "zenodo_release").mkdir(parents=True)
+
+    # Real 7-bit-aligned Gaia-like 19-digit IDs (all % 128 == 0, NOT float64-rounded!).
+    ids = [str((4373465352415301632 + 128 * i)) for i in range(25)]
+    csv_lines = ["source_id,vari_prob,nearest_nbr_arcsec,ztf_bls_perm_fap"]
+    for i, sid in enumerate(ids):
+        csv_lines.append(f"{sid},{0.5 if i % 2 == 0 else ''},1.85,{1.0 / 201.0:.6f}")
+    csv_p = cat / "data" / "processed" / "master.csv"
+    csv_p.write_text("\n".join(csv_lines) + "\n", encoding="utf-8")
+
+    (cat / "data" / "processed" / "summary.json").write_text(
+        gv.dumps_strict_json({"ok": True, "count": len(ids)}), encoding="utf-8"
+    )
+    (cat / "reports" / "report.md").write_text("# Clean Report\n| a | b |\n|---|---|\n| 1 | 2 |\n", encoding="utf-8")
+    readme_bytes = b"# Clean Demo\nSee [report](reports/report.md) and [csv](data/processed/master.csv).\n"
+    (cat / "README.md").write_bytes(readme_bytes)
+    (cat / "zenodo_release" / "README.md").write_bytes(readme_bytes)
+    (cat / "zenodo_release" / "zenodo_metadata_v1.0.json").write_text(
+        gv.dumps_strict_json({
+            "metadata": {
+                "title": "Clean Demo Catalog (v1.0)",
+                "version": "1.0",
+                "description": "Synthetic clean fixture",
+                "creators": [{"name": "Bustabad Alonso, Luis"}],
+                "license": "cc-by-4.0",
+            }
+        }),
+        encoding="utf-8",
+    )
+    zp = cat / "zenodo_release" / "clean_demo_v1.0.zip"
+    entries = {
+        "README.md": readme_bytes,
+        "data/processed/master.csv": csv_p.read_bytes(),
+    }
+    manifest_lines = []
+    with zipfile.ZipFile(zp, "w") as zf:
+        for arc, data in entries.items():
+            zf.writestr(arc, data)
+            manifest_lines.append(f"{hashlib.sha256(data).hexdigest()}  {arc}")
+        mtxt = "\n".join(manifest_lines) + "\n"
+        zf.writestr("MANIFEST_SHA256.txt", mtxt.encode("utf-8"))
+    (cat / "zenodo_release" / "MANIFEST_SHA256.txt").write_text(mtxt, encoding="utf-8")
+
     assert cli_main(["traps", "--json"]) == 0
-    out_t = json.loads(capsys.readouterr().out)
-    assert len(out_t) == 22
+    assert len(json.loads(capsys.readouterr().out)) == 22
 
-    csv_p = c21 / "data" / "processed" / "color21_dr4_bh_master.csv"
     assert cli_main(["check-csv", str(csv_p)]) == 0
-    capsys.readouterr()
+    assert "errors=0, warnings=0" in capsys.readouterr().out
 
-    # Read-only audit of published c021: 0 errors (only gitignored c008/c009 parent WD warnings).
-    assert cli_main(["audit", str(c21)]) == 0
-    out_a = capsys.readouterr().out
-    assert "errors=0" in out_a
-    # Also verify --strict fails cleanly on a directory with warnings (exit code 1).
-    assert cli_main(["audit", str(c21), "--strict"]) == 1
-    assert "STRICT_UNTRACKED_CROSS_CAT_REF" in capsys.readouterr().out
+    assert cli_main(["audit", str(cat), "--strict"]) == 0
+    assert "errors=0, warnings=0" in capsys.readouterr().out
+
+
+def test_sparse_dip_permutation_no_self_veto_irregular_20_nights() -> None:
+    idx = (1, 8, 15)
+    t = 59000.0 + np.arange(20, dtype=float)
+    offset = np.random.default_rng(99).uniform(-0.1, 0.1, 20)
+    offset[list(idx)] = 0.0
+    t += 0.25 + offset
+    y = np.zeros(20)
+    y[list(idx)] = 0.30
+    e = np.full(20, 0.02)
+
+    unbiased = gv.compute_sparse_dip_permutation_pvalue(
+        t, y, e, dep_mag=0.30, dur_d=0.05, n_nights_obs=3, n_trials=2000, seed=42,
+    )
+    legacy_fixed = gv.compute_sparse_dip_permutation_pvalue(
+        t, y, e, dep_mag=0.30, dur_d=0.05, n_nights_obs=3, n_trials=2000, seed=42,
+        exclude_injected_nights=False,
+    )
+    # Exact enumeration over C(20,3)=1140 gives 108/1140 (~0.0947) unbiased vs 1/1140 (~0.00088) fixed.
+    assert unbiased["p_est"] > 0.06
+    assert legacy_fixed["p_est"] < 0.01
+
+
+def test_microlens_posterior_blocks_pinned_u0_and_splits_zero_pi_e() -> None:
+    u0_pinned = gv.evaluate_microlens_posterior_hygiene(
+        pi_e=0.2, pi_e_err=0.03, theta_e_mas=2.0, theta_e_err_mas=0.2,
+        u0=0.25, u0_err=0.0,
+    )
+    assert u0_pinned["u0_pinned_or_1ulp"] is True
+    assert u0_pinned["joint_valid_lens_mass"] is False
+    assert math.isnan(u0_pinned["lens_mass_msun"])
+    assert u0_pinned["algebraic_lens_mass_msun"] == pytest.approx(2.0 / (8.14415 * 0.2), rel=1e-6)
+
+    zero_abs = gv.evaluate_microlens_posterior_hygiene(
+        pi_e=0.0, pi_e_err=float("nan"), theta_e_mas=2.0, theta_e_err_mas=0.2,
+    )
+    assert zero_abs["pi_e_zero_absent"] is True
+    assert zero_abs["pi_e_pinned_or_1ulp"] is True
+    assert zero_abs["pi_e_positive_pinned_or_1ulp"] is False
+
+    c22_mode = gv.evaluate_microlens_posterior_hygiene(
+        pi_e=0.10, pi_e_err=0.039, theta_e_mas=2.0, theta_e_err_mas=0.2,
+        source_parallax_mas=-0.02, source_parallax_err_mas=0.07,
+        min_pi_e_snr=2.5, allow_2sigma_negative_source_parallax=True,
+    )
+    assert c22_mode["joint_valid_lens_mass"] is True
+    assert c22_mode["pi_e_valid_3sig"] is False
+
+
+def test_peters_gw_merger_time_exact_coupled_eccentric_integral() -> None:
+    from scipy.integrate import quad
+
+    t0 = gv.peters_gw_merger_time_myr(1.0, 1.0, 1.0, eccentricity=0.0)
+    for e in (0.0, 1e-6, 0.5, 0.9):
+        t_exact = gv.peters_gw_merger_time_myr(1.0, 1.0, 1.0, eccentricity=e)
+        if e == 0.0:
+            assert t_exact == pytest.approx(t0, rel=1e-12)
+            continue
+        c0 = (1.0 - e * e) * (e ** (-12.0 / 19.0)) * ((1.0 + 121.0 * e * e / 304.0) ** (-870.0 / 2299.0))
+        val, _ = quad(
+            lambda x: (x ** (29.0 / 19.0)) * ((1.0 + 121.0 * x * x / 304.0) ** (1181.0 / 2299.0)) / ((1.0 - x * x) ** 1.5),
+            0.0,
+            e,
+            epsabs=0.0,
+            epsrel=1e-12,
+        )
+        ref = t0 * (48.0 / 19.0) * (c0 ** 4) * val
+        assert t_exact == pytest.approx(ref, rel=1e-9)
+        if e >= 0.5:
+            t_inst = gv.peters_gw_merger_time_myr(1.0, 1.0, 1.0, eccentricity=e, integrate_eccentricity=False)
+            assert t_exact > t_inst
+
+
+def test_audit_release_markdown_resolves_manifest_entries_and_strict_no_double_count(tmp_path: Path) -> None:
+    cat = tmp_path / "c950_manifest_links"
+    (cat / "data" / "processed").mkdir(parents=True)
+    (cat / "zenodo_release").mkdir(parents=True)
+    (cat / "data" / "processed" / "master.csv").write_text(
+        "source_id,pi_e_error\n4061275548455342080,1e-17\n", encoding="utf-8",
+    )
+    (cat / "zenodo_release" / "AUDIT_v1.1.md").write_text(
+        "# Audit\nSee [data](data/confirmed.csv) and [code](code/src/run.py).\n",
+        encoding="utf-8",
+    )
+    h = hashlib.sha256(b"x").hexdigest()
+    (cat / "zenodo_release" / "MANIFEST_SHA256.txt").write_text(
+        f"{h}  data/confirmed.csv\n{h}  code/src/run.py\n", encoding="utf-8",
+    )
+
+    rep_norm = gv.audit_catalog_dir(cat, strict=False)
+    assert rep_norm.passed is True
+    assert len(rep_norm.warnings) == 1
+    assert rep_norm.stats["strict_promoted_warnings"] == 0
+
+    rep_strict = gv.audit_catalog_dir(cat, strict=True)
+    assert rep_strict.passed is False
+    assert len(rep_strict.errors) == 1
+    assert len(rep_strict.warnings) == 0
+    assert rep_strict.stats["strict_promoted_warnings"] == 1

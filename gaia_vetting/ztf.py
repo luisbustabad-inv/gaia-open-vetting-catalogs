@@ -156,7 +156,15 @@ def vet_bls_candidate(
     t = np.asarray(t_days, dtype=np.float64)
     y = np.asarray(y_rel, dtype=np.float64)
     e = np.maximum(np.asarray(dy, dtype=np.float64), 1e-4)
-    med_dy = max(float(np.median(e)), 0.005) if len(e) else 0.01
+    if not (t.ndim == 1 and t.shape == y.shape == e.shape and t.size > 0):
+        raise ValueError("BLS input must be three non-empty arrays of the same length")
+    if not all(np.isfinite(a).all() for a in (t, y, e)) or np.any(np.asarray(dy, dtype=float) <= 0):
+        raise ValueError("BLS input requires finite observations and positive errors")
+    if not all(math.isfinite(x) for x in (period_d, t0_d, dur_d, depth_mag, snr, min_snr, min_depth_floor)):
+        raise ValueError("BLS parameters must be finite")
+    if period_d <= 0 or dur_d <= 0:
+        raise ValueError("BLS period and duration must be positive")
+    med_dy = max(float(np.median(e)), 0.005)
 
     ph = ((t - float(t0_d)) / float(period_d) + 0.5) % 1.0 - 0.5
     in_e = np.abs(ph) * float(period_d) <= 0.5 * float(dur_d)
@@ -222,8 +230,15 @@ def compute_sparse_dip_permutation_pvalue(
     seed: int = 42,
     p_min: float = 1.025,
     p_max: float = 30.0,
+    exclude_injected_nights: bool = True,
 ) -> dict[str, Any]:
-    """Trap #18 exact zero-flat-core geometric permutation null test for sparse ``1-30 d`` BLS."""
+    """Trap #18 exact zero-flat-core geometric permutation null test for sparse ``1-30 d`` BLS.
+
+    Tests per-star geometric cadence chance alignment conditioned on ``k_dip`` dip nights
+    (not a population-wide blind periodogram FAP). When ``exclude_injected_nights=True``
+    (default), the flat-core veto timestamps are recomputed dynamically per trial from
+    the complement of the chosen permuted dip nights so simulated dips never self-veto.
+    """
     t = np.asarray(t_days, dtype=np.float64)
     y = np.asarray(y_rel, dtype=np.float64)
     e = np.maximum(np.asarray(dy, dtype=np.float64), 1e-4)
@@ -235,13 +250,15 @@ def compute_sparse_dip_permutation_pvalue(
 
     nights = np.floor(t - 0.5).astype(np.int64)
     uniq_nights = np.unique(nights)
-    k_dip = int(len(np.unique(nights[y >= 4.0 * e])))
+    n_dip4 = int(len(np.unique(nights[y >= 4.0 * e])))
+    k_dip = n_dip4 if n_dip4 >= 3 else int(n_nights_obs)
     if k_dip < 3 or len(uniq_nights) < k_dip:
         return {"hits": n_tr, "n_trials": n_tr, **phipson_smyth_mc_pvalue(n_tr, n_tr)}
 
     need_ng = min(max(3, int(n_nights_obs)), k_dip)
     flat_thr = max(0.08, 0.25 * max(float(dep_mag), 0.15))
-    t_flat = t[y < flat_thr]
+    t_flat_fixed = t[y < flat_thr]
+    night_idx = np.searchsorted(uniq_nights, nights)
     half_core = 0.30 * float(dur_d)
     night_t = np.array([float(np.median(t[nights == ni])) for ni in uniq_nights], dtype=np.float64)
 
@@ -250,6 +267,12 @@ def compute_sparse_dip_permutation_pvalue(
     for _ in range(n_tr):
         idx = rng.choice(len(night_t), size=k_dip, replace=False)
         td = np.sort(night_t[idx])
+        if exclude_injected_nights:
+            is_flat_night = np.ones(len(uniq_nights), dtype=bool)
+            is_flat_night[idx] = False
+            t_flat_trial = t[is_flat_night[night_idx]]
+        else:
+            t_flat_trial = t_flat_fixed
         found = False
         for i in range(len(td)):
             for j in range(i + 1, len(td)):
@@ -264,8 +287,8 @@ def compute_sparse_dip_permutation_pvalue(
                     ph = ((td - td[i]) / p + 0.5) % 1.0 - 0.5
                     if int(np.sum(np.abs(ph) * p <= 0.5 * float(dur_d))) < need_ng:
                         continue
-                    if len(t_flat) > 0:
-                        ph_f = ((t_flat - td[i]) / p + 0.5) % 1.0 - 0.5
+                    if len(t_flat_trial) > 0:
+                        ph_f = ((t_flat_trial - td[i]) / p + 0.5) % 1.0 - 0.5
                         if np.any(np.abs(ph_f) * p <= half_core):
                             continue
                     found = True

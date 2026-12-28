@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 from .astrometry import (
     KAPPA_MAS_PER_MSUN,
@@ -35,6 +35,7 @@ from .binaries import (
     planck_brightness_ratio,
 )
 from .ids_and_io import (
+    CANONICAL_ID_COLS,
     SAFE_NA_VALUES,
     classify_vsx_provenance,
     dumps_strict_json,
@@ -88,6 +89,7 @@ from .ztf import (
 
 __all__ = [
     "__version__",
+    "CANONICAL_ID_COLS",
     "SAFE_NA_VALUES",
     "TRAPS_REGISTRY",
     "TrapSpec",

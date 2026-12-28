@@ -167,6 +167,9 @@ def compute_neowise_visit_metrics(
         w2 = grp["w2mpro"].to_numpy(dtype=np.float64)
         e2 = grp["w2sigmpro"].to_numpy(dtype=np.float64)
         w2_ok = np.isfinite(w2) & np.isfinite(e2) & (e2 > 0.0) & (e2 <= 0.30)
+        if "cc_flags" in grp.columns:
+            # Keep clean W1 frames. For W1-W2 require a known clear second flag.
+            w2_ok &= np.array([str(v).strip()[1:2] == "0" for v in grp["cc_flags"]])
         if np.sum(w2_ok) >= 2:
             v_w1w2.append(med - float(np.median(w2[w2_ok])))
 

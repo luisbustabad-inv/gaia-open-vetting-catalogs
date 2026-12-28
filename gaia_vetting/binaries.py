@@ -13,6 +13,7 @@ import re
 from typing import Any
 
 import numpy as np
+from scipy.integrate import quad
 
 from .ids_and_io import to_finite_float
 
@@ -105,7 +106,12 @@ def compute_dual_band_glare_metrics(
     note_is_wd: bool = False,
     luminous_safety_margin: float = 3.0,
 ) -> dict[str, Any]:
-    """Dual-band Planck glare test at ``G`` (``585 nm``) & ``RVS`` (``860 nm``) + Roche check."""
+    """Dual-band Planck glare test at ``G`` (``585 nm``) & ``RVS`` (``860 nm``) + Roche check.
+
+    Note: ``m2_lower_msun`` is used both for the conservative MS companion flux floor
+    and for the Eggleton Roche-lobe mass ratio ``q = M1 / M2`` (whereas ``C021`` evaluated
+    Eggleton ``q`` at median ``M2`` while testing glare at ``m2_lower``).
+    """
     mg0 = to_finite_float(abs_g_mag_dereddened)
     bprp0 = to_finite_float(bp_rp_dereddened)
     if note_is_wd or (math.isfinite(mg0) and math.isfinite(bprp0) and mg0 >= 9.5 and bprp0 <= 1.1):
@@ -254,8 +260,15 @@ def peters_gw_merger_time_myr(
     *,
     eccentricity: float = 0.0,
     is_detached: bool = True,
+    integrate_eccentricity: bool = True,
 ) -> float:
-    """CODATA Peters (1964) GW merger timescale (Myr); returns ``NaN`` if mass-transferring."""
+    """CODATA Peters (1964) GW merger timescale (Myr); returns ``NaN`` if mass-transferring.
+
+    When ``integrate_eccentricity=True`` (default) and ``eccentricity > 0``, evaluates the
+    exact coupled ``(a, e)`` Peters (1964, Phys. Rev. 136, B1224, Eq. 5.14) inspiral
+    integral via ``e = e0 * u`` (``u in [0, 1]``). When ``False``, multiplies ``t_circ``
+    by the instantaneous ``(1 - e^2)^(7/2) / F(e)`` enhancement factor (a lower bound).
+    """
     if not is_detached:
         return float("nan")
     p, m1, m2, e = (
@@ -272,8 +285,20 @@ def peters_gw_merger_time_myr(
     if e == 0.0:
         return float(t_circ)
     e2 = e * e
-    ecc_fac = ((1.0 - e2) ** 3.5) / (1.0 + (73.0 / 24.0) * e2 + (37.0 / 96.0) * e2 * e2)
-    return float(t_circ * ecc_fac)
+    if not integrate_eccentricity:
+        ecc_fac = ((1.0 - e2) ** 3.5) / (1.0 + (73.0 / 24.0) * e2 + (37.0 / 96.0) * e2 * e2)
+        return float(t_circ * ecc_fac)
+    pref = (48.0 / 19.0) * ((1.0 - e2) ** 4) * ((1.0 + (121.0 / 304.0) * e2) ** (-3480.0 / 2299.0))
+    integ, _ = quad(
+        lambda u_var: (u_var ** (29.0 / 19.0))
+        * ((1.0 + (121.0 / 304.0) * e2 * u_var * u_var) ** (1181.0 / 2299.0))
+        / ((1.0 - e2 * u_var * u_var) ** 1.5),
+        0.0,
+        1.0,
+        epsabs=1e-12,
+        epsrel=1e-11,
+    )
+    return float(t_circ * pref * integ)
 
 
 def parse_dr4_exoplanet_comment_veto(comments: Any) -> tuple[bool, str]:
