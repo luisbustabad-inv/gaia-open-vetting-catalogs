@@ -83,7 +83,7 @@ rv_check = gv.compute_joint_rv_consistency(
 
 ## Companion Empirical Catalogs
 
-All 22 validated open-data catalogs (`c001`–`c022`) and the full illustrated trap guide are hosted at [`luisbustabad-inv/gaia-open-vetting-catalogs`](https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs).
+All 22 validated open-data catalogs (`c001`–`c022`) and the full illustrated trap guide are hosted at [`luisbustabad-inv/gaia-open-vetting-catalogs`](https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs). Try the interactive 23-trap simulator & offline CSV explorer live at [**`gaia-vetting-studio`**](https://luisbustabad-inv.github.io/gaia-vetting-studio/) ([source](https://github.com/luisbustabad-inv/gaia-vetting-studio)).
 
 ---
 

@@ -81,7 +81,7 @@ python -m gaia_vetting audit c021_dr4_bh_candidates_vetting --strict
 python -m gaia_vetting check-csv path/to/catalog.csv  # Detect float64 IDs, -1 probs, self-matches & 1-ULP
 ```
 
-- **Companion standalone repositories:** [`luisbustabad-inv/gaia-vetting`](https://github.com/luisbustabad-inv/gaia-vetting) (standalone Python library) · [`luisbustabad-inv/gaia-vetting-studio`](https://github.com/luisbustabad-inv/gaia-vetting-studio) (interactive 23-trap HTML5/Canvas light-curve simulator & 100 % offline forensic CSV explorer).
+- **Companion standalone repositories:** [`luisbustabad-inv/gaia-vetting`](https://github.com/luisbustabad-inv/gaia-vetting) (standalone Python library) · [`luisbustabad-inv/gaia-vetting-studio`](https://github.com/luisbustabad-inv/gaia-vetting-studio) (interactive 23-trap HTML5/Canvas light-curve simulator & 100 % offline forensic CSV explorer — [**live demo**](https://luisbustabad-inv.github.io/gaia-vetting-studio/)).
 
 ---
 
