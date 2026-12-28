@@ -5,14 +5,14 @@
   "orcid": "0009-0007-7015-0353",
   "license_code": "MIT",
   "license_data": "CC-BY-4.0",
-  "total_catalogs": 22,
-  "catalog_unit_tests": 464,
+  "total_catalogs": 23,
+  "catalog_unit_tests": 508,
   "library_unit_tests": 74,
-  "total_unit_tests": 538,
-  "unique_audited_stars": 173887,
-  "star_catalog_audits": 174996,
+  "total_unit_tests": 582,
+  "unique_audited_stars": 223211,
+  "star_catalog_audits": 227285,
   "traps_documented": 22,
-  "notes": "c001-c022 verified published on Zenodo with exact Concept + latest Version DOIs (c001 v1.2, c002-c018 v1.1, c019-c022 v1.0; c021 v1.0: 10.5281/zenodo.25651021, concept 10.5281/zenodo.25651020; c022 v1.0: 10.5281/zenodo.25712229, concept 10.5281/zenodo.25712228, upgraded with external audit: HEASARC aavsovsx VSX 228/1,360 & IRSA allwise_p3as_psd 311/1,360, 12/12 DR4 companions, GaiaDR4-ULENS-0001..1360, Izanamisia 0826 / Anubysia 0521 / Arawnisia 0263 / Velysia 0323, 819+141=960 pi_E split, companion CSVs, 0 errors, Trap #22); gaia_vetting v1.1.0 modular offline Python library & vetting-audit CLI (74 library tests, 538 total).",
+  "notes": "c001-c022 verified published on Zenodo with exact Concept + latest Version DOIs (c001 v1.2, c002-c018 v1.1, c019-c022 v1.0; c021 v1.0: 10.5281/zenodo.25651021, concept 10.5281/zenodo.25651020; c022 v1.0: 10.5281/zenodo.25712229, concept 10.5281/zenodo.25712228); c023 v1.0 (52,375 rows / 52,289 unique hosts in gaiadr4.nss_masses WHERE m2_lower >= 1.2, pending external audit & Zenodo upload; 582 offline unit tests); gaia_vetting v1.1.0 modular offline Python library & vetting-audit CLI (74 library tests, 582 total).",
   "catalogs": [
     {
       "color": 1,
@@ -309,6 +309,20 @@
       "zenodo_concept_doi": "10.5281/zenodo.25712228",
       "unit_tests": 27,
       "readme_path": "c022_dr4_microlensing_vetting/README.md"
+    },
+    {
+      "color": 23,
+      "id": "c023",
+      "directory": "c023_dr4_nss_dark_remnants",
+      "title": "All-Sky Multi-Survey Audit of Gaia DR4 NSS Dark Remnant Candidates (m2_lower >= 1.2 Msun)",
+      "version": "1.0",
+      "sample_size": 52289,
+      "solution_rows": 52375,
+      "status": "pending_audit",
+      "zenodo_doi": null,
+      "zenodo_concept_doi": null,
+      "unit_tests": 44,
+      "readme_path": "c023_dr4_nss_dark_remnants/README.md"
     }
   ]
 }

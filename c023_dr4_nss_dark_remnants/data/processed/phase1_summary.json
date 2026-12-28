@@ -1,0 +1,11 @@
+{
+  "n_solution_rows": 52375,
+  "n_unique_hosts": 52289,
+  "n_orphans_rescued": 24,
+  "n_ztf_analyzed": 16870,
+  "n_neowise_vetted": 40260,
+  "elapsed_s": 1194.7,
+  "ztf_cache_hits": 17012,
+  "ztf_downloaded": 415,
+  "ztf_errors": 0
+}

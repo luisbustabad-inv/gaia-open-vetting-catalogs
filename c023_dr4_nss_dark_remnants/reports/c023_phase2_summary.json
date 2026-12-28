@@ -1,0 +1,56 @@
+{
+  "n_solution_rows": 52375,
+  "n_unique_hosts": 52289,
+  "n_orphans_rescued": 24,
+  "bucket_counts_rows": {
+    "CLEAN_DARK_COMPACT_REMNANT_ZTF_AND_GLARE_VETTED": 552,
+    "CLEAN_DARK_COMPACT_REMNANT_SOUTH_OR_BRIGHT": 436,
+    "GLARE_EXTINCTION_OR_ORBIT_NEEDING_SPECTRA": 2513,
+    "LUMINOUS_COMPANION_EB_OR_TRIPLE_IMPOSTOR": 38144,
+    "REFUTED_SPURIOUS_LPV_OR_POOR_ORBIT": 10730
+  },
+  "bucket_counts_unique_hosts": {
+    "CLEAN_DARK_COMPACT_REMNANT_ZTF_AND_GLARE_VETTED": 552,
+    "CLEAN_DARK_COMPACT_REMNANT_SOUTH_OR_BRIGHT": 436,
+    "GLARE_EXTINCTION_OR_ORBIT_NEEDING_SPECTRA": 2513,
+    "LUMINOUS_COMPANION_EB_OR_TRIPLE_IMPOSTOR": 38093,
+    "REFUTED_SPURIOUS_LPV_OR_POOR_ORBIT": 10695
+  },
+  "sub_class_counts_unique_hosts": {
+    "NEUTRON_STAR_1P4_2P2": 24154,
+    "MASSIVE_WD_1P2_1P4": 21370,
+    "MASS_GAP_2P2_3P0": 4081,
+    "BLACK_HOLE_GE_3P0": 2684
+  },
+  "combination_method_counts_rows": {
+    "ORBITAL_M1": 19274,
+    "ASTROSPECTROSB1_M1": 11586,
+    "SB1_M1": 10141,
+    "ORBITAL_LIA_M1": 4024,
+    "ORBITAL_SB1_M1": 3701,
+    "SB2_M1": 2375,
+    "ECLIPSINGSPECTROSB1_M1": 453,
+    "ECLIPSINGSPECTROSB2": 293,
+    "PAIR_M1": 141,
+    "ASTROSPECTROSB2": 116,
+    "ECLIPSING_SB1_M1": 104,
+    "ORBITAL_SB2": 84,
+    "ECLIPSING_SB2": 50,
+    "VIMO_M2": 18,
+    "VIMO_M1": 15
+  },
+  "clean_ns_massgap_bh_ge1p4_count": 600,
+  "clean_massive_wd_1p2_1p4_count": 388,
+  "cross_catalog_overlaps_unique_hosts": {
+    "in_c011": 0,
+    "in_c017": 2908,
+    "in_c019": 1,
+    "in_c021": 114
+  },
+  "n_ztf_analyzed_hosts": 16860,
+  "n_neowise_vetted_hosts": 40197,
+  "n_fluxratio_b4_rows": 6096,
+  "n_sb1_missing_wobble_rows": 49,
+  "n_rvs_deficit_rows": 28,
+  "n_ztf_eclipse_or_triple_rows": 75
+}
