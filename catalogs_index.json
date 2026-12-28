@@ -12,7 +12,7 @@
   "unique_audited_stars": 173887,
   "star_catalog_audits": 174996,
   "traps_documented": 22,
-  "notes": "c001-c021 verified published on Zenodo with exact Concept + latest Version DOIs (c001 v1.2, c002-c018 v1.1, c019-c021 v1.0; c021 v1.0: 10.5281/zenodo.25651021, concept 10.5281/zenodo.25651020); c022 v1.0 upgraded with external audit (HEASARC aavsovsx VSX 228/1,360 & IRSA allwise_p3as_psd 311/1,360 replacing truncated VizieR, 12/12 DR4 companions, GaiaDR4-ULENS-0001..1360, Izanamisia 0826 / Anubysia 0521 / Arawnisia 0263 / Velysia 0323, 819+141=960 pi_E split, companion CSVs, 0 errors, Trap #22); gaia_vetting v1.0.0 modular offline Python library & vetting-audit CLI (36 library tests, 500 total).",
+  "notes": "c001-c022 verified published on Zenodo with exact Concept + latest Version DOIs (c001 v1.2, c002-c018 v1.1, c019-c022 v1.0; c021 v1.0: 10.5281/zenodo.25651021, concept 10.5281/zenodo.25651020; c022 v1.0: 10.5281/zenodo.25712229, concept 10.5281/zenodo.25712228, upgraded with external audit: HEASARC aavsovsx VSX 228/1,360 & IRSA allwise_p3as_psd 311/1,360, 12/12 DR4 companions, GaiaDR4-ULENS-0001..1360, Izanamisia 0826 / Anubysia 0521 / Arawnisia 0263 / Velysia 0323, 819+141=960 pi_E split, companion CSVs, 0 errors, Trap #22); gaia_vetting v1.0.0 modular offline Python library & vetting-audit CLI (36 library tests, 500 total).",
   "catalogs": [
     {
       "color": 1,
@@ -304,9 +304,9 @@
       "title": "All-Sky Multi-Survey Audit of All 1,360 Gaia DR4 Gravitational Microlensing Candidates (vari_microlensing)",
       "version": "1.0",
       "sample_size": 1360,
-      "status": "draft_ready_for_zenodo",
-      "zenodo_doi": null,
-      "zenodo_concept_doi": null,
+      "status": "published",
+      "zenodo_doi": "10.5281/zenodo.25712229",
+      "zenodo_concept_doi": "10.5281/zenodo.25712228",
       "unit_tests": 27,
       "readme_path": "c022_dr4_microlensing_vetting/README.md"
     }
