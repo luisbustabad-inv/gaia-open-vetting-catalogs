@@ -1,7 +1,7 @@
 {
   "total_rows": 1360,
   "unique_source_ids": 1360,
-  "elapsed_s": 69.3,
+  "elapsed_s": 201.7,
   "companion_tables_status": {
     "gaia_source": {
       "status": "ok",
@@ -40,10 +40,22 @@
     "nss_two_body_orbit": {
       "status": "ok",
       "rows": 1
+    },
+    "nss_acceleration_astro": {
+      "status": "ok",
+      "rows": 1
+    },
+    "vari_short_timescale": {
+      "status": "ok",
+      "rows": 9
+    },
+    "dr3_neighbourhood": {
+      "status": "ok",
+      "rows": 2064
     }
   },
-  "n_companion_tables_ok": 9,
-  "n_companion_tables_attempted": 9,
+  "n_companion_tables_ok": 12,
+  "n_companion_tables_attempted": 12,
   "download_errors": {
     "neowise_errors": 0,
     "ztf_errors": 0,
@@ -54,6 +66,9 @@
     "dr3_total": 363,
     "dr4_exact_id_match": 240,
     "dr3_sky_match_0p5arc": 246,
+    "dr4_matched_sky_0p5arc": 246,
+    "dr4_reassigned_source_ids": 6,
+    "dr4_without_dr3_ml_0p5arc": 1114,
     "dr4_brand_new": 1114
   },
   "n_rescued_from_all_source": 1,

@@ -33,6 +33,10 @@ import pandas as pd
 from astropy.coordinates import EarthLocation, SkyCoord
 from astropy.time import Time
 from astropy.timeseries import LombScargle
+from astropy.utils import iers
+
+iers.conf.auto_download = False
+iers.conf.auto_max_age = None
 
 SAFE_NA_VALUES: list[str] = ["", "null", "NULL", "nan", "NaN"]
 
@@ -92,6 +96,49 @@ _VSX_PER_RE = re.compile(
     r"^(?:EA|EB|EW|EC|E|ED|ESD|EL|EP|ELL|RR|RRAB|RRC|RRD|CEP|DCEP|DCEPS|CW|CWA|CWB|DSCT|HADS|SXPHE|ROT|BY|RS|ACV|GDOR|SPB)(?:[:/+]|$)",
     re.IGNORECASE,
 )
+
+# Literature reference tables (embedded so c022 runs standalone with zero external folder dependencies).
+KACZMAREK26_CANDIDATES: dict[str, dict[str, Any]] = {
+    "4511290951726598656": {"ulens_num": "0826", "name": "Izanamisia", "tier": "Gold", "mass_msun": 5.44, "err_minus": 0.70, "err_plus": 0.82},
+    "5968055622725412736": {"ulens_num": "0648", "name": "Acherysia", "tier": "Silver", "mass_msun": 13.1, "err_minus": 8.1, "err_plus": 23.6},
+    "4055680099471023616": {"ulens_num": "0323", "name": "Velysia", "tier": "Silver", "mass_msun": 12.6, "err_minus": 4.0, "err_plus": 8.4},
+    "5254312773454650880": {"ulens_num": "0521", "name": "Anubysia", "tier": "Silver", "mass_msun": 8.5, "err_minus": 2.9, "err_plus": 10.3},
+    "5958235373313851904": {"ulens_num": "0356", "name": "Nyxia", "tier": "Bronze", "mass_msun": 4.9, "err_minus": 2.2, "err_plus": 8.0},
+    "1863548552693642496": {"ulens_num": "0263", "name": "Arawnisia", "tier": "Bronze", "mass_msun": 4.3, "err_minus": 1.4, "err_plus": 5.2},
+    "4056592213195572736": {"ulens_num": "0555", "name": "Asphodelysia", "tier": "Bronze", "mass_msun": 2.59, "err_minus": 0.38, "err_plus": 0.45},
+    "5864390372320262144": {"ulens_num": "0559", "name": "Erebysia", "tier": "Bronze", "mass_msun": 1.86, "err_minus": 0.37, "err_plus": 0.39},
+}
+
+GAIA_DR4_TABLE_B1_MASS_MSUN: dict[str, float] = {
+    "4117363771228134400": 10.26,
+    "4048864055145726976": 6.45,
+    "4511290951726598656": 5.81,
+    "4061907492762646912": 4.94,
+    "5864390372320262144": 4.36,
+    "5866151549352731648": 4.04,
+    "5961538886031060480": 4.03,
+    "4258874624245218304": 3.44,
+    "1863548552693642496": 3.43,
+    "6727552728557265536": 3.43,
+    "4274948109837878528": 3.23,
+    "4055680099471023616": 2.75,
+    "4102914637914720128": 2.73,
+    "4090441747947769856": 2.72,
+    "5958235373313851904": 2.57,
+    "5963748840026276224": 2.52,
+    "4041207399653837312": 2.37,
+    "1827309783335831296": 2.11,
+    "4060352787652332544": 1.94,
+    "4056592213195572736": 1.90,
+    "5968055622725412736": 1.77,
+    "5877397384329104896": 1.75,
+    "5960669348421847040": 1.71,
+    "5254312773454650880": 1.56,
+    "4089281071809783424": 1.50,
+    "449125318559730176": 1.50,
+    "5980637059406474624": 1.46,
+    "6733269879761239168": 1.40,
+}
 
 
 def _to_float(val: Any) -> float:
@@ -342,6 +389,13 @@ def evaluate_paczynski_and_lens_physics(row: dict[str, Any]) -> dict[str, Any]:
             and math.isfinite(pi_ee_err) and pi_ee_err >= MIN_PHYSICAL_PARAM_ERR
         )
     )
+    pinned_pi_e_exact_zero_error = bool(
+        math.isfinite(pi_e) and pi_e > 0.0 and (
+            (not math.isfinite(pi_en_err)) or pi_en_err == 0.0
+            or (not math.isfinite(pi_ee_err)) or pi_ee_err == 0.0
+        )
+    )
+    pinned_pi_e_sub_1e6_error = bool(pinned_pi_e_zero_error and not pinned_pi_e_exact_zero_error)
     pi_e_err = pi_e_snr = float("nan")
     if (
         math.isfinite(pi_e) and pi_e > 0.0
@@ -390,6 +444,30 @@ def evaluate_paczynski_and_lens_physics(row: dict[str, Any]) -> dict[str, Any]:
             theta_e_vetos.append("SEVERE_2ARC_BLEND")
     astrom_theta_e_valid = bool(theta_e_naive_3sig and not theta_e_vetos)
 
+    if astrom_theta_e_valid:
+        astrom_theta_e_diagnostic = "VALID_CLEAN_THETA_E"
+    elif theta_e_naive_3sig:
+        astrom_theta_e_diagnostic = ",".join(theta_e_vetos)
+    else:
+        diag_parts: list[str] = []
+        if not math.isfinite(theta_e):
+            diag_parts.append("NO_LEVEL3_SOLUTION")
+        elif theta_e < 0.0:
+            diag_parts.append("NEGATIVE_THETA_E")
+        elif theta_e == 0.0:
+            diag_parts.append("ZERO_THETA_E")
+        elif not (math.isfinite(theta_e_snr) and theta_e_snr >= 3.0):
+            diag_parts.append("LOW_SNR_LT_3SIG")
+        if math.isfinite(c3_dof) and c3_dof > 3.0:
+            diag_parts.append("HIGH_ASTROM_CHI2_DOF")
+        if math.isfinite(varpi_s) and math.isfinite(varpi_se) and (varpi_s <= -2.0 * max(varpi_se, 0.05) or abs(varpi_s) >= 25.0):
+            diag_parts.append("NEGATIVE_OR_EXTREME_SOURCE_PARALLAX")
+        if math.isfinite(astro_sig35) and astro_sig35 >= 5.0:
+            diag_parts.append("ASTRO_SCANANGLE_ARTIFACT")
+        if severe_2arc_blend:
+            diag_parts.append("SEVERE_2ARC_BLEND")
+        astrom_theta_e_diagnostic = ",".join(diag_parts)
+
     # Gould (2000) isolated lens mass strictly when BOTH pi_E and theta_E are valid!
     m_lens = m_lens_err = m_lens_low = float("nan")
     if astrom_theta_e_valid and parallax_pi_e_valid:
@@ -424,12 +502,15 @@ def evaluate_paczynski_and_lens_physics(row: dict[str, Any]) -> dict[str, Any]:
         "pi_e_err": pi_e_err,
         "pi_e_snr": pi_e_snr,
         "pinned_pi_e_zero_error": pinned_pi_e_zero_error,
+        "pinned_pi_e_exact_zero_error": pinned_pi_e_exact_zero_error,
+        "pinned_pi_e_sub_1e6_error": pinned_pi_e_sub_1e6_error,
         "parallax_pi_e_valid": parallax_pi_e_valid,
         "theta_e_negative": theta_e_negative,
         "theta_e_snr": theta_e_snr,
         "theta_e_naive_3sig": theta_e_naive_3sig,
         "astrom_theta_e_valid": astrom_theta_e_valid,
         "theta_e_veto_reason": ",".join(theta_e_vetos),
+        "astrom_theta_e_diagnostic": astrom_theta_e_diagnostic,
         "m_lens_msun": m_lens,
         "m_lens_err_msun": m_lens_err,
         "m_lens_lower_1sig_msun": m_lens_low,
@@ -913,6 +994,7 @@ def analyze_ztf_microlens_curve(
         "ztf_out_chi2_trim": float("nan"),
         "ztf_out_range_98_02": float("nan"),
         "ztf_n_repeating_outburst_nights": 0,
+        "ztf_n_outburst_episodes_35d": 0,
         "ztf_repeating_outburst_flag": False,
         "ztf_variable_baseline_flag": False,
         "ztf_periodic_baseline_flag": False,
@@ -923,6 +1005,8 @@ def analyze_ztf_microlens_curve(
         "ztf_in_event_dg_mag": float("nan"),
         "ztf_in_event_dr_mag": float("nan"),
         "ztf_in_event_color_diff": float("nan"),
+        "ztf_in_event_n_pairs_12h": 0,
+        "ztf_in_event_paired_color_diff_12h": float("nan"),
     }
     df = align_ztf_out_of_event(df_ztf, ra_deg=ra_deg, dec_deg=dec_deg, tmax_bjd_tdb=tmax_bjd_tdb, te_d=te_d)
     if len(df) == 0:
@@ -975,6 +1059,20 @@ def analyze_ztf_microlens_curve(
             out["ztf_in_event_dr_mag"] = float(-np.median(y_in[fc_in == "zr"]))
         if math.isfinite(out["ztf_in_event_dg_mag"]) and math.isfinite(out["ztf_in_event_dr_mag"]):
             out["ztf_in_event_color_diff"] = float(abs(out["ztf_in_event_dg_mag"] - out["ztf_in_event_dr_mag"]))
+        mg_in = fc_in == "zg"
+        mr_in = fc_in == "zr"
+        if np.any(mg_in) and np.any(mr_in):
+            tg_in, yg_in = t_in[mg_in], y_in[mg_in]
+            tr_in, yr_in = t_in[mr_in], y_in[mr_in]
+            paired_diffs: list[float] = []
+            for tg, yg in zip(tg_in, yg_in):
+                dt_gr = np.abs(tr_in - tg)
+                j = int(np.argmin(dt_gr))
+                if float(dt_gr[j]) <= 0.5:
+                    paired_diffs.append(float(yg - yr_in[j]))
+            out["ztf_in_event_n_pairs_12h"] = int(len(paired_diffs))
+            if paired_diffs:
+                out["ztf_in_event_paired_color_diff_12h"] = float(abs(np.median(paired_diffs)))
 
     if n_out < 40:
         return out
@@ -1013,9 +1111,13 @@ def analyze_ztf_microlens_curve(
         nb = np.floor(tb - 0.5).astype(np.int64)
         uniq_b = np.unique(nb)
         out["ztf_n_repeating_outburst_nights"] = int(len(uniq_b))
-        # Require >= 2 distinct bright nights within a 35-day cluster.
-        if len(uniq_b) >= 2 and int(np.min(np.diff(uniq_b))) <= 35:
-            out["ztf_repeating_outburst_flag"] = True
+        # Cluster bright out-of-event nights separated by >35 d into distinct episodes (>=2 nights/episode).
+        if len(uniq_b) >= 2:
+            ep_ids = np.cumsum(np.diff(uniq_b, prepend=uniq_b[0]) > 35)
+            out["ztf_n_outburst_episodes_35d"] = int(np.sum(np.bincount(ep_ids) >= 2))
+            # Preserve legacy trigger: >=2 distinct bright nights within a 35-day cluster.
+            if int(np.min(np.diff(uniq_b))) <= 35:
+                out["ztf_repeating_outburst_flag"] = True
 
     # 4. Out-of-event periodic variability (0.05-24 c/d, Trap #14/#15 mask, dual-band LONO <= -12).
     med_eo = max(float(np.median(e_o)), 0.005)
@@ -1100,9 +1202,24 @@ def _core_classify(row: dict[str, Any], *, use_external_labels: bool) -> tuple[s
 
     # External human/survey labels strictly excluded in blind mode!
     vsx_prov = str(row.get("vsx_provenance", "NOT_IN_VSX") or "NOT_IN_VSX").strip()
+    vsx_type_raw = "" if row.get("vsx_type") is None else str(row.get("vsx_type")).strip()
+    vsx_uncertain = ":" in vsx_type_raw
     vsx_fam = classify_vsx_microlens_family(row.get("vsx_type", ""), row.get("vsx_name", ""))
+    variable_source_needs_baseline = False
     if use_external_labels:
-        if vsx_prov in ("VSX_INDEPENDENT", "VSX_GAIA_ALERT") and vsx_fam in ("CV_NOVA", "YSO_OR_FUOR", "BE_GCAS", "LPV_MIRA_SR", "AGN_OR_SN", "PERIODIC_EB_OR_PULS"):
+        # Rule A: Uncertain ':' tag on a single Gaia alert (e.g. Gaia19dae = UV:) must NOT demote to Bucket 4.
+        if vsx_prov == "VSX_GAIA_ALERT" and vsx_uncertain and vsx_fam in (
+            "CV_NOVA", "YSO_OR_FUOR", "BE_GCAS", "LPV_MIRA_SR", "AGN_OR_SN", "PERIODIC_EB_OR_PULS"
+        ):
+            tags.append("VSX_UNCERTAIN_GAIA_ALERT_TAG")
+        # Rule B: Smooth periodic background variable (e.g. OGLE-BLG-ELL-010538) can be microlensed.
+        elif vsx_prov in ("VSX_INDEPENDENT", "VSX_GAIA_ALERT") and vsx_fam == "PERIODIC_EB_OR_PULS":
+            tags.append("VSX_PERIODIC_VARIABLE_SOURCE")
+            variable_source_needs_baseline = True
+        # Rule C: Firm eruptive / extragalactic / LPV contaminants route to Bucket 4 review.
+        elif vsx_prov in ("VSX_INDEPENDENT", "VSX_GAIA_ALERT") and vsx_fam in (
+            "CV_NOVA", "YSO_OR_FUOR", "BE_GCAS", "LPV_MIRA_SR", "AGN_OR_SN"
+        ):
             imp_tags.append(f"VSX_{vsx_prov.replace('VSX_', '')}_{vsx_fam}")
         gsa_fam = classify_gsa_alert_family(row.get("gsa_class", ""), row.get("gsa_comment", ""))
         if gsa_fam in ("CV_NOVA", "YSO", "AGN_QSO_SN", "BE_OR_LPV"):
@@ -1122,6 +1239,10 @@ def _core_classify(row: dict[str, Any], *, use_external_labels: bool) -> tuple[s
         tags.append("ZTF_PEAK_CONFIRMED")
     if _is_true(row.get("in_nss_two_body_orbit")):
         tags.append("DR4_NSS_BINARY")
+    if _is_true(row.get("in_nss_acceleration_astro")):
+        tags.append("DR4_NSS_ACCEL_ASTRO")
+    if _is_true(row.get("in_vari_short_timescale")):
+        tags.append("DR4_VARI_SHORT_TIMESCALE")
 
     if imp_tags:
         if any("OUTBURST" in t or "CV_NOVA" in t or "FLARING" in t or "REPEATING_ALERT" in t for t in imp_tags):
@@ -1152,6 +1273,12 @@ def _core_classify(row: dict[str, Any], *, use_external_labels: bool) -> tuple[s
         amb_reasons.append("MODERATE_PHOT_CHI2_GT_5")
     if _is_true(row.get("unphysical_blending_fs")):
         amb_reasons.append("UNPHYSICAL_BLENDING_FS")
+    if (
+        use_external_labels
+        and variable_source_needs_baseline
+        and cov == "GAIA_ONLY_NO_CLEAN_OPT_IR"
+    ):
+        amb_reasons.append("VARIABLE_SOURCE_NEEDS_BASELINE_MODEL")
     if (
         use_external_labels
         and vsx_prov == "VSX_GAIA_DR_AUTO"

@@ -39,11 +39,18 @@ def main() -> None:
     bc = js["bucket_counts"]
     t22 = js["trap22_audit"]
     ztf_vis = js["survey_coverage"]["ztf_visible_dec_gt_m28"]
+    n_comp_ok = js["survey_coverage"].get("n_companion_tables_ok", 12)
+    n_comp_att = js["survey_coverage"].get("n_companion_tables_attempted", 12)
+    n_pi_ex0 = t22.get("pinned_pi_e_exact_zero_error", 0)
+    n_pi_ulp = t22.get("pinned_pi_e_sub_1e6_error", 0)
+    n_ir_clean = js["survey_coverage"].get("neowise_ir_clean_uncrowded", 0)
 
     include_rel = [
         "zenodo_release/README.md",
         "data/processed/color22_dr4_microlensing_master.csv",
         "data/processed/c022_dark_lens_and_astrometric_candidates.csv",
+        "data/processed/c022_direct_gould_masses.csv",
+        "data/processed/c022_literature_companion_candidates.csv",
         "data/processed/c022_phase1_raw_metrics.csv",
         "data/processed/phase1_summary.json",
         "reports/c022_final_report.md",
@@ -60,6 +67,7 @@ def main() -> None:
         "src/step4_build_zenodo_release.py",
         "src/upload_to_zenodo.py",
         "tests/test_dr4_microlens_math.py",
+        "tests/test_c022_audit.py",
     ]
     manifest_lines = []
     entries: list[tuple[str, bytes]] = []
@@ -98,17 +106,20 @@ def main() -> None:
             "title": "All-Sky Multi-Survey Audit of All 1,360 Gaia DR4 Gravitational Microlensing Candidates (v1.0)",
             "upload_type": "dataset",
             "version": "1.0",
-            "publication_date": "2026-12-27",
+            "publication_date": "2026-12-28",
             "description": (
                 f"<p>Reproducible, unit-tested open-data multi-survey vetting catalog auditing 100% of "
                 f"<code>gaiadr4.vari_microlensing</code> (N = 1,360 unique 64-bit source_ids; {ztf_vis} ZTF-visible "
-                f"at dec &gt; -28&deg;, 1,360 all-sky NEOWISE-R) against Gaia DR4 companion tables, "
+                f"at dec &gt; -28&deg;, 1,360 all-sky NEOWISE-R) against {n_comp_ok}/{n_comp_att} Gaia DR4 companion tables "
+                f"(incl. <code>nss_acceleration_astro</code> &amp; <code>vari_short_timescale</code>), "
                 f"<code>gaiadr3.vari_microlensing</code>, Cambridge Gaia Science Alerts, IRSA DR3 &le;30&Prime; "
-                f"neighbor cones, Harvard VizieR AAVSO VSX &amp; AllWISE, 10.5-year NEOWISE-R (W1 &lt; 7.0 "
-                f"saturation &amp; &le;6&Prime; crowding guards), and unclipped SNAD ZTF DR light curves "
-                f"(HMJD_UTC &rarr; BJD_TDB).</p>"
+                f"neighbor cones, NASA GSFC HEASARC TAP AAVSO VSX (<code>aavsovsx</code>, &le;2.5&Prime;, &quot;NA&quot;-safe), "
+                f"IRSA TAP AllWISE (<code>allwise_p3as_psd</code>, &le;3.0&Prime; at 2010.5), "
+                f"10.5-year NEOWISE-R ({n_ir_clean} uncrowded IR-vetted; W1 &lt; 7.0 saturation &amp; &le;6&Prime; crowding guards), "
+                f"and unclipped SNAD ZTF DR light curves (HMJD_UTC &rarr; BJD_TDB, 12h color pairing, 35d episode clustering).</p>"
                 f"<p><b>5-Bucket Summary:</b> {bc['CLEAN_ASTROMETRIC_OR_LONG_TE_DARK_LENS_CANDIDATE']} "
-                f"dark-lens / valid-&theta;_E / t_E&ge;100 d candidates, "
+                f"dark-lens / valid-&theta;_E / t_E&ge;100 d candidates (spotlighting <code>GaiaDR4-ULENS-0826</code> "
+                f"Izanamisia at 13.1&sigma;, <code>GaiaDR4-ULENS-0059</code>, and <code>GaiaDR4-ULENS-0521</code> Anubysia), "
                 f"{bc['CLEAN_STANDARD_PHOTOMETRIC_MICROLENSING_CANDIDATE']} clean standard microlensing events, "
                 f"{bc['CROWDED_BLEND_OR_AMBIGUOUS_FIT_NEEDING_FOLLOWUP']} crowded/ambiguous fits, "
                 f"{bc['REPEATING_ERUPTIVE_CV_YSO_AGN_OR_LPV_IMPOSTOR']} repeating CV/YSO/AGN/LPV impostors, "
@@ -116,10 +127,13 @@ def main() -> None:
                 f"artifacts. <b>Trap #22:</b> 5197.5 d mixed epoch offset, "
                 f"{t22.get('missing_from_gaia_source_all_source_only', 0)}/1,360 <code>in_gaia_source=False</code> orphan "
                 f"rescued from <code>all_source_astrometry</code>/<code>all_source_photometry</code>, "
-                f"{t22['pinned_pi_e_zero_error']}/{t22['pi_e_positive_total']} zero/1-ULP (&lt;1e-6) error &pi;_E, "
+                f"{t22['pinned_pi_e_zero_error']}/{t22['pi_e_positive_total']} zero/1-ULP error &pi;_E "
+                f"({n_pi_ex0} exact 0.0 + {n_pi_ulp} &lt;1e-6), "
                 f"{t22['theta_e_negative']} negative &theta;_E, "
                 f"{t22['theta_e_naive_3sig_vetoed']}/{t22['theta_e_naive_3sig']} naive &theta;_E&ge;3&sigma; vetoed "
-                f"({t22['joint_valid_m_lens_count']} joint valid M_lens, incl. Gaia19bld).</p>"
+                f"({t22['joint_valid_m_lens_count']} joint valid M_lens, incl. Gaia19bld). "
+                f"Includes companion tables <code>c022_direct_gould_masses.csv</code> (8 rows) and "
+                f"<code>c022_literature_companion_candidates.csv</code> (28 Gaia DR4 Table B.1 / 8 Kaczmarek+26).</p>"
             ),
             "creators": [{"name": "Bustabad Alonso, Luis", "orcid": "0009-0007-7015-0353"}],
             "access_right": "open",

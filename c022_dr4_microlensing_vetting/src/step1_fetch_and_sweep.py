@@ -67,17 +67,19 @@ ML_CSV = RAW_DIR / "gaiadr4_vari_microlensing.csv"
 DR3_ML_CSV = RAW_DIR / "gaiadr3_vari_microlensing.csv"
 GSA_CSV = RAW_DIR / "gsa_alerts.csv"
 HALOS_CSV = RAW_DIR / "gaia_dr3_halos_c022.csv"
-VSX_CSV = RAW_DIR / "vsx_matches_c022.csv"
-ALLWISE_CSV = RAW_DIR / "allwise_matches_c022.csv"
+VSX_CSV = RAW_DIR / "vsx_matches_c022_checked.csv"
+ALLWISE_CSV = RAW_DIR / "allwise_matches_c022_checked.csv"
 PHASE1_CSV = PROC_DIR / "c022_phase1_raw_metrics.csv"
 PHASE1_JSON = PROC_DIR / "phase1_summary.json"
 LOG_PATH = PROC_DIR / "sweep_progress.log"
 
 ESA_ASYNC_URL = "https://gea.esac.esa.int/tap-server/tap/async"
 IRSA_TAP_URL = "https://irsa.ipac.caltech.edu/TAP/sync"
+HEASARC_TAP_URL = "https://heasarc.gsfc.nasa.gov/xamin/vo/tap/sync"
 HARVARD_ASU_URL = "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv"
 SNAD_ZTF_URL = "https://db.ztf.snad.space/api/v3/data/latest/circle/full/json"
 GSA_ALERTS_URL = "http://gsaweb.ast.cam.ac.uk/alerts/alerts.csv"
+UNWISE_EPOCH_YR = 2010.5
 
 
 def _log(msg: str) -> None:
@@ -140,7 +142,15 @@ def _run_esa_async_utf8(query: str, label: str, max_retries: int = 5, poll_s: fl
     raise RuntimeError(f"{label} failed after {max_retries} attempts")
 
 
-def _fetch_batched_companion(key: str, path: Path, select_prefix: str, sids: list[str], chunk_size: int = 450) -> tuple[pd.DataFrame, dict[str, Any]]:
+def _fetch_batched_companion(
+    key: str,
+    path: Path,
+    select_prefix: str,
+    sids: list[str],
+    chunk_size: int = 450,
+    str_cols: tuple[str, ...] = ("source_id",),
+) -> tuple[pd.DataFrame, dict[str, Any]]:
+    dtype_map = {c: str for c in str_cols}
     if not path.exists() or path.stat().st_size == 0:
         frames: list[pd.DataFrame] = []
         hdr_saved = ""
@@ -156,8 +166,10 @@ def _fetch_batched_companion(key: str, path: Path, select_prefix: str, sids: lis
                 if not hdr_saved:
                     hdr_saved = lines[0]
                 if len(lines) > 1:
-                    cdf = pd.read_csv(io.StringIO("\n".join(lines)), dtype={"source_id": str}, keep_default_na=False, na_values=SAFE_NA_VALUES)
-                    cdf["source_id"] = cdf["source_id"].astype(str).str.strip()
+                    cdf = pd.read_csv(io.StringIO("\n".join(lines)), dtype=dtype_map, keep_default_na=False, na_values=SAFE_NA_VALUES)
+                    for sc in str_cols:
+                        if sc in cdf.columns:
+                            cdf[sc] = cdf[sc].astype(str).str.strip()
                     frames.append(cdf)
                 time.sleep(0.4)
             if frames:
@@ -176,9 +188,11 @@ def _fetch_batched_companion(key: str, path: Path, select_prefix: str, sids: lis
     hdr_line = lines[0].strip() if lines else ""
     if not raw_txt or len(lines) <= 1:
         status = "failed_empty_marker" if hdr_line in ("", "#FAILED_EMPTY_MARKER") else "ok"
-        return pd.DataFrame(columns=["source_id"]), {"status": status, "rows": 0}
-    cdf = pd.read_csv(io.StringIO(raw_txt), dtype={"source_id": str}, keep_default_na=False, na_values=SAFE_NA_VALUES)
-    cdf["source_id"] = cdf["source_id"].astype(str).str.strip()
+        return pd.DataFrame(columns=list(str_cols)), {"status": status, "rows": 0}
+    cdf = pd.read_csv(io.StringIO(raw_txt), dtype=dtype_map, keep_default_na=False, na_values=SAFE_NA_VALUES)
+    for sc in str_cols:
+        if sc in cdf.columns:
+            cdf[sc] = cdf[sc].astype(str).str.strip()
     return cdf, {"status": "ok", "rows": int(len(cdf))}
 
 
@@ -222,11 +236,21 @@ def _ensure_dr4_and_dr3() -> tuple[pd.DataFrame, dict[str, pd.DataFrame], pd.Dat
         "vari_agn": (COMP_DIR / "vari_agn.csv", "SELECT source_id FROM gaiadr4.vari_agn"),
         "galaxy_candidates": (COMP_DIR / "galaxy_candidates.csv", "SELECT source_id FROM gaiadr4.galaxy_candidates"),
         "nss_two_body_orbit": (COMP_DIR / "nss_two_body_orbit.csv", "SELECT source_id FROM gaiadr4.nss_two_body_orbit"),
+        "nss_acceleration_astro": (
+            COMP_DIR / "nss_acceleration_astro.csv",
+            "SELECT source_id, solution_type, significance FROM gaiadr4.nss_acceleration_astro",
+        ),
+        "vari_short_timescale": (COMP_DIR / "vari_short_timescale.csv", "SELECT source_id FROM gaiadr4.vari_short_timescale"),
+        "dr3_neighbourhood": (
+            COMP_DIR / "dr3_neighbourhood.csv",
+            "SELECT source_id, dr3_source_id, angular_distance FROM gaiadr4.dr3_neighbourhood",
+        ),
     }
     comps: dict[str, pd.DataFrame] = {}
     comp_status: dict[str, dict[str, Any]] = {}
     for k, (p, q_pre) in specs.items():
-        cdf, st = _fetch_batched_companion(k, p, q_pre, sids, chunk_size=450)
+        scols = ("source_id", "dr3_source_id") if k == "dr3_neighbourhood" else ("source_id",)
+        cdf, st = _fetch_batched_companion(k, p, q_pre, sids, chunk_size=450, str_cols=scols)
         comps[k] = cdf
         comp_status[k] = st
 
@@ -478,6 +502,43 @@ def _fetch_irsa_halos(df_base: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def _dr3_sky_matches(df_base: pd.DataFrame, df_dr3: pd.DataFrame) -> tuple[int, set[str]]:
+    """Count distinct matched objects on each side of the positional join (<= 0.5\")."""
+    ra = pd.to_numeric(df_base["ra"], errors="coerce").to_numpy(dtype=float)
+    dec = pd.to_numeric(df_base["dec"], errors="coerce").to_numpy(dtype=float)
+    ids = df_base["source_id"].astype(str).to_numpy()
+    matched: set[str] = set()
+    retained: set[str] = set()
+    for r in df_dr3.itertuples(index=False):
+        a, b = _to_float(r.ra), _to_float(r.dec)
+        if not (math.isfinite(a) and math.isfinite(b)):
+            continue
+        sep = angular_sep_arcsec(a, b, ra, dec)
+        mask = np.isfinite(sep) & (sep <= 0.5)
+        if mask.any():
+            retained.add(str(r.source_id))
+            matched.update(ids[mask])
+    return len(retained), matched
+
+
+def _dr3_sky_nearest_map(df_base: pd.DataFrame, df_dr3: pd.DataFrame) -> dict[str, str]:
+    """Map each DR4 source_id with a DR3 vari_microlensing neighbor <= 0.5\" to its nearest DR3 ID."""
+    r3_ra = pd.to_numeric(df_dr3["ra"], errors="coerce").to_numpy(dtype=float)
+    r3_dec = pd.to_numeric(df_dr3["dec"], errors="coerce").to_numpy(dtype=float)
+    r3_ids = df_dr3["source_id"].astype(str).to_numpy()
+    nearest: dict[str, str] = {}
+    for row in df_base.itertuples(index=False):
+        a, b = _to_float(row.ra), _to_float(row.dec)
+        if not (math.isfinite(a) and math.isfinite(b)):
+            continue
+        sep = angular_sep_arcsec(a, b, r3_ra, r3_dec)
+        ok = np.isfinite(sep) & (sep <= 0.5)
+        if np.any(ok):
+            best_i = int(np.where(ok)[0][int(np.argmin(sep[ok]))])
+            nearest[str(row.source_id)] = str(r3_ids[best_i])
+    return nearest
+
+
 def _vizier_cone_one(cat: str, ra_deg: float, dec_deg: float, rad_arcsec: float, cols: str) -> tuple[bool, list[dict[str, str]]]:
     params = {
         "-source": cat, "-c": f"{ra_deg:.6f} {dec_deg:+.6f}", "-c.rs": f"{rad_arcsec:.1f}",
@@ -490,7 +551,24 @@ def _vizier_cone_one(cat: str, ra_deg: float, dec_deg: float, rad_arcsec: float,
                 time.sleep(2 * attempt)
                 continue
             r.raise_for_status()
-            lines = [ln for ln in r.content.decode("utf-8", errors="replace").splitlines() if ln.strip() and not ln.startswith("#")]
+            text = r.content.decode("utf-8", errors="replace")
+            diag = text.lower()
+            if (
+                "#info" not in diag
+                or "#resource" not in diag
+                or any(
+                    key in diag
+                    for key in (
+                        "stdb_err",
+                        "error=",
+                        "no server is available",
+                        "can't connect to referencedirectory",
+                        "<html",
+                    )
+                )
+            ):
+                raise ValueError("Invalid VizieR response or database error")
+            lines = [ln for ln in text.splitlines() if ln.strip() and not ln.startswith("#")]
             data_lines: list[dict[str, str]] = []
             header = None
             for ln in lines:
@@ -509,77 +587,323 @@ def _vizier_cone_one(cat: str, ra_deg: float, dec_deg: float, rad_arcsec: float,
     return False, []
 
 
+def _vot_cell_str(val: Any) -> str:
+    """Decode VOTable cell strictly to UTF-8 string while preserving literal ``\"NA\"`` (Trap #13)."""
+    if val is None or isinstance(val, np.ma.core.MaskedConstant):
+        return ""
+    if isinstance(val, (bytes, np.bytes_)):
+        return val.decode("utf-8", errors="replace").strip()
+    if isinstance(val, (float, np.floating)):
+        return "" if not math.isfinite(float(val)) else str(val)
+    return str(val).strip()
+
+
+def _heasarc_vsx_tap_upload_with_split(
+    chunk: list[tuple[str, float, float]],
+    *,
+    maxrec: int = 50_000,
+    split_threshold: int = 45_000,
+    label: str = "vsx",
+    timeout_s: int = 180,
+) -> list[dict[str, Any]]:
+    """Query NASA GSFC HEASARC ``aavsovsx`` via ``TAP_UPLOAD`` VOTable (<= 2.5\", ``\"NA\"`` safe)."""
+    if not chunk:
+        return []
+    tab = Table({
+        "sid_str": np.array([c[0] for c in chunk], dtype="S24"),
+        "ra_u": np.array([c[1] for c in chunk], dtype=np.float64),
+        "dec_u": np.array([c[2] for c in chunk], dtype=np.float64),
+    })
+    buf = io.BytesIO()
+    tab.write(buf, format="votable")
+    vot_bytes = buf.getvalue()
+    adql = (
+        "SELECT u.sid_str AS sid_str, v.name AS vsx_name, v.variability_type AS vsx_type, "
+        "v.period AS vsx_period_d, v.ra AS vsx_ra, v.dec AS vsx_dec "
+        "FROM aavsovsx v, TAP_UPLOAD.mytab u "
+        "WHERE 1=CONTAINS(POINT('ICRS', v.ra, v.dec), CIRCLE('ICRS', u.ra_u, u.dec_u, 0.00069445))"
+    )
+    raw_bytes = b""
+    last_exc: Exception | None = None
+    for attempt in range(1, 6):
+        try:
+            resp = requests.post(
+                HEASARC_TAP_URL,
+                data={
+                    "REQUEST": "doQuery",
+                    "LANG": "ADQL",
+                    "FORMAT": "votable",
+                    "MAXREC": str(maxrec),
+                    "UPLOAD": "mytab,param:mytab",
+                    "QUERY": adql,
+                },
+                files={"mytab": ("mytab.xml", vot_bytes, "application/x-votable+xml")},
+                timeout=(20, timeout_s),
+            )
+            if resp.status_code in (429, 500, 502, 503, 504):
+                last_exc = RuntimeError(f"HTTP {resp.status_code}")
+                time.sleep(min(60, 3 * (2 ** (attempt - 1))))
+                continue
+            resp.raise_for_status()
+            txt_head = resp.content[:1500].decode("utf-8", errors="replace")
+            if "QUERY_STATUS" in txt_head and 'value="ERROR"' in txt_head:
+                raise RuntimeError(f"HEASARC VOTable ERROR: {txt_head[:260]}")
+            if "<VOTABLE" not in txt_head.upper():
+                raise RuntimeError(f"HEASARC non-VOTable payload: {txt_head[:260]}")
+            raw_bytes = resp.content
+            break
+        except Exception as exc:
+            last_exc = exc
+            if attempt < 5:
+                time.sleep(min(60, 3 * (2 ** (attempt - 1))))
+
+    if not raw_bytes:
+        if len(chunk) > 1:
+            mid = len(chunk) // 2
+            _log(f"  [{label}] HEASARC failed after 5 tries ({last_exc}); splitting {len(chunk)} -> {mid}+{len(chunk)-mid}")
+            return (
+                _heasarc_vsx_tap_upload_with_split(chunk[:mid], maxrec=maxrec, split_threshold=split_threshold, label=f"{label}_L", timeout_s=timeout_s)
+                + _heasarc_vsx_tap_upload_with_split(chunk[mid:], maxrec=maxrec, split_threshold=split_threshold, label=f"{label}_R", timeout_s=timeout_s)
+            )
+        raise RuntimeError(f"[{label}] HEASARC aavsovsx query failed: {last_exc}")
+
+    try:
+        vt = Table.read(io.BytesIO(raw_bytes), format="votable")
+    except ValueError as exc:
+        txt_all = raw_bytes.decode("utf-8", errors="replace")
+        if "QUERY_STATUS" in txt_all and 'value="ERROR"' in txt_all:
+            raise RuntimeError(f"[{label}] HEASARC VOTable ERROR: {txt_all[:300]}") from exc
+        if "<VOTABLE" in txt_all.upper() and ("No table found" in str(exc)):
+            return []
+        raise
+
+    if len(vt) >= split_threshold and len(chunk) > 1:
+        mid = len(chunk) // 2
+        _log(f"  [{label}] HEASARC len={len(vt):,} >= {split_threshold:,}; splitting {len(chunk)} -> {mid}+{len(chunk)-mid}")
+        return (
+            _heasarc_vsx_tap_upload_with_split(chunk[:mid], maxrec=maxrec, split_threshold=split_threshold, label=f"{label}_L", timeout_s=timeout_s)
+            + _heasarc_vsx_tap_upload_with_split(chunk[mid:], maxrec=maxrec, split_threshold=split_threshold, label=f"{label}_R", timeout_s=timeout_s)
+        )
+
+    def _pick_col(names: list[str], *cands: str) -> str:
+        low_map = {n.lower(): n for n in names}
+        for c in cands:
+            if c.lower() in low_map:
+                return low_map[c.lower()]
+        return ""
+
+    cn = list(vt.colnames)
+    c_sid = _pick_col(cn, "sid_str", "u_sid_str")
+    c_name = _pick_col(cn, "vsx_name", "v_name", "name")
+    c_type = _pick_col(cn, "vsx_type", "v_variability_type", "variability_type")
+    c_per = _pick_col(cn, "vsx_period_d", "v_period", "period")
+    c_ra = _pick_col(cn, "vsx_ra", "v_ra", "ra")
+    c_dec = _pick_col(cn, "vsx_dec", "v_dec", "dec")
+    if not (c_sid and c_name and c_ra and c_dec):
+        raise RuntimeError(f"[{label}] Unexpected HEASARC aavsovsx columns: {cn}")
+
+    out: list[dict[str, Any]] = []
+    for row in vt:
+        out.append({
+            "sid_str": _vot_cell_str(row[c_sid]),
+            "vsx_name": _vot_cell_str(row[c_name]),
+            "vsx_type": _vot_cell_str(row[c_type]) if c_type else "",
+            "vsx_period_d": _to_float(row[c_per]) if c_per else float("nan"),
+            "vsx_ra": _to_float(row[c_ra]),
+            "vsx_dec": _to_float(row[c_dec]),
+        })
+    return out
+
+
+def _irsa_tap_upload_with_split(
+    chunk: list[tuple[str, float, float]],
+    adql: str,
+    *,
+    maxrec: int = 50_000,
+    split_threshold: int = 45_000,
+    label: str = "irsa",
+    timeout_s: int = 240,
+) -> pd.DataFrame:
+    """POST a ``TAP_UPLOAD`` VOTable to IRSA with explicit ``MAXREC`` & recursive half-split."""
+    if not chunk:
+        return pd.DataFrame()
+    tab = Table({
+        "sid_str": np.array([c[0] for c in chunk], dtype="S24"),
+        "ra_u": np.array([c[1] for c in chunk], dtype=np.float64),
+        "dec_u": np.array([c[2] for c in chunk], dtype=np.float64),
+    })
+    buf = io.BytesIO()
+    tab.write(buf, format="votable")
+    vot_bytes = buf.getvalue()
+
+    csv_txt = ""
+    last_exc: Exception | None = None
+    for attempt in range(1, 6):
+        try:
+            r = requests.post(
+                IRSA_TAP_URL,
+                data={
+                    "QUERY": adql,
+                    "LANG": "ADQL",
+                    "FORMAT": "csv",
+                    "MAXREC": str(maxrec),
+                    "UPLOAD": "mytab,param:mytab",
+                },
+                files={"mytab": ("mytab.xml", vot_bytes, "application/x-votable+xml")},
+                timeout=(20, timeout_s),
+            )
+            if r.status_code in (429, 500, 502, 503, 504):
+                last_exc = RuntimeError(f"HTTP {r.status_code}")
+                time.sleep(min(60, 4 * (2 ** (attempt - 1))))
+                continue
+            r.raise_for_status()
+            txt_cand = r.content.decode("utf-8")
+            first_ln = txt_cand.splitlines()[0].strip() if txt_cand.strip() else ""
+            if "sid_str" not in first_ln:
+                raise RuntimeError(f"IRSA non-CSV payload: {txt_cand[:200]}")
+            csv_txt = txt_cand
+            break
+        except Exception as exc:
+            last_exc = exc
+            if attempt < 5:
+                time.sleep(min(60, 4 * (2 ** (attempt - 1))))
+
+    if not csv_txt:
+        if len(chunk) > 1:
+            mid = len(chunk) // 2
+            _log(f"  [{label}] IRSA failed after 5 tries ({last_exc}); splitting {len(chunk)} -> {mid}+{len(chunk)-mid}")
+            left = _irsa_tap_upload_with_split(chunk[:mid], adql, maxrec=maxrec, split_threshold=split_threshold, label=f"{label}_L", timeout_s=timeout_s)
+            right = _irsa_tap_upload_with_split(chunk[mid:], adql, maxrec=maxrec, split_threshold=split_threshold, label=f"{label}_R", timeout_s=timeout_s)
+            return pd.concat([left, right], ignore_index=True)
+        raise RuntimeError(f"[{label}] IRSA query failed: {last_exc}")
+
+    df = pd.read_csv(io.StringIO(csv_txt), dtype={"sid_str": str}, keep_default_na=False, na_values=SAFE_NA_VALUES, low_memory=False)
+    df["sid_str"] = df["sid_str"].astype(str).str.strip()
+    if len(df) >= split_threshold and len(chunk) > 1:
+        mid = len(chunk) // 2
+        _log(f"  [{label}] IRSA len={len(df):,} >= {split_threshold:,}; splitting {len(chunk)} -> {mid}+{len(chunk)-mid}")
+        left = _irsa_tap_upload_with_split(chunk[:mid], adql, maxrec=maxrec, split_threshold=split_threshold, label=f"{label}_L", timeout_s=timeout_s)
+        right = _irsa_tap_upload_with_split(chunk[mid:], adql, maxrec=maxrec, split_threshold=split_threshold, label=f"{label}_R", timeout_s=timeout_s)
+        return pd.concat([left, right], ignore_index=True)
+    return df
+
+
 def _fetch_vsx_and_allwise(df_base: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, int]]:
     errs = {"vsx_errors": 0, "allwise_errors": 0}
     if VSX_CSV.exists() and ALLWISE_CSV.exists():
         dv = pd.read_csv(VSX_CSV, dtype={"source_id": str}, keep_default_na=False, na_values=SAFE_NA_VALUES)
         da = pd.read_csv(ALLWISE_CSV, dtype={"source_id": str}, keep_default_na=False, na_values=SAFE_NA_VALUES)
         if len(dv) == len(df_base) and len(da) == len(df_base):
-            _log(f"[4/7] VSX & AllWISE cached ({len(dv)}/{len(df_base)}).")
+            _log(
+                f"[4/7] Checked VSX & AllWISE cached ({len(dv)}/{len(df_base)} | "
+                f"VSX={int((dv['vsx_provenance'] != 'NOT_IN_VSX').sum())}, "
+                f"AllWISE={int((da['allwise_id'].astype(str).str.len() > 0).sum())})."
+            )
             return dv, da, errs
 
-    _log(f"[4/7] Querying Harvard VizieR B/vsx/vsx (<=2.5\") & II/328/allwise (<=3.0\") for {len(df_base)} stars...")
+    # 1. NASA GSFC HEASARC TAP aavsovsx (<=2.5" at J2000; 4 sequential batches of 340).
+    _log(f"[4/7] Querying NASA GSFC HEASARC aavsovsx (<=2.5\" J2000) for {len(df_base)} stars...")
+    vsx_targets: list[tuple[str, float, float]] = []
+    for s, r, d, pr, pd_ in zip(df_base["source_id"], df_base["ra"], df_base["dec"], df_base["pmra"], df_base["pmdec"]):
+        rj, dj = propagate_ra_dec(_to_float(r), _to_float(d), _to_float(pr), _to_float(pd_), from_epoch_yr=GAIA_DR4_EPOCH_YEAR, to_epoch_yr=J2000_EPOCH_YEAR)
+        vsx_targets.append((str(s), float(rj), float(dj)))
 
-    def _q_one(rec: tuple[str, float, float, float, float]) -> tuple[dict[str, Any], dict[str, Any], bool, bool]:
-        sid, ra, dec, pmra, pmdec = rec
-        rj, dj = propagate_ra_dec(ra, dec, pmra, pmdec, from_epoch_yr=GAIA_DR4_EPOCH_YEAR, to_epoch_yr=J2000_EPOCH_YEAR)
-        v_ok, v_rows = _vizier_cone_one("B/vsx/vsx", rj, dj, 2.5, "Name,Type,Period")
-        if v_rows:
-            v0 = v_rows[0]
-            vn = v0.get("Name", "")
-            v_out = {
-                "source_id": sid, "vsx_name": vn, "vsx_type": v0.get("Type", ""),
-                "vsx_period_d": _to_float(v0.get("Period", "")),
-                "vsx_sep_arcsec": _to_float(v0.get("_r", "")),
-                "vsx_provenance": classify_vsx_provenance(vn),
-            }
-        else:
-            v_out = {
-                "source_id": sid, "vsx_name": "", "vsx_type": "",
-                "vsx_period_d": float("nan"), "vsx_sep_arcsec": float("nan"),
-                "vsx_provenance": "NOT_IN_VSX",
-            }
-        a_ok, a_rows = _vizier_cone_one("II/328/allwise", rj, dj, 3.0, "AllWISE,W1mag,W2mag,W3mag,Jmag,Hmag,Kmag")
-        if a_rows:
-            a0 = a_rows[0]
-            a_out = {
-                "source_id": sid, "allwise_id": a0.get("AllWISE", ""),
-                "allwise_w1": _to_float(a0.get("W1mag", "")), "allwise_w2": _to_float(a0.get("W2mag", "")),
-                "allwise_w3": _to_float(a0.get("W3mag", "")), "twomass_j": _to_float(a0.get("Jmag", "")),
-                "twomass_h": _to_float(a0.get("Hmag", "")), "twomass_k": _to_float(a0.get("Kmag", "")),
-                "allwise_sep_arcsec": _to_float(a0.get("_r", "")),
-            }
-        else:
-            a_out = {
-                "source_id": sid, "allwise_id": "",
-                "allwise_w1": float("nan"), "allwise_w2": float("nan"), "allwise_w3": float("nan"),
-                "twomass_j": float("nan"), "twomass_h": float("nan"), "twomass_k": float("nan"),
-                "allwise_sep_arcsec": float("nan"),
-            }
-        return v_out, a_out, v_ok, a_ok
+    vsx_rows: list[dict[str, Any]] = []
+    v_bs = 340
+    for bi, st in enumerate(range(0, len(vsx_targets), v_bs)):
+        ch = vsx_targets[st : st + v_bs]
+        raw_matches = _heasarc_vsx_tap_upload_with_split(ch, label=f"c022_vsx_{bi:02d}")
+        by_sid: dict[str, list[dict[str, Any]]] = {}
+        for m in raw_matches:
+            by_sid.setdefault(m["sid_str"], []).append(m)
+        for sid, rj, dj in ch:
+            scored = []
+            for m in by_sid.get(sid, []):
+                sep_a = float(angular_sep_arcsec(rj, dj, _to_float(m["vsx_ra"]), _to_float(m["vsx_dec"])))
+                if math.isfinite(sep_a) and sep_a <= 2.5:
+                    vn = str(m.get("vsx_name", "") or "")
+                    vp = classify_vsx_provenance(vn)
+                    prio = 0 if vp == "VSX_INDEPENDENT" else (1 if vp == "VSX_GAIA_ALERT" else 2)
+                    scored.append((prio, sep_a, vp, m))
+            if not scored:
+                vsx_rows.append({
+                    "source_id": sid, "vsx_name": "", "vsx_type": "",
+                    "vsx_period_d": float("nan"), "vsx_sep_arcsec": float("nan"),
+                    "vsx_provenance": "NOT_IN_VSX",
+                })
+            else:
+                scored.sort(key=lambda x: (x[0], x[1]))
+                _, sep_b, vp_b, mb = scored[0]
+                vsx_rows.append({
+                    "source_id": sid,
+                    "vsx_name": str(mb.get("vsx_name", "") or ""),
+                    "vsx_type": str(mb.get("vsx_type", "") or ""),
+                    "vsx_period_d": _to_float(mb.get("vsx_period_d")),
+                    "vsx_sep_arcsec": sep_b,
+                    "vsx_provenance": vp_b,
+                })
+        _log(f"  HEASARC VSX progress: {min(st + v_bs, len(vsx_targets))}/{len(vsx_targets)}")
 
-    tasks = [
-        (str(s), _to_float(r), _to_float(d), _to_float(pr), _to_float(pd_))
-        for s, r, d, pr, pd_ in zip(df_base["source_id"], df_base["ra"], df_base["dec"], df_base["pmra"], df_base["pmdec"])
-    ]
-    vsx_res, aw_res = [], []
-    with ThreadPoolExecutor(max_workers=12) as ex:
-        futs = [ex.submit(_q_one, t) for t in tasks]
-        for i, fut in enumerate(as_completed(futs), 1):
-            vo, ao, vok, aok = fut.result()
-            vsx_res.append(vo)
-            aw_res.append(ao)
-            if not vok:
-                errs["vsx_errors"] += 1
-            if not aok:
-                errs["allwise_errors"] += 1
-            if i % 300 == 0 or i == len(tasks):
-                _log(f"  VizieR progress: {i}/{len(tasks)} (v_err={errs['vsx_errors']}, a_err={errs['allwise_errors']})")
-    dv = pd.DataFrame(vsx_res)
-    da = pd.DataFrame(aw_res)
+    # 2. IRSA TAP allwise_p3as_psd (<=3.0" at 2010.5; 1 sequential worker, 8 polite batches of 170).
+    _log(f"[4/7] Querying IRSA allwise_p3as_psd (<=3.0\" at 2010.5, sequential) for {len(df_base)} stars...")
+    aw_targets: list[tuple[str, float, float]] = []
+    for s, r, d, pr, pd_ in zip(df_base["source_id"], df_base["ra"], df_base["dec"], df_base["pmra"], df_base["pmdec"]):
+        r10, d10 = propagate_ra_dec(_to_float(r), _to_float(d), _to_float(pr), _to_float(pd_), from_epoch_yr=GAIA_DR4_EPOCH_YEAR, to_epoch_yr=UNWISE_EPOCH_YR)
+        aw_targets.append((str(s), float(r10), float(d10)))
+
+    aw_adql = (
+        "SELECT u.sid_str, w.designation, w.w1mpro, w.w2mpro, w.w3mpro, "
+        "w.j_m_2mass, w.h_m_2mass, w.k_m_2mass, w.ra AS w_ra, w.dec AS w_dec "
+        "FROM allwise_p3as_psd w, TAP_UPLOAD.mytab u "
+        "WHERE 1=CONTAINS(POINT('ICRS', w.ra, w.dec), CIRCLE('ICRS', u.ra_u, u.dec_u, 0.00083334))"
+    )
+    aw_rows: list[dict[str, Any]] = []
+    a_bs = 170
+    for bi, st in enumerate(range(0, len(aw_targets), a_bs)):
+        ch = aw_targets[st : st + a_bs]
+        dfb = _irsa_tap_upload_with_split(ch, aw_adql, maxrec=50_000, split_threshold=45_000, label=f"c022_aw_{bi:02d}", timeout_s=180)
+        grouped = {str(k): v for k, v in dfb.groupby("sid_str")} if len(dfb) else {}
+        for sid, r0, d0 in ch:
+            grp = grouped.get(sid)
+            best = None
+            best_sep = 999.0
+            if grp is not None and len(grp):
+                for wr in grp.to_dict("records"):
+                    sep = float(angular_sep_arcsec(r0, d0, _to_float(wr.get("w_ra")), _to_float(wr.get("w_dec"))))
+                    if math.isfinite(sep) and sep <= 3.0 and sep < best_sep:
+                        best_sep, best = sep, wr
+            if best is not None:
+                aw_rows.append({
+                    "source_id": sid,
+                    "allwise_id": str(best.get("designation", "") or ""),
+                    "allwise_w1": _to_float(best.get("w1mpro")),
+                    "allwise_w2": _to_float(best.get("w2mpro")),
+                    "allwise_w3": _to_float(best.get("w3mpro")),
+                    "twomass_j": _to_float(best.get("j_m_2mass")),
+                    "twomass_h": _to_float(best.get("h_m_2mass")),
+                    "twomass_k": _to_float(best.get("k_m_2mass")),
+                    "allwise_sep_arcsec": best_sep,
+                })
+            else:
+                aw_rows.append({
+                    "source_id": sid, "allwise_id": "",
+                    "allwise_w1": float("nan"), "allwise_w2": float("nan"), "allwise_w3": float("nan"),
+                    "twomass_j": float("nan"), "twomass_h": float("nan"), "twomass_k": float("nan"),
+                    "allwise_sep_arcsec": float("nan"),
+                })
+        _log(f"  IRSA AllWISE progress: {min(st + a_bs, len(aw_targets))}/{len(aw_targets)}")
+
+    dv = pd.DataFrame(vsx_rows)
+    da = pd.DataFrame(aw_rows)
+    if any(errs.values()) or len(dv) != len(df_base) or len(da) != len(df_base):
+        raise RuntimeError(f"VSX/AllWISE incomplete! Skipping cache write. len_v={len(dv)}, len_a={len(da)}, errs={errs}")
+    n_vsx_hit = int((dv["vsx_provenance"] != "NOT_IN_VSX").sum())
+    n_aw_hit = int((da["allwise_id"].astype(str).str.len() > 0).sum())
+    assert n_vsx_hit >= 60, f"Suspiciously low VSX matches: {n_vsx_hit} (expected >= 60 across 1,360 stars)"
+    assert n_aw_hit >= 250, f"Suspiciously low AllWISE matches: {n_aw_hit} (expected >= 250 across 1,360 stars; old truncated VizieR had 129)"
     dv.to_csv(VSX_CSV, index=False, encoding="utf-8")
     da.to_csv(ALLWISE_CSV, index=False, encoding="utf-8")
-    _log(f"  VSX matches: {int((dv['vsx_provenance'] != 'NOT_IN_VSX').sum())}/{len(dv)} | AllWISE: {int((da['allwise_id'].astype(str).str.len() > 0).sum())}/{len(da)}")
+    _log(f"  Saved checked caches: VSX={n_vsx_hit}/{len(dv)} | AllWISE={n_aw_hit}/{len(da)}")
     return dv, da, errs
 
 
@@ -827,18 +1151,17 @@ def main() -> None:
     neo_err = _fetch_all_neowise(df_base)
     ztf_err = _fetch_all_ztf(df_base)
 
+    # Official GaiaDR4-ULENS-0001..1360 identifier (ascending paczynski0_g0; 0 ties across 1,360 rows).
+    g0_num = pd.to_numeric(df_ml["paczynski0_g0"], errors="raise")
+    assert g0_num.nunique() == 1360, f"Unexpected paczynski0_g0 ties: {g0_num.nunique()}/1360"
+    sorted_sids = df_ml.assign(_g0=g0_num).sort_values("_g0", ascending=True)["source_id"].astype(str).tolist()
+    ulens_id_map = {sid: f"GaiaDR4-ULENS-{i:04d}" for i, sid in enumerate(sorted_sids, 1)}
+
     # DR3 -> DR4 retention audit (exact ID match + <=0.5" sky match).
     dr4_sids = set(df_ml["source_id"].tolist())
     dr3_exact = int(df_dr3["source_id"].isin(dr4_sids).sum())
-    dr4_ra = pd.to_numeric(df_base["ra"], errors="coerce").to_numpy(dtype=np.float64)
-    dr4_dec = pd.to_numeric(df_base["dec"], errors="coerce").to_numpy(dtype=np.float64)
-    dr3_sky = 0
-    for r3, d3 in zip(pd.to_numeric(df_dr3["ra"], errors="coerce"), pd.to_numeric(df_dr3["dec"], errors="coerce")):
-        if not (math.isfinite(r3) and math.isfinite(d3)):
-            continue
-        seps = angular_sep_arcsec(r3, d3, dr4_ra, dr4_dec)
-        if np.any(np.isfinite(seps) & (seps <= 0.5)):
-            dr3_sky += 1
+    dr3_sky, matched_dr4 = _dr3_sky_matches(df_base, df_dr3)
+    dr3_nearest_map = _dr3_sky_nearest_map(df_base, df_dr3)
 
     _log(f"[7/7] Computing Trap #22, lens mass, NEOWISE-R & unclipped ZTF DR metrics for {len(df_ml)} stars...")
     sp_map = comps["spurious_signal"].drop_duplicates("source_id").set_index("source_id").to_dict(orient="index") if len(comps["spurious_signal"]) else {}
@@ -848,6 +1171,8 @@ def main() -> None:
     agn_ids = set(comps["vari_agn"]["source_id"].astype(str)) if len(comps["vari_agn"]) else set()
     gal_ids = set(comps["galaxy_candidates"]["source_id"].astype(str)) if len(comps["galaxy_candidates"]) else set()
     nss_ids = set(comps["nss_two_body_orbit"]["source_id"].astype(str)) if len(comps["nss_two_body_orbit"]) else set()
+    accel_ids = set(comps["nss_acceleration_astro"]["source_id"].astype(str)) if len(comps["nss_acceleration_astro"]) else set()
+    sts_ids = set(comps["vari_short_timescale"]["source_id"].astype(str)) if len(comps["vari_short_timescale"]) else set()
     dr3_ids = set(df_dr3["source_id"].astype(str))
 
     gs_map = gs.set_index("source_id").to_dict(orient="index")
@@ -869,8 +1194,13 @@ def main() -> None:
         rec["in_vari_eb"] = sid in eb_ids
         rec["in_vari_agn"] = sid in agn_ids
         rec["in_galaxy_candidates"] = sid in gal_ids
+        rec["gaia_dr4_ulens_id"] = ulens_id_map[sid]
         rec["in_nss_two_body_orbit"] = sid in nss_ids
-        rec["in_dr3_vari_microlensing"] = sid in dr3_ids
+        rec["in_nss_acceleration_astro"] = sid in accel_ids
+        rec["in_vari_short_timescale"] = sid in sts_ids
+        rec["in_dr3_vari_microlensing"] = sid in dr3_ids  # exact ID match (legacy)
+        rec["dr3_ml_sky_0p5arc"] = sid in matched_dr4
+        rec["matched_dr3_ml_sid"] = dr3_nearest_map.get(sid, "")
         rec.update(gsa_map.get(sid, {}))
         rec.update(halo_map.get(sid, {}))
         rec.update(vsx_map.get(sid, {}))
@@ -940,7 +1270,10 @@ def main() -> None:
             "dr3_total": int(len(df_dr3)),
             "dr4_exact_id_match": dr3_exact,
             "dr3_sky_match_0p5arc": dr3_sky,
-            "dr4_brand_new": int(len(df_out) - dr3_sky),
+            "dr4_matched_sky_0p5arc": int(len(matched_dr4)),
+            "dr4_reassigned_source_ids": int(len(matched_dr4 - dr3_ids)),
+            "dr4_without_dr3_ml_0p5arc": int(len(df_out) - len(matched_dr4)),
+            "dr4_brand_new": int(len(df_out) - len(matched_dr4)),
         },
         "n_rescued_from_all_source": int((~df_out["in_gaia_source"].astype(bool)).sum()) if "in_gaia_source" in df_out.columns else 0,
         "n_ztf_visible": int((pd.to_numeric(df_out["dec"], errors="coerce") > -28.0).sum()),

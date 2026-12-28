@@ -352,24 +352,35 @@ def _write_reports(df: pd.DataFrame, js: dict[str, Any]) -> None:
 
     top_rows = []
     for r in js.get("top_dark_lens_candidates", []):
-        nm = r["gsa_names"] or r["vsx_name"] or "—"
+        uid = r.get("gaia_dr4_ulens_id") or "—"
+        mode = r.get("priority_entry_mode") or r["sub_class"]
+        kname = r.get("kaczmarek26_name") or ""
+        ext_parts = [x for x in (kname, r.get("gsa_names", ""), r.get("vsx_name", "")) if x]
+        nm = " / ".join(dict.fromkeys(ext_parts)) if ext_parts else "—"
         top_rows.append(
-            f"| `{r['source_id']}` | `{r['sub_class']}` | `{r['vetting_coverage']}` | "
+            f"| `{uid}` | `{r['source_id']}` | `{mode}` | `{r['vetting_coverage']}` | "
             f"{_fmt(r['te_used_d'], 1)} | {_fmt(r['u0_used'], 3)} | {_fmt(r['theta_e_mas'], 2)} | "
-            f"{_fmt(r['pi_e'], 3)} | {_fmt(r['m_lens_msun'], 2)} | {nm} |"
+            f"{_fmt(r.get('theta_e_snr'), 1)} | {_fmt(r['pi_e'], 3)} | {_fmt(r['m_lens_msun'], 2)} | {nm} |"
         )
-    top_table = "\n".join(top_rows) if top_rows else "| — | — | — | — | — | — | — | — | — |"
+    top_table = "\n".join(top_rows) if top_rows else "| — | — | — | — | — | — | — | — | — | — | — |"
 
     n_comp_ok = sc.get("n_companion_tables_ok", 0)
-    n_comp_att = sc.get("n_companion_tables_attempted", 9)
+    n_comp_att = sc.get("n_companion_tables_attempted", 12)
+    n_ir_clean = sc.get("neowise_ir_clean_uncrowded", 0)
+    n_ir_crowded_vetted = max(0, int(sc.get("neowise_ir_vetted", 0)) - int(n_ir_clean))
+    n_dr4_unmatched = dr3.get("dr4_without_dr3_ml_0p5arc", dr3.get("dr4_brand_new", 0))
+    n_dr4_reassigned = dr3.get("dr4_reassigned_source_ids", 0)
+    n_pi_ex0 = t22.get("pinned_pi_e_exact_zero_error", 0)
+    n_pi_ulp = t22.get("pinned_pi_e_sub_1e6_error", 0)
 
     report = f"""# Color #22: All-Sky Multi-Survey Audit of All 1,360 Gaia DR4 Gravitational Microlensing Candidates (`v1.0`)
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))  
 **Source catalog:** `gaiadr4.vari_microlensing` (`N = 1,360` unique 64-bit `source_id`s; `{sc['ztf_visible_dec_gt_m28']}` ZTF-visible at `dec > -28.0°`, `1,360` all-sky NEOWISE-R)  
+**External archives:** NASA GSFC HEASARC TAP `aavsovsx` (`≤ 2.5″`, J2000, `"NA"`-safe) & IRSA TAP `allwise_p3as_psd` (`≤ 3.0″`, epoch `2010.5`) — replacing VizieR cones that returned silent HTTP-200 DB errors during the CDS/Harvard outage  
 **License:** MIT (code & offline tests) · CC-BY 4.0 (catalogs, reports, & figures)
 
-> **CSV Reading Note:** Always load `color22_dr4_microlensing_master.csv` with `dtype={{"source_id": str}}` and `keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"]` to preserve 19-digit Gaia IDs (Trap #11) and legitimate AAVSO VSX `"NA"` Classical Nova tags (Trap #13).
+> **CSV Reading Note:** Always load `color22_dr4_microlensing_master.csv` with `dtype={{"source_id": str, "matched_dr3_ml_sid": str}}` and `keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"]` to preserve 19-digit Gaia IDs (Trap #11) and legitimate AAVSO VSX `"NA"` Classical Nova tags (Trap #13).
 
 ---
 
@@ -389,7 +400,9 @@ def _write_reports(df: pd.DataFrame, js: dict[str, Any]) -> None:
 - `NEOWISE_ONLY`: **`{cov.get('NEOWISE_ONLY', 0)}`**
 - `GAIA_ONLY_NO_CLEAN_OPT_IR`: **`{cov.get('GAIA_ONLY_NO_CLEAN_OPT_IR', 0)}`**
 
-![5-bucket and Trap #22 breakdown](figures/fig1_dr4_microlens_5bucket_and_trap22.png)
+*Note on IR coverage:* `{sc['neowise_ir_vetted']}` stars have `≥ 6` unsaturated NEOWISE-R visits (`{n_ir_clean}` uncrowded with `ir_clean_coverage = True` and `{n_ir_crowded_vetted}` crowded within `≤ 6″`).
+
+![5-bucket and Trap #22 breakdown](../figures/fig1_dr4_microlens_5bucket_and_trap22.png)
 
 ---
 
@@ -399,15 +412,16 @@ def _write_reports(df: pd.DataFrame, js: dict[str, Any]) -> None:
 |---|---:|---|
 | Mixed epoch offset (`paczynski2_t0_parallax − paczynski0_tmax`) | **`{t22['epoch_offset_median_d']:.2f} d`** | Convert `tmax` with `+2455197.5` and `t0_parallax` with `+2450000.0` |
 | Orphan absent from `gaiadr4.gaia_source` (`in_gaia_source = False`) | **`{t22.get('missing_from_gaia_source_all_source_only', 0)} / 1,360`** | Rescue via `gaiadr4.all_source_astrometry` + `all_source_photometry` (`1821196872314044032`) |
-| Pinned / 1-ULP parallax `π_E` (`err = 0.0` or IEEE-754 `< 10⁻⁶` when `π_E > 0`) | **`{t22['pinned_pi_e_zero_error']} / {t22['pi_e_positive_total']}`** | Never compute `M_lens` on zero/1-ULP boundary solutions! |
+| Pinned / 1-ULP parallax `π_E` (`π_E > 0`, `err = 0.0` or `< 10⁻⁶`) | **`{t22['pinned_pi_e_zero_error']} / {t22['pi_e_positive_total']}`** (`{n_pi_ex0}` exact `0.0` + `{n_pi_ulp}` `< 10⁻⁶` 1-ULP) | Never compute `M_lens` on zero/1-ULP boundary solutions! |
 | Unphysical negative Einstein radius (`θ_E < 0`) | **`{t22['theta_e_negative']}`** | Reject from astrometric dark-lens samples |
-| Naive `θ_E ≥ 3σ` vetoed by high `χ²/dof > 3`, bad `ϖ_s`, scan-angle, or blend | **`{t22['theta_e_naive_3sig_vetoed']} / {t22['theta_e_naive_3sig']}`** | Only **`{t22['astrom_theta_e_valid']}`** pass clean astrometric vetting |
-| Joint valid isolated lens mass `M_lens = θ_E / (8.14415 π_E)` | **`{t22['joint_valid_m_lens_count']}`** | Strictly requires BOTH valid Level-2 `π_E` AND valid Level-3 `θ_E` |
-| Pinned `u0`/`t_E` (`err = 0` or `< 10⁻⁶`), unphysical `t_E`, `χ² > 15` (incl. binary-lens caustics like `Gaia16aye`), `|u0| > 1.5`, or Holl+23 scan-angle/IPD artifact (`red_χ² ≤ 25`) | **`{t22['degenerate_fit_veto_total']}`** | Routed to Bucket 5 (`DEGENERATE_FIT_PINNED_BOUNDARY_OR_SCANANGLE_ARTIFACT`) |
+| Naive `θ_E ≥ 3σ` vetoed by high `χ²/dof > 3`, bad `ϖ_s`, scan-angle, or `≤ 2.5″` blend (`SEVERE_2ARC_BLEND`) | **`{t22['theta_e_naive_3sig_vetoed']} / {t22['theta_e_naive_3sig']}`** | Only **`{t22['astrom_theta_e_valid']}`** pass clean astrometric vetting (`astrom_theta_e_diagnostic` populates every row) |
+| Joint valid isolated lens mass `M_lens = θ_E / (8.14415 π_E)` | **`{t22['joint_valid_m_lens_count']}`** | Strictly requires BOTH valid Level-2 `π_E` AND valid Level-3 `θ_E` (6 in B1 + 2 in B3; see `c022_direct_gould_masses.csv`) |
+| Pinned `u0`/`t_E` (`err = 0` or `< 10⁻⁶`), unphysical `t_E`, `χ² > 15` (incl. binary-lens caustics like `Gaia16aye` & boundary `ULENS-0804`), `|u0| > 1.5`, or Holl+23 scan-angle/IPD artifact (`red_χ² ≤ 25`) | **`{t22['degenerate_fit_veto_total']}`** | Routed to Bucket 5 (`DEGENERATE_FIT_PINNED_BOUNDARY_OR_SCANANGLE_ARTIFACT`) |
+| Close DR3 neighbor (`≤ 2.5″`) missing `G` magnitude (`close_neighbor_missing_g`) | **`{sc.get('close_neighbor_missing_g', 0)}`** | Flagged explicitly (incl. `GaiaDR4-ULENS-0081` & `GaiaDR4-ULENS-0550` at `0.99″`) because halo-blend test lacks neighbor `G` |
 
-- **DR3 → DR4 Retention Audit (`gaiadr3.vari_microlensing` = `{dr3.get('dr3_total', 363)}`):** `{dr3.get('dr4_exact_id_match', 0)}` exact `source_id` matches, `{dr3.get('dr3_sky_match_0p5arc', 0)}` sky matches (`≤ 0.5″`), **`{dr3.get('dr4_brand_new', 0)}`** brand-new DR4 candidates.
+- **DR3 → DR4 Retention Audit (`gaiadr3.vari_microlensing` = `{dr3.get('dr3_total', 363)}`):** `{dr3.get('dr4_exact_id_match', 0)}` exact `source_id` matches, `{dr3.get('dr3_sky_match_0p5arc', 0)}` sky matches (`≤ 0.5″`; `{n_dr4_reassigned}` reassigned `source_id`s stored in `matched_dr3_ml_sid`), **`{n_dr4_unmatched}`** DR4 entries without a counterpart within `0.5″` in `gaiadr3.vari_microlensing` (note: the Gaia DR4 paper counts `482` events uncataloged across all external microlensing surveys).
 
-![Galactic sky map and astrometric theta_E audit](figures/fig2_astrometric_theta_e_and_sky_map.png)
+![Galactic sky map and astrometric theta_E audit](../figures/fig2_astrometric_theta_e_and_sky_map.png)
 
 ---
 
@@ -415,40 +429,50 @@ def _write_reports(df: pd.DataFrame, js: dict[str, Any]) -> None:
 
 *Evaluated with `blind_class` (zero VSX or Cambridge GSA labels used!)*:
 - **Independent VSX Microlenses (`OGLE/MOA/KMT`):** **`{bm['vsx_indep_microlens_blind_clean']} / {bm['vsx_indep_microlens_total']}`** blind clean (`{bm['vsx_indep_microlens_blind_clean_or_b3']}` clean or crowded-blend B3; `{bm['vsx_indep_microlens_blind_impostor']}` flagged as impostors).
-- **Cambridge GSA Confirmed Microlenses:** **`{bm['gsa_microlens_blind_clean']} / {bm['gsa_microlens_total']}`** blind clean (`{bm['gsa_microlens_blind_clean_or_b3']}` incl. B3; `{bm['gsa_microlens_blind_impostor']}` flagged as impostors).
-- **Independent VSX Contaminant Rejection:** **`{bm['vsx_indep_impostor_blind_caught']} / {bm['vsx_indep_impostor_total']}`** caught blindly.
+- **Cambridge GSA ULENS Labels:** **`{bm['gsa_microlens_blind_clean']} / {bm['gsa_microlens_total']}`** blind clean (`{bm['gsa_microlens_blind_clean_or_b3']}` incl. B3; `{bm['gsa_microlens_blind_impostor']}` flagged as impostors).
+- **Independent VSX Eruptive/LPV/AGN Contaminant Rejection:** **`{bm['vsx_indep_impostor_blind_caught']} / {bm['vsx_indep_impostor_total']}`** caught blindly (`{bm.get('vsx_indep_periodic_variable_sources', 0)}` smooth periodic variable sources tracked separately because a variable star can be microlensed).
 - **Cambridge GSA Contaminant Rejection:** **`{bm['gsa_impostor_blind_caught']} / {bm['gsa_impostor_total']}`** caught blindly.
-- **Survey Coverage & Integrity:** `{n_comp_ok}/{n_comp_att}` Gaia DR4 companion tables OK; `min(nearest_nbr_arcsec) = {sc['min_nearest_dr3_nbr_arcsec']:.4f}"` (`0` self-matches); ZTF clean vettable = `{sc['ztf_clean_vettable']}` (`{sc['ztf_caught_event']}` peaks confirmed, `{sc['ztf_repeating_outburst_flag']}` repeating outbursts, `{sc['ztf_variable_baseline_flag']}` variable baselines, `{sc['ztf_periodic_baseline_flag']}` periodic baselines); NEOWISE IR-vetted = `{sc['neowise_ir_vetted']}` (`{sc['neowise_w1_saturated']}` W1-saturated guarded, `{sc['neowise_crowded_6arc']}` crowded `≤ 6″` guarded, `{sc['neowise_impostor_var_flag']}` IR impostors); GSA matched = `{sc['gsa_matched_total']}` (`{sc['gsa_multi_episode']}` multi-episode); download errors = `{sc['download_errors']}`.
-- **Prior series overlaps (`c001`–`c021`):** **`{js['prior_series_overlap_count']}`** (`{js['new_unique_stars']}` brand-new unique stars added!).
+- **Survey Coverage & Integrity:** `{n_comp_ok}/{n_comp_att}` Gaia DR4 companion tables OK (incl. `nss_acceleration_astro` = `{sc.get('in_nss_acceleration_astro', 0)}` [`GaiaDR4-ULENS-0059` positive astrometric control], `vari_short_timescale` = `{sc.get('in_vari_short_timescale', 0)}`, `nss_two_body_orbit` = `1`); `min(nearest_nbr_arcsec) = {sc['min_nearest_dr3_nbr_arcsec']:.4f}"` (`0` self-matches); AllWISE matched = `{sc.get('allwise_matched_total', 0)}/1,360`; VSX provenance = `{sc.get('vsx_provenance_counts', {})}`; ZTF clean vettable = `{sc['ztf_clean_vettable']}` (`{sc['ztf_caught_event']}` peaks confirmed, `{sc['ztf_repeating_outburst_flag']}` repeating-night triggers, `{sc.get('ztf_multi_episode_35d', 0)}` multi-episode `≥ 2` with `35 d` clustering, `{sc['ztf_variable_baseline_flag']}` variable baselines, `{sc['ztf_periodic_baseline_flag']}` periodic baselines); NEOWISE IR-vetted = `{sc['neowise_ir_vetted']}` (`{n_ir_clean}` uncrowded, `{n_ir_crowded_vetted}` crowded `≤ 6″`, `{sc['neowise_w1_saturated']}` W1-saturated guarded, `{sc['neowise_impostor_var_flag']}` IR impostors); GSA matched = `{sc['gsa_matched_total']}` (`{sc['gsa_multi_episode']}` multi-episode); download errors = `{sc['download_errors']}`.
+- **Astrophysical Rule Refinement (Uncertain `:` Tags & Variable Sources):** Single-alert Gaia VSX tags carrying `:` (e.g., `GaiaDR4-ULENS-0263` = `Gaia19dae`, `UV:`) are tagged `VSX_UNCERTAIN_GAIA_ALERT_TAG` and NOT demoted to Bucket 4 unless corroborated by ZTF/NEOWISE/GSA; smooth periodic background variables (e.g., `GaiaDR4-ULENS-0323` = `OGLE-BLG-ELL-010538`, `ELL` `P = 73.034 d`) are tagged `VSX_PERIODIC_VARIABLE_SOURCE` and routed to Bucket 3 follow-up rather than Bucket 4 impostors.
+- **ZTF Near-Simultaneous Color Pairing (`≤ 12 h`):** `ztf_in_event_paired_color_diff_12h` pairs each in-event `zg` observation with its nearest `zr` point within `12 h` (e.g., `GaiaDR4-ULENS-0815` / `Gaia18cov` drops from `0.382 mag` unpaired to **`0.042 mag`** across `6` pairs).
+- **Prior series overlaps (`c001`–`c021`, incl. `c012` & `c015` and `≤ 2.0″` DR3 neighbors):** **`{js['prior_series_overlap_count']}`** (`{js['new_unique_stars']}` unmatched IDs across searched tracked CSVs).
 
 ---
 
-## 4. Top 15 Dark-Lens / Valid-`θ_E` / Long-`t_E` Candidates (`Bucket 1`)
+## 4. Top 15 Priority Dark-Lens / Valid-`θ_E` Candidates (`Bucket 1`)
 
-| `source_id` | Sub-class | Coverage | `t_E` (d) | `u₀` | `θ_E` (mas) | `π_E` | `M_lens` (M☉) | External ID |
-|---|---|---|---:|---:|---:|---:|---:|---|
+*Ordered by `DIRECT_MASS_AND_THETA_E` → `VALID_THETA_E_NO_DIRECT_MASS` (by `θ_E/σ`) → `LONG_TE_ONLY_REVIEW`. This spotlights **`GaiaDR4-ULENS-0826` (Izanamisia, `13.1σ`)**, **`GaiaDR4-ULENS-0059`** (`nss_acceleration_astro` positive control), and **`GaiaDR4-ULENS-0521` (Anubysia, `11.3σ`)** directly inside the Top 15.*
+
+| `gaia_dr4_ulens_id` | `source_id` | Entry Mode | Coverage | `t_E` (d) | `u₀` | `θ_E` (mas) | `θ_E/σ` | `π_E` | `M_lens` (M☉) | Literature / External ID |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---|
 {top_table}
 
-![Clean microlensing peaks vs repeating impostors](figures/fig3_clean_microlens_vs_repeating_impostors.png)
+### 4b. Companion Tables & Review Cautions
+- **[`data/processed/c022_direct_gould_masses.csv`](../data/processed/c022_direct_gould_masses.csv) (`8` rows):** All isolated Gould (2000) direct-mass solutions across Buckets 1 & 3 (including `GaiaDR4-ULENS-0091` = `ASASSN-16oe` and `GaiaDR4-ULENS-0051`). Propagates diagonal `(π_E,N, π_E,E)` errors only; note `GaiaDR4-ULENS-0110` (`Gaia18dep`) is flagged `SINGLE_TRANSIT_SENSITIVE_FIT_CAUTION`.
+- **[`data/processed/c022_literature_companion_candidates.csv`](../data/processed/c022_literature_companion_candidates.csv) (`28` rows):** Cross-reference of all **28 Gaia DR4 Table B.1** remnant candidates (`{sc.get('gaia_dr4_table_b1_in_bucket1', 0)}/28` in Bucket 1) and all **8 Kaczmarek+26** (`arXiv:2612.06217`) Gold/Silver/Bronze candidates (`{sc.get('kaczmarek26_in_bucket1', 0)}/8` in Bucket 1: *Izanamisia* `0826`, *Anubysia* `0521`, *Arawnisia* `0263`), explaining the 5 outside Bucket 1 (*Acherysia* `0648` B2, *Velysia* `0323` B3, *Nyxia* `0356` B3, *Asphodelysia* `0555` B3, *Erebysia* `0559` B3) and boundary `0804` (`χ² > 15`).
+- **Long-`t_E`-only review cautions (`long_only_review = True`):** `GaiaDR4-ULENS-1246` (`θ_E < 0`, `χ²_3 = 34.5`), `GaiaDR4-ULENS-1280` (unstable L2 evolution), and `GaiaDR4-ULENS-0765` (`t_E = 1122 d`, linear-acceleration alternative) are explicitly tagged in `priority_caution_flags`.
 
-![Timescale vs impact parameter landscape](figures/fig4_timescale_te_vs_magnification_and_mass.png)
+![Clean microlensing peaks vs repeating impostors](../figures/fig3_clean_microlens_vs_repeating_impostors.png)
+
+![Timescale vs impact parameter landscape](../figures/fig4_timescale_te_vs_magnification_and_mass.png)
 
 ---
 
 ## 5. Resumen en Español
 
-Esta auditoría **Color #22** revisa el **100 %** de los **`1.360` candidatos a microlente gravitatoria** de **Gaia DR4** (`gaiadr4.vari_microlensing`: `{sc['ztf_visible_dec_gt_m28']}` visibles en ZTF DR a `dec > -28°` y `1.360` en NEOWISE-R) descubriendo y cuantificando la **Trampa #22**:
+Esta auditoría **Color #22** revisa el **100 %** de los **`1.360` candidatos a microlente gravitatoria** de **Gaia DR4** (`gaiadr4.vari_microlensing`: `{sc['ztf_visible_dec_gt_m28']}` visibles en ZTF DR a `dec > -28°` y `1.360` en NEOWISE-R), usando **HEASARC TAP `aavsovsx`** (`≤ 2,5″`, seguro frente a `"NA"`) e **IRSA TAP `allwise_p3as_psd`** (`≤ 3,0″`, época `2010.5`) para evitar los errores silenciosos HTTP-200 de VizieR:
 
 - **5 buckets (`N = 1.360`):** **`{bc[BUCKET_CLEAN_ASTROMETRIC_OR_LONG_TE_DARK_LENS]}`** candidatas a lente oscura / `θ_E` válida / `t_E ≥ 100 d` (Bucket 1), **`{bc[BUCKET_CLEAN_STANDARD_PHOTOMETRIC_MICROLENS]}`** microlentes fotométricas limpias (Bucket 2), **`{bc[BUCKET_CROWDED_BLEND_OR_AMBIGUOUS_FOLLOWUP]}`** mezclas densas o ajustes ambiguos (Bucket 3), **`{bc[BUCKET_REPEATING_ERUPTIVE_OR_VARIABLE_IMPOSTOR]}`** impostores repetitivos CV/YSO/AGN/LPV (Bucket 4) y **`{bc[BUCKET_DEGENERATE_PINNED_OR_SCANANGLE_ARTIFACT]}`** ajustes degenerados / clavados en frontera / artefactos de barrido (Bucket 5).
-- **Trampa #22 cuantificada:** desplazamiento mixto de época de **`{t22['epoch_offset_median_d']:.2f} d`** entre `paczynski2_t0_parallax` y `paczynski0_tmax`; **`{t22.get('missing_from_gaia_source_all_source_only', 0)}/1.360`** fuente huérfana ausente en `gaiadr4.gaia_source` (`1821196872314044032`, rescatada desde `all_source_astrometry`/`all_source_photometry`); **`{t22['pinned_pi_e_zero_error']}/{t22['pi_e_positive_total']}`** paralajes `π_E` clavadas con error `0,0` o `1-ULP` IEEE-754 (`< 10⁻⁶`); **`{t22['theta_e_negative']}`** radios `θ_E < 0`; **`{t22['theta_e_naive_3sig_vetoed']}/{t22['theta_e_naive_3sig']}`** falsos `θ_E ≥ 3σ` vetados por `χ²/dof > 3`, paralaje negativa de la fuente o barrido; quedando **`{t22['astrom_theta_e_valid']}`** `θ_E` limpias y **`{t22['joint_valid_m_lens_count']}`** masas físicas conjuntas `M_lens` (incluyendo la recuperación ciega de la microlente astrométrica `Gaia19bld`). Nota: `POOR_PHOT_CHI2_GT_15` incluye cáusticas de lentes binarias (p. ej. `Gaia16aye`) no modeladas por el ajuste simple de DR4.
-- **Retención DR3 → DR4:** `{dr3.get('dr3_sky_match_0p5arc', 0)}/{dr3.get('dr3_total', 363)}` eventos de DR3 retenidos (`{dr3.get('dr4_brand_new', 0)}` nuevos en DR4).
-- **Solapamientos con `c001`–`c021`:** **`{js['prior_series_overlap_count']}`** (`{js['new_unique_stars']}` estrellas nuevas únicas).
+- **Trampa #22 cuantificada:** desplazamiento mixto de época de **`{t22['epoch_offset_median_d']:.2f} d`**; **`{t22.get('missing_from_gaia_source_all_source_only', 0)}/1.360`** fuente huérfana ausente en `gaiadr4.gaia_source` (`1821196872314044032`, rescatada desde `all_source_*`); **`{t22['pinned_pi_e_zero_error']}/{t22['pi_e_positive_total']}`** paralajes `π_E` clavadas (`{n_pi_ex0}` exactas `0,0` + `{n_pi_ulp}` `< 10⁻⁶` `1-ULP`); **`{t22['theta_e_negative']}`** radios `θ_E < 0`; **`{t22['theta_e_naive_3sig_vetoed']}/{t22['theta_e_naive_3sig']}`** falsos `θ_E ≥ 3σ` vetados (`SEVERE_2ARC_BLEND` usa corte `≤ 2,5″`), quedando **`{t22['astrom_theta_e_valid']}`** `θ_E` limpias y **`{t22['joint_valid_m_lens_count']}`** masas físicas conjuntas `M_lens` (incluyendo `Gaia19bld`). Destacan en el Top 15 **`GaiaDR4-ULENS-0826` (*Izanamisia*, `13,1σ`)**, **`GaiaDR4-ULENS-0059`** (control positivo `nss_acceleration_astro`) y **`GaiaDR4-ULENS-0521` (*Anubysia*, `11,3σ`)**.
+- **Regla astrofísica refinada:** las etiquetas inciertas con `:` en una única alerta de Gaia (p. ej. *Arawnisia* `0263` = `Gaia19dae`, `UV:`) no se degradan a impostores, y las variables periódicas suaves de fondo (p. ej. *Velysia* `0323` = `OGLE-BLG-ELL-010538`, `ELL`) se conservan en Bucket 3 como fuentes variables potencialmente amplificadas por microlente.
+- **Retención DR3 → DR4:** `{dr3.get('dr4_exact_id_match', 0)}` coincidencias exactas de ID, `{dr3.get('dr3_sky_match_0p5arc', 0)}` por posición `≤ 0,5″` (`{n_dr4_reassigned}` IDs reasignados) y **`{n_dr4_unmatched}`** entradas DR4 sin contrapartida a `0,5″` en `gaiadr3.vari_microlensing` (el artículo de Gaia DR4 cuenta `482` nuevas respecto a todos los sondeos).
+- **Solapamientos con `c001`–`c021` (incl. `c012` y `c015` y vecinos DR3 `≤ 2,0″`):** **`{js['prior_series_overlap_count']}`** (`{js['new_unique_stars']}` IDs sin coincidencia en los ficheros revisados).
 """
     REPORT_MD.write_text(report, encoding="utf-8")
 
     readme = f"""# Color #22 — Gaia DR4 Gravitational Microlensing Multi-Survey Audit (`v1.0`)
 
-Complete, reproducible, unit-tested open-data audit of **all 1,360 official Gaia DR4 gravitational microlensing candidates** (`gaiadr4.vari_microlensing`: `{sc['ztf_visible_dec_gt_m28']}` ZTF-visible at `dec > -28°`, `1,360` all-sky NEOWISE-R) using `{n_comp_ok}/{n_comp_att}` Gaia DR4 companion tables, `gaiadr3.vari_microlensing` retention audit, Cambridge Gaia Photometric Science Alerts, DR3 `≤ 30″` neighbor cones, Harvard VizieR **AAVSO VSX** (`"NA"` safe) & **AllWISE**, **10.5-year NEOWISE-R** (`sep ≤ 3.0″`, W1 `< 7.0` saturation & `≤ 6″` crowding guards), and unclipped dual-band **SNAD ZTF DR** light curves (`HMJD_UTC → BJD_TDB`, Trap #21).
+Complete, reproducible, unit-tested open-data audit of **all 1,360 official Gaia DR4 gravitational microlensing candidates** (`gaiadr4.vari_microlensing`: `{sc['ztf_visible_dec_gt_m28']}` ZTF-visible at `dec > -28°`, `1,360` all-sky NEOWISE-R) using `{n_comp_ok}/{n_comp_att}` Gaia DR4 companion tables (incl. `nss_acceleration_astro` & `vari_short_timescale`), `gaiadr3.vari_microlensing` retention audit, Cambridge Gaia Photometric Science Alerts, DR3 `≤ 30″` neighbor cones, **NASA GSFC HEASARC TAP AAVSO VSX** (`aavsovsx`, `≤ 2.5″`, `"NA"` safe), **IRSA TAP AllWISE** (`allwise_p3as_psd`, `≤ 3.0″` at `2010.5`), **10.5-year NEOWISE-R** (`sep ≤ 3.0″`, W1 `< 7.0` saturation & `≤ 6″` crowding guards), and unclipped dual-band **SNAD ZTF DR** light curves (`HMJD_UTC → BJD_TDB`, Trap #21).
 
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353)) · **License:** MIT (code) / CC-BY 4.0 (data, figures, reports)
 
@@ -462,10 +486,24 @@ Complete, reproducible, unit-tested open-data audit of **all 1,360 official Gaia
 | `{BUCKET_REPEATING_ERUPTIVE_OR_VARIABLE_IMPOSTOR}` | **{bc[BUCKET_REPEATING_ERUPTIVE_OR_VARIABLE_IMPOSTOR]}** | {100.0*bc[BUCKET_REPEATING_ERUPTIVE_OR_VARIABLE_IMPOSTOR]/1360:.1f}% |
 | `{BUCKET_DEGENERATE_PINNED_OR_SCANANGLE_ARTIFACT}` | **{bc[BUCKET_DEGENERATE_PINNED_OR_SCANANGLE_ARTIFACT]}** | {100.0*bc[BUCKET_DEGENERATE_PINNED_OR_SCANANGLE_ARTIFACT]/1360:.1f}% |
 
-- **Trap #22:** **`{t22['epoch_offset_median_d']:.2f} d`** mixed epoch zero-point offset, **`{t22.get('missing_from_gaia_source_all_source_only', 0)}/1,360`** `in_gaia_source = False` orphan (`1821196872314044032`, rescued from `all_source_astrometry`/`all_source_photometry`), **`{t22['pinned_pi_e_zero_error']}/{t22['pi_e_positive_total']}`** zero/1-ULP (`< 10⁻⁶`) error `π_E`, **`{t22['theta_e_negative']}`** negative `θ_E`, **`{t22['theta_e_naive_3sig_vetoed']}/{t22['theta_e_naive_3sig']}`** naive `θ_E ≥ 3σ` vetoed (`{t22['astrom_theta_e_valid']}` valid `θ_E`, **`{t22['joint_valid_m_lens_count']}`** joint valid `M_lens`, blindly recovering `Gaia19bld`).
+- **Trap #22:** **`{t22['epoch_offset_median_d']:.2f} d`** mixed epoch zero-point offset, **`{t22.get('missing_from_gaia_source_all_source_only', 0)}/1,360`** `in_gaia_source = False` orphan (`1821196872314044032`), **`{t22['pinned_pi_e_zero_error']}/{t22['pi_e_positive_total']}`** zero/1-ULP error `π_E` (`{n_pi_ex0}` exact `0.0` + `{n_pi_ulp}` `< 10⁻⁶`), **`{t22['theta_e_negative']}`** negative `θ_E`, **`{t22['theta_e_naive_3sig_vetoed']}/{t22['theta_e_naive_3sig']}`** naive `θ_E ≥ 3σ` vetoed (`{t22['astrom_theta_e_valid']}` valid `θ_E`, **`{t22['joint_valid_m_lens_count']}`** joint valid `M_lens`, incl. `Gaia19bld`).
+- **Top Literature Highlights:** **`GaiaDR4-ULENS-0826`** (*Izanamisia*, Kaczmarek+26 Gold, `θ_E` at `13.1σ`), **`GaiaDR4-ULENS-0059`** (`nss_acceleration_astro` positive control), **`GaiaDR4-ULENS-0521`** (*Anubysia*, Silver `11.3σ`), **`GaiaDR4-ULENS-0263`** (*Arawnisia*, preserved in Bucket 1), and **`GaiaDR4-ULENS-0323`** (*Velysia* / `OGLE-BLG-ELL-010538`, preserved in Bucket 3).
 - **Full report (EN + ES):** [`reports/c022_final_report.md`](reports/c022_final_report.md)
-- **Data tables:** [`data/processed/color22_dr4_microlensing_master.csv`](data/processed/color22_dr4_microlensing_master.csv) (`1,360` rows) & [`data/processed/c022_dark_lens_and_astrometric_candidates.csv`](data/processed/c022_dark_lens_and_astrometric_candidates.csv) (Bucket 1 priority dark-lens list).
-- **CSV loading note:** Always pass `dtype={{"source_id": str}}` and `keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"]`.
+- **Data tables:**
+  - [`data/processed/color22_dr4_microlensing_master.csv`](data/processed/color22_dr4_microlensing_master.csv) (`1,360` rows, incl. `gaia_dr4_ulens_id`)
+  - [`data/processed/c022_dark_lens_and_astrometric_candidates.csv`](data/processed/c022_dark_lens_and_astrometric_candidates.csv) (Bucket 1 priority list ordered by direct mass → valid `θ_E` → long-`t_E`-only review)
+  - [`data/processed/c022_direct_gould_masses.csv`](data/processed/c022_direct_gould_masses.csv) (`8` direct Gould masses across Buckets 1 & 3)
+  - [`data/processed/c022_literature_companion_candidates.csv`](data/processed/c022_literature_companion_candidates.csv) (`28` Gaia DR4 Table B.1 / `8` Kaczmarek+26 cross-reference)
+- **CSV loading note:** Always pass `dtype={{"source_id": str, "matched_dr3_ml_sid": str}}` and `keep_default_na=False, na_values=["", "null", "NULL", "nan", "NaN"]`.
+
+## Scope of the Priority List & Companion Tables
+
+- Bucket 1 is a follow-up list; a long event alone (`long_only_review = True`) does not establish a heavy or dark lens.
+- Use `ir_clean_coverage` for uncrowded infrared coverage (`{n_ir_clean}` of `{sc['neowise_ir_vetted']}` IR-vetted stars).
+- The legacy `in_dr3_vari_microlensing` flag is an exact ID match (`240`); use `dr3_ml_sky_0p5arc` (`246`) and `matched_dr3_ml_sid` for positional DR3→DR4 continuity.
+- `ztf_repeating_outburst_flag` can be triggered by two bright nights within a single episode; consult `ztf_n_outburst_episodes_35d` for distinct `35 d`-separated episodes.
+- Bucket 4 flags likely eruptive/extragalactic/LPV contaminants for review; uncertain single-alert `:` VSX tags and smooth periodic background variables are NOT automatically demoted to Bucket 4.
+- Bucket 5 flags model limitations (incl. binary-lens caustics and boundary `χ² > 15` fits); `SEVERE_2ARC_BLEND` uses a `≤ 2.5″` DR3 neighbor cut.
 
 ## Reproducing Offline Unit Tests
 
