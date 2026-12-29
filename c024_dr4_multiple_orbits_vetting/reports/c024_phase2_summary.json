@@ -1,0 +1,159 @@
+{
+  "n_solution_rows": 17999,
+  "n_unique_systems": 17667,
+  "n_orphans_rescued": 8,
+  "n_swapped_period_order_rows": 962,
+  "n_swapped_in_orb_alt_mult": 962,
+  "n_pulsation_sb1_rows": 277,
+  "n_pulsation_sb1_in_b4": 89,
+  "n_pulsation_sb1_in_b5": 188,
+  "n_clean_with_nss_mass_flag": 5771,
+  "bucket_counts_rows": {
+    "CLEAN_DOUBLE_ORBIT_HIERARCHICAL_TRIPLE": 1271,
+    "CLEAN_ORBIT_PLUS_OUTER_TREND_OR_MULTIPLANET": 5721,
+    "SUPPLEMENTARY_MARGINAL_STABILITY_OR_CROWDED_CANDIDATE": 4715,
+    "PULSATOR_IN_BINARY_OR_VARIABILITY_DOMINATED": 177,
+    "DYNAMICAL_IMPOSTOR_SPURIOUS_PINNED_OR_VIM": 6115
+  },
+  "bucket_counts_unique_systems": {
+    "CLEAN_DOUBLE_ORBIT_HIERARCHICAL_TRIPLE": 1231,
+    "CLEAN_ORBIT_PLUS_OUTER_TREND_OR_MULTIPLANET": 5635,
+    "SUPPLEMENTARY_MARGINAL_STABILITY_OR_CROWDED_CANDIDATE": 4614,
+    "PULSATOR_IN_BINARY_OR_VARIABILITY_DOMINATED": 177,
+    "DYNAMICAL_IMPOSTOR_SPURIOUS_PINNED_OR_VIM": 6010
+  },
+  "architecture_counts_rows": {
+    "KEPLERIAN_PLUS_OUTER_TREND_TRIPLE": 15220,
+    "DOUBLE_KEPLERIAN_TRIPLE": 2458,
+    "PULSATOR_PLUS_BINARY_OR_TREND": 277,
+    "RV_CONSTRAINED_SINGLE_ASTROM_IN_MULTIPLANET": 44
+  },
+  "stability_counts_double_orbit_rows": {
+    "DYNAMICAL_STABLE_HIERARCHICAL": 2178,
+    "MARGINAL_OR_RETROGRADE_ONLY": 130,
+    "STRICTLY_UNSTABLE_IMPOSTOR": 130,
+    "MARGINAL_OR_RESONANT_MULTIPLANET": 20
+  },
+  "kozai_lidov_counts_double_orbit_rows": {
+    "UNMEASURED": 1268,
+    "BRANCH_DEPENDENT_KOZAI_LIDOV": 613,
+    "UNAMBIGUOUS_NON_KOZAI": 298,
+    "UNAMBIGUOUS_KOZAI_LIDOV": 279
+  },
+  "kozai_lidov_counts_clean_b1_unique": {
+    "UNMEASURED": 631,
+    "BRANCH_DEPENDENT_KOZAI_LIDOV": 340,
+    "UNAMBIGUOUS_NON_KOZAI": 149,
+    "UNAMBIGUOUS_KOZAI_LIDOV": 111
+  },
+  "clean_double_orbit_triples_count": 1231,
+  "highlights_ecl_dark_quad_count": 1200,
+  "n_ztf_eclipsing_unique": 3,
+  "n_ztf_eclipsing_clean_b1_b3_unique": 0,
+  "n_vari_eb_unique": 153,
+  "n_vari_eb_clean_b1_b2_unique": 67,
+  "n_vari_eb_non_impostor_b1_b3_unique": 93,
+  "n_dark_remnant_in_triple_unique": 12,
+  "n_dark_remnant_clean_b1_b2_unique": 2,
+  "n_dark_remnant_b3_unique": 4,
+  "n_dark_remnant_b5_impostor_unique": 6,
+  "n_dark_even_if_ms_pair_unique": 5,
+  "n_dark_even_if_ms_pair_non_impostor_unique": 1,
+  "n_bound_wide_4th_body_unique": 1746,
+  "n_bound_wide_4th_body_clean_b1_b2_unique": 580,
+  "n_bound_wide_4th_body_b3_unique": 529,
+  "n_boundary_pinned_rows": 36,
+  "n_spurious_holl23_rows": 158,
+  "n_ztf_analyzed_unique": 4917,
+  "n_neowise_vetted_unique": 14549,
+  "cross_catalog_overlaps_unique": {
+    "in_c003": 0,
+    "in_c011": 0,
+    "in_c017": 30,
+    "in_c020": 458,
+    "in_c021": 1,
+    "in_c023": 386
+  },
+  "benchmarks": [
+    {
+      "name": "55 Cnc",
+      "source_id": "704967037090946688",
+      "solution_type": "OrbitalAlternativeMultipleExtRvConstrained",
+      "final_bucket": "CLEAN_DOUBLE_ORBIT_HIERARCHICAL_TRIPLE",
+      "stability_verdict": "DYNAMICAL_STABLE_HIERARCHICAL",
+      "p_in_d": 259.879425,
+      "p_out_d": 5563.149902,
+      "delta_hill_mut": 13.967091851004026
+    },
+    {
+      "name": "14 Her",
+      "source_id": "1385293808145621504",
+      "solution_type": "OrbitalAlternativeMultipleExtRvConstrained",
+      "final_bucket": "CLEAN_DOUBLE_ORBIT_HIERARCHICAL_TRIPLE",
+      "stability_verdict": "DYNAMICAL_STABLE_HIERARCHICAL",
+      "p_in_d": 1765.051514,
+      "p_out_d": 16081.148438,
+      "delta_hill_mut": 6.801825407520871
+    },
+    {
+      "name": "Kepler-48",
+      "source_id": "2075112109039378688",
+      "solution_type": "OrbitalAlternativeMultipleExtRvConstrained",
+      "final_bucket": "CLEAN_DOUBLE_ORBIT_HIERARCHICAL_TRIPLE",
+      "stability_verdict": "DYNAMICAL_STABLE_HIERARCHICAL",
+      "p_in_d": 982.461853,
+      "p_out_d": 5219.409668,
+      "delta_hill_mut": 6.281123031924958
+    },
+    {
+      "name": "47 UMa",
+      "source_id": "777254360337133312",
+      "solution_type": "OrbitalAlternativeMultipleExtRvConstrained",
+      "final_bucket": "CLEAN_DOUBLE_ORBIT_HIERARCHICAL_TRIPLE",
+      "stability_verdict": "DYNAMICAL_STABLE_HIERARCHICAL",
+      "p_in_d": 1077.990234,
+      "p_out_d": 2393.091309,
+      "delta_hill_mut": 5.826170683420394
+    },
+    {
+      "name": "ups And",
+      "source_id": "348020482735930112",
+      "solution_type": "OrbitalAlternativeMultipleExtRvConstrained",
+      "final_bucket": "CLEAN_DOUBLE_ORBIT_HIERARCHICAL_TRIPLE",
+      "stability_verdict": "DYNAMICAL_STABLE_HIERARCHICAL",
+      "p_in_d": 241.257095,
+      "p_out_d": 1276.462402,
+      "delta_hill_mut": 8.903386236901142
+    },
+    {
+      "name": "HD 154857",
+      "source_id": "5917212800626605824",
+      "solution_type": "OrbitalAlternativeMultipleExtRvConstrained",
+      "final_bucket": "CLEAN_DOUBLE_ORBIT_HIERARCHICAL_TRIPLE",
+      "stability_verdict": "DYNAMICAL_STABLE_HIERARCHICAL",
+      "p_in_d": 408.595825,
+      "p_out_d": 3454.339844,
+      "delta_hill_mut": 9.300255802644626
+    },
+    {
+      "name": "GJ 876",
+      "source_id": "2603090003484152064",
+      "solution_type": "OrbitalAlternativeMultipleExtRvConstrained",
+      "final_bucket": "SUPPLEMENTARY_MARGINAL_STABILITY_OR_CROWDED_CANDIDATE",
+      "stability_verdict": "MARGINAL_OR_RESONANT_MULTIPLANET",
+      "p_in_d": 30.088179,
+      "p_out_d": 61.114887,
+      "delta_hill_mut": 3.2300365134757896
+    },
+    {
+      "name": "BD+20 2457",
+      "source_id": "625137162857354880",
+      "solution_type": "OrbitalAlternativeExtRvConstrained",
+      "final_bucket": "CLEAN_ORBIT_PLUS_OUTER_TREND_OR_MULTIPLANET",
+      "stability_verdict": "NOT_APPLICABLE",
+      "p_in_d": 379.774139,
+      "p_out_d": null,
+      "delta_hill_mut": null
+    }
+  ]
+}

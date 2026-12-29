@@ -1,0 +1,27 @@
+{
+  "metadata": {
+    "title": "All-Sky Multi-Survey and Dynamical Stability Audit of Gaia DR4 Solved Multiple-Star Orbits (v1.0)",
+    "upload_type": "dataset",
+    "version": "1.0",
+    "description": "Complete all-sky multi-survey vetting and stellar Mardling & Aarseth (2001) / substellar Gladman (1993) Hill stability audit of 17,999 solution rows (17,667 unique source_ids) across gaiadr4.nss_multiple_orbits, nss_multiple_orbits_supp, and rv_constrained_multiple_systems. Unique-system buckets: {'CLEAN_DOUBLE_ORBIT_HIERARCHICAL_TRIPLE': 1231, 'CLEAN_ORBIT_PLUS_OUTER_TREND_OR_MULTIPLANET': 5635, 'SUPPLEMENTARY_MARGINAL_STABILITY_OR_CROWDED_CANDIDATE': 4614, 'PULSATOR_IN_BINARY_OR_VARIABILITY_DOMINATED': 177, 'DYNAMICAL_IMPOSTOR_SPURIOUS_PINNED_OR_VIM': 6010}.",
+    "creators": [
+      {
+        "name": "Bustabad Alonso, Luis",
+        "orcid": "0009-0007-7015-0353"
+      }
+    ],
+    "license": "cc-by-4.0",
+    "keywords": [
+      "Gaia DR4",
+      "triple stars",
+      "multiple stars",
+      "hierarchical triples",
+      "Kozai-Lidov",
+      "Mardling-Aarseth stability",
+      "Gladman Hill stability",
+      "ZTF",
+      "NEOWISE-R",
+      "open data"
+    ]
+  }
+}

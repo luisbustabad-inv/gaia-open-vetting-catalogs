@@ -5,14 +5,14 @@
   "orcid": "0009-0007-7015-0353",
   "license_code": "MIT",
   "license_data": "CC-BY-4.0",
-  "total_catalogs": 23,
-  "catalog_unit_tests": 508,
+  "total_catalogs": 24,
+  "catalog_unit_tests": 554,
   "library_unit_tests": 74,
-  "total_unit_tests": 582,
-  "unique_audited_stars": 223211,
-  "star_catalog_audits": 227285,
-  "traps_documented": 22,
-  "notes": "c001-c023 verified published on Zenodo with exact Concept + latest Version DOIs (c001 v1.2, c002-c018 v1.1, c019-c023 v1.0; c021 v1.0: 10.5281/zenodo.25651021, concept 10.5281/zenodo.25651020; c022 v1.0: 10.5281/zenodo.25712229, concept 10.5281/zenodo.25712228; c023 v1.0: 10.5281/zenodo.25745976, concept 10.5281/zenodo.25745975); gaia_vetting v1.1.0 modular offline Python library & vetting-audit CLI (74 library tests, 582 total).",
+  "total_unit_tests": 628,
+  "unique_audited_stars": 240002,
+  "star_catalog_audits": 244952,
+  "traps_documented": 24,
+  "notes": "c001-c023 verified published on Zenodo with exact Concept + latest Version DOIs (c001 v1.2, c002-c018 v1.1, c019-c023 v1.0; c021 v1.0: 10.5281/zenodo.25651021, concept 10.5281/zenodo.25651020; c022 v1.0: 10.5281/zenodo.25712229, concept 10.5281/zenodo.25712228; c023 v1.0: 10.5281/zenodo.25745976, concept 10.5281/zenodo.25745975); c024 v1.0 (17,999 rows / 17,667 unique source_ids across gaiadr4.nss_multiple_orbits, nss_multiple_orbits_supp, and rv_constrained_multiple_systems; ready for external audit & Zenodo upload); gaia_vetting v1.1.0 modular offline Python library & vetting-audit CLI.",
   "catalogs": [
     {
       "color": 1,
@@ -323,6 +323,20 @@
       "zenodo_concept_doi": "10.5281/zenodo.25745975",
       "unit_tests": 51,
       "readme_path": "c023_dr4_nss_dark_remnants/README.md"
+    },
+    {
+      "color": 24,
+      "id": "c024",
+      "directory": "c024_dr4_multiple_orbits_vetting",
+      "title": "All-Sky Multi-Survey and Dynamical Stability Audit of Gaia DR4 Solved Multiple-Star Orbits",
+      "version": "1.0",
+      "sample_size": 17667,
+      "solution_rows": 17999,
+      "status": "ready_for_external_audit",
+      "zenodo_doi": null,
+      "zenodo_concept_doi": null,
+      "unit_tests": 39,
+      "readme_path": "c024_dr4_multiple_orbits_vetting/README.md"
     }
   ]
 }

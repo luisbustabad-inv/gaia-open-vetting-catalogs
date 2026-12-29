@@ -62,6 +62,10 @@ c023_dr4_nss_dark_remnants/data/processed/c023_phase1_raw_metrics.csv
 c023_dr4_nss_dark_remnants/data/processed/color23_dr4_nss_remnants_master.csv
 c023_dr4_nss_dark_remnants/data/processed/c023_unique_hosts_summary.csv
 c023_dr4_nss_dark_remnants/data/processed/sweep_progress.log
+c024_dr4_multiple_orbits_vetting/data/processed/c024_phase1_raw_metrics.csv
+c024_dr4_multiple_orbits_vetting/data/processed/color24_dr4_multiple_orbits_master.csv
+c024_dr4_multiple_orbits_vetting/data/processed/c024_unique_systems_summary.csv
+c024_dr4_multiple_orbits_vetting/data/processed/sweep_progress.log
 dr4_staging/
 
 # OS / IDE artifacts

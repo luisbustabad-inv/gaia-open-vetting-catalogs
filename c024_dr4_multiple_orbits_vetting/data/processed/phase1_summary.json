@@ -1,0 +1,13 @@
+{
+  "n_solution_rows": 17999,
+  "n_unique_systems": 17667,
+  "n_orphans_rescued": 8,
+  "n_swapped_period_order": 962,
+  "n_ztf_analyzed": 4925,
+  "n_neowise_vetted": 14737,
+  "n_bound_wide_4th_body": 1765,
+  "elapsed_s": 30049.8,
+  "ztf_cache_hits": 151,
+  "ztf_downloaded": 4968,
+  "ztf_errors": 0
+}
