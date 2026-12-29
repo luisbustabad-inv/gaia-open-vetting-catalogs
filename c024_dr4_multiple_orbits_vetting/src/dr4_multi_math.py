@@ -778,6 +778,38 @@ def evaluate_substellar_multiplanet_hill_stability(
     }
 
 
+def classify_wide_companion_kinematics(
+    s_au: Any,
+    dv_kms: Any,
+    *,
+    total_mass_msun: float = 2.5,
+) -> dict[str, Any]:
+    """Classify wide companion kinematics relative to reference escape speed."""
+    sa = to_finite_float(s_au)
+    dv = to_finite_float(dv_kms)
+    if not (math.isfinite(sa) and sa > 0.0 and math.isfinite(dv) and dv >= 0.0):
+        return {
+            "bound_wide_v_esc_kms": float("nan"),
+            "bound_wide_dv_over_vesc": float("nan"),
+            "wide_companion_kinematic_tier": "NONE",
+        }
+    v_esc = math.sqrt(2.0 * G_CONST_AU_KMS_MSUN * max(total_mass_msun, 0.5) / max(sa, 1.0))
+    ratio = float(dv / v_esc) if v_esc > 0.0 else float("nan")
+    if not math.isfinite(ratio):
+        tier = "NONE"
+    elif ratio <= 1.0:
+        tier = "STRICT_LE_1X_VESC"
+    elif ratio <= 2.0:
+        tier = "MODERATE_1X_TO_2X_VESC"
+    else:
+        tier = "HIGH_DV_GT_2X_VESC"
+    return {
+        "bound_wide_v_esc_kms": float(v_esc),
+        "bound_wide_dv_over_vesc": ratio,
+        "wide_companion_kinematic_tier": tier,
+    }
+
+
 def evaluate_resolved_bound_wide_companion(
     *,
     host_plx_mas: Any,
@@ -791,7 +823,7 @@ def evaluate_resolved_bound_wide_companion(
     nb_pmdec: Any,
     total_mass_msun: float = 2.5,
 ) -> dict[str, Any]:
-    """Test whether a resolved ``2.0..30.0"`` Gaia DR3 neighbor is a bound wide 4th body."""
+    """Test whether a resolved ``2.0..30.0"`` Gaia DR3 neighbor is a wide companion candidate."""
     hp, hpe = to_finite_float(host_plx_mas), to_finite_float(host_plx_err_mas)
     hpr, hpd = to_finite_float(host_pmra), to_finite_float(host_pmdec)
     sep = to_finite_float(nb_sep_arcsec)
@@ -803,6 +835,8 @@ def evaluate_resolved_bound_wide_companion(
         "wide_proj_sep_au": float("nan"),
         "wide_dv_tan_kms": float("nan"),
         "wide_v_esc_kms": float("nan"),
+        "wide_dv_over_vesc": float("nan"),
+        "wide_companion_kinematic_tier": "NONE",
         "wide_plx_delta_sigma": float("nan"),
     }
     if not all(math.isfinite(v) for v in (hp, hpe, hpr, hpd, sep, np_, npe, npr, npd)):
@@ -815,13 +849,16 @@ def evaluate_resolved_bound_wide_companion(
     s_au = sep * (1000.0 / hp)
     dmu_masyr = math.hypot(hpr - npr, hpd - npd)
     dv_kms = V_TANGENTIAL_CONST * (dmu_masyr / 1000.0) / (hp / 1000.0)
-    v_esc = math.sqrt(2.0 * G_CONST_AU_KMS_MSUN * max(total_mass_msun, 0.5) / max(s_au, 1.0))
+    kin = classify_wide_companion_kinematics(s_au, dv_kms, total_mass_msun=total_mass_msun)
+    v_esc = kin["bound_wide_v_esc_kms"]
     is_bound = bool(dplx_sig <= 3.0 and dv_kms <= max(5.0, 2.0 * v_esc))
     out.update({
         "is_bound_wide_companion": is_bound,
         "wide_proj_sep_au": float(s_au),
         "wide_dv_tan_kms": float(dv_kms),
         "wide_v_esc_kms": float(v_esc),
+        "wide_dv_over_vesc": kin["bound_wide_dv_over_vesc"],
+        "wide_companion_kinematic_tier": kin["wide_companion_kinematic_tier"] if is_bound else "NONE",
         "wide_plx_delta_sigma": float(dplx_sig),
     })
     return out
@@ -1316,9 +1353,138 @@ def analyze_ztf_multiple_curve(
                                         out["ztf_eclipse_class"] = "ECLIPSING_OUTER_ORBIT_MATCH"
                                     else:
                                         out["ztf_eclipse_class"] = "ECLIPSING_EXTRA_PERIOD_QUADRUPLE_OR_BLEND"
+                                    ref = refine_ztf_eclipse_full_band(df_lc, pb)
+                                    out.update(ref)
                 except Exception:
                     pass
     return out
+
+
+def refine_ztf_eclipse_full_band(
+    df_ztf: pd.DataFrame,
+    p_init_d: Any,
+    *,
+    p_puls_d: Any = float("nan"),
+) -> dict[str, Any]:
+    """Refine a BLS eclipse on the FULL unsubsampled dominant band and check other ZTF bands."""
+    res: dict[str, Any] = {
+        "ztf_refined_period_d": float("nan"),
+        "ztf_full_band_depth_mag": float("nan"),
+        "ztf_full_band_n_in": 0,
+        "ztf_full_band_n_nights": 0,
+        "ztf_other_band_depth_mag": float("nan"),
+        "ztf_other_band_n_in": 0,
+        "ztf_multiband_confirmed_eclipse": False,
+        "ztf_eclipse_vetting_note": "INSUFFICIENT_DATA",
+    }
+    p0 = to_finite_float(p_init_d)
+    if df_ztf is None or len(df_ztf) < 20 or not (math.isfinite(p0) and p0 > 0.25):
+        return res
+    pp = to_finite_float(p_puls_d)
+    is_puls_alias = bool(
+        math.isfinite(pp) and pp > 0.0
+        and any(abs((1.0 / p0) - ((1.0 / pp) + sgn * 1.0027379)) < 0.005 for sgn in (-1.0, 1.0))
+    )
+    band_counts = df_ztf["band"].astype(str).value_counts()
+    dom_band = "zr" if band_counts.get("zr", 0) >= band_counts.get("zg", 0) else "zg"
+    if band_counts.get(dom_band, 0) < 20:
+        return res
+
+    # Align per-OID across all ZTF bands using audited gaia_vetting helper.
+    df_prep = pd.DataFrame({
+        "mjd": df_ztf["bjd_tdb"].to_numpy(dtype=np.float64),
+        "mag": df_ztf["mag"].to_numpy(dtype=np.float64),
+        "magerr": df_ztf["magerr"].to_numpy(dtype=np.float64),
+        "catflags": 0,
+        "filtercode": df_ztf["band"].astype(str).to_numpy(),
+        "oid": df_ztf["oid"].astype(str).to_numpy(),
+    })
+    df_al, _ = align_ztf_per_oid(df_prep, min_oid_epochs=3, bands=("zg", "zr", "zi"))
+    if len(df_al) < 20:
+        return res
+    aligned: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
+    for b in ("zr", "zg", "zi"):
+        sub = df_al.loc[df_al["filtercode"] == b]
+        if len(sub) < 4:
+            continue
+        t_b = sub["mjd"].to_numpy(dtype=np.float64)
+        y_b = sub["y_rel"].to_numpy(dtype=np.float64)
+        d_b = sub["magerr"].to_numpy(dtype=np.float64)
+        ok = np.isfinite(t_b) & np.isfinite(y_b) & np.isfinite(d_b) & (d_b > 0.0)
+        if np.sum(ok) >= 4:
+            aligned[b] = (t_b[ok], y_b[ok], d_b[ok])
+    if dom_band not in aligned:
+        return res
+
+    tb, yb, db = aligned[dom_band]
+    med_dy = max(float(np.median(db)), 0.01)
+    f0 = 1.0 / p0
+    f_lo = max(1.0 / max(1.5 * p0, 0.5), f0 - 0.004)
+    f_hi = min(1.0 / 0.25, f0 + 0.004)
+    if f_hi <= f_lo * 1.00001:
+        return res
+    p_grid = 1.0 / np.linspace(f_lo, f_hi, 1200)
+    d_lo = float(np.clip(0.01 * p0, 0.02, 0.08))
+    d_hi = float(np.clip(0.10 * p0, 0.08, 0.30))
+    durs = np.unique(np.round(np.linspace(d_lo, max(d_hi, d_lo + 0.01), 6), 4))
+    durs = durs[durs < 0.25 * p0]
+    if len(durs) == 0:
+        durs = np.array([min(0.08, 0.12 * p0)])
+    # BoxLeastSquares detects downward dips; negate relative magnitudes so +mag dimming becomes a dip.
+    bls = BoxLeastSquares(tb, -yb, dy=np.full_like(yb, med_dy))
+    pw = bls.power(p_grid, durs)
+    idx = int(np.argmax(pw.power))
+    p_ref = float(pw.period[idx])
+    t0_ref = float(pw.transit_time[idx])
+    dur_ref = float(pw.duration[idx])
+
+    def _window_stats(t_arr: np.ndarray, y_arr: np.ndarray) -> tuple[float, int, int]:
+        ph = ((t_arr - t0_ref + 0.5 * p_ref) % p_ref) / p_ref - 0.5
+        in_b = np.abs(ph * p_ref) <= 0.5 * dur_ref
+        out_b = ~in_b
+        nin = int(np.sum(in_b))
+        if nin < 2 or int(np.sum(out_b)) < 2:
+            return float("nan"), nin, 0
+        dep = float(np.median(y_arr[in_b]) - np.median(y_arr[out_b]))
+        nn = int(len(np.unique(np.floor(t_arr[in_b] - 0.5).astype(np.int64))))
+        return dep, nin, nn
+
+    dep_dom, nin_dom, nn_dom = _window_stats(tb, yb)
+    best_other_dep = float("nan")
+    best_other_nin = 0
+    for b_o in ("zg", "zr", "zi"):
+        if b_o == dom_band or b_o not in aligned:
+            continue
+        dep_o, nin_o, _ = _window_stats(aligned[b_o][0], aligned[b_o][1])
+        if nin_o >= 3 and math.isfinite(dep_o) and (not math.isfinite(best_other_dep) or dep_o > best_other_dep):
+            best_other_dep = dep_o
+            best_other_nin = nin_o
+
+    confirmed = bool(
+        (not is_puls_alias)
+        and math.isfinite(dep_dom) and dep_dom >= 0.12 and nn_dom >= 3
+        and math.isfinite(best_other_dep) and best_other_dep >= 0.10 and best_other_nin >= 3
+    )
+    if is_puls_alias:
+        note = "PULSATION_DIURNAL_ALIAS"
+    elif confirmed:
+        note = "CONFIRMED_MULTIBAND_ECLIPSE"
+    elif math.isfinite(dep_dom) and dep_dom >= 0.12 and nn_dom >= 3 and (not math.isfinite(best_other_dep) or best_other_dep < 0.05):
+        note = f"SINGLE_BAND_{dom_band.upper()}_ONLY"
+    else:
+        note = "WEAK_OR_UNCONFIRMED_IN_FULL_BAND"
+
+    res.update({
+        "ztf_refined_period_d": p_ref,
+        "ztf_full_band_depth_mag": dep_dom,
+        "ztf_full_band_n_in": nin_dom,
+        "ztf_full_band_n_nights": nn_dom,
+        "ztf_other_band_depth_mag": best_other_dep,
+        "ztf_other_band_n_in": best_other_nin,
+        "ztf_multiband_confirmed_eclipse": confirmed,
+        "ztf_eclipse_vetting_note": note,
+    })
+    return res
 
 
 def classify_dr4_multiple_system(row: dict[str, Any]) -> dict[str, Any]:

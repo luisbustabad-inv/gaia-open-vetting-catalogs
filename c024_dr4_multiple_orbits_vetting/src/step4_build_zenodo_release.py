@@ -60,6 +60,7 @@ def main() -> None:
         "src/upload_to_zenodo.py",
         "src/run_c024_pipeline.py",
         "tests/test_dr4_multi_math.py",
+        "tests/test_selection.py",
     ]
     manifest_lines = []
     entries: list[tuple[str, bytes]] = []

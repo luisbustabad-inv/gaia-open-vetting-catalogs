@@ -6,9 +6,9 @@
   "license_code": "MIT",
   "license_data": "CC-BY-4.0",
   "total_catalogs": 24,
-  "catalog_unit_tests": 554,
+  "catalog_unit_tests": 560,
   "library_unit_tests": 74,
-  "total_unit_tests": 628,
+  "total_unit_tests": 634,
   "unique_audited_stars": 240002,
   "star_catalog_audits": 244952,
   "traps_documented": 24,
@@ -332,10 +332,10 @@
       "version": "1.0",
       "sample_size": 17667,
       "solution_rows": 17999,
-      "status": "ready_for_external_audit",
+      "status": "audited_ready_for_zenodo",
       "zenodo_doi": null,
       "zenodo_concept_doi": null,
-      "unit_tests": 39,
+      "unit_tests": 45,
       "readme_path": "c024_dr4_multiple_orbits_vetting/README.md"
     }
   ]

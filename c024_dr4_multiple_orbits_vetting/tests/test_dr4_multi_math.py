@@ -30,6 +30,7 @@ from dr4_multi_math import (
     analyze_ztf_multiple_curve,
     check_period_commensurability,
     classify_dr4_multiple_system,
+    classify_wide_companion_kinematics,
     compute_mutual_inclination_branches,
     evaluate_mardling_aarseth_stability,
     evaluate_resolved_bound_wide_companion,
@@ -38,6 +39,7 @@ from dr4_multi_math import (
     harmonize_multiple_orbit_row,
     is_holl23_spurious_astrometric_scanangle,
     mardling_aarseth_p_ratio_crit,
+    refine_ztf_eclipse_full_band,
     thiele_innes_to_campbell,
 )
 
@@ -595,3 +597,54 @@ def test_short_period_dsct_pulsator_guard_keeps_long_period_triples():
     v_short = classify_dr4_multiple_system(h_short)
     assert v_short["final_bucket"] == BUCKET_PULSATOR_OR_VARIABILITY
     assert "VSX_INDEP_PULSATOR(DSCT)" in v_short["veto_reasons"]
+
+
+def test_wide_companion_kinematic_tiers():
+    k_ok = classify_wide_companion_kinematics(1000.0, 1.0, total_mass_msun=2.5)
+    assert k_ok["wide_companion_kinematic_tier"] == "STRICT_LE_1X_VESC"
+    assert k_ok["bound_wide_dv_over_vesc"] < 1.0
+
+    k_mod = classify_wide_companion_kinematics(5000.0, 1.2, total_mass_msun=2.5)
+    assert k_mod["wide_companion_kinematic_tier"] == "MODERATE_1X_TO_2X_VESC"
+
+    # 2211361841901582336-like extreme: 12,664 AU, 4.324 km/s -> v_esc ~ 0.592 -> 7.31x
+    k_hi = classify_wide_companion_kinematics(12664.0, 4.324, total_mass_msun=2.5)
+    assert k_hi["wide_companion_kinematic_tier"] == "HIGH_DV_GT_2X_VESC"
+    assert k_hi["bound_wide_dv_over_vesc"] > 7.0
+
+
+def test_refine_ztf_eclipse_full_band_multiband_vs_single_band_and_alias():
+    rng = np.random.default_rng(17)
+    p_true = 7.309
+    t_r = np.sort(np.concatenate([rng.uniform(2458200.0, 2459600.0, 320), 2458204.3 + p_true * np.arange(1, 9)]))
+    t_g = np.sort(np.concatenate([rng.uniform(2458200.0, 2459600.0, 160), 2458204.3 + p_true * np.arange(10, 16)]))
+    ph_r = ((t_r - 2458204.3 + 0.5 * p_true) % p_true) / p_true - 0.5
+    ph_g = ((t_g - 2458204.3 + 0.5 * p_true) % p_true) / p_true - 0.5
+    in_r = np.abs(ph_r * p_true) <= 0.045
+    in_g = np.abs(ph_g * p_true) <= 0.045
+    df_mb = pd.DataFrame({
+        "band": ["zr"] * len(t_r) + ["zg"] * len(t_g),
+        "oid": ["1"] * len(t_r) + ["2"] * len(t_g),
+        "bjd_tdb": np.concatenate([t_r, t_g]),
+        "mag": np.concatenate([
+            15.0 + np.where(in_r, 0.24, 0.0) + rng.normal(0.0, 0.015, len(t_r)),
+            15.5 + np.where(in_g, 0.23, 0.0) + rng.normal(0.0, 0.015, len(t_g)),
+        ]),
+        "magerr": np.full(len(t_r) + len(t_g), 0.015),
+    })
+    mb = refine_ztf_eclipse_full_band(df_mb, 7.3117)
+    assert mb["ztf_multiband_confirmed_eclipse"] is True
+    assert mb["ztf_eclipse_vetting_note"] == "CONFIRMED_MULTIBAND_ECLIPSE"
+    assert abs(mb["ztf_refined_period_d"] - p_true) < 0.01
+
+    # Single-band zr-only artifact -> NOT confirmed in zg
+    df_sb = df_mb.copy()
+    df_sb.loc[df_sb["band"] == "zg", "mag"] = 15.5 + rng.normal(0.0, 0.015, len(t_g))
+    sb = refine_ztf_eclipse_full_band(df_sb, 7.3117)
+    assert sb["ztf_multiband_confirmed_eclipse"] is False
+    assert sb["ztf_eclipse_vetting_note"] == "SINGLE_BAND_ZR_ONLY"
+
+    # Pulsation diurnal beat alias: 1/3.313177 + 1.0027379 = 1.30456 -> P = 0.76654 d
+    al = refine_ztf_eclipse_full_band(df_mb, 0.7665, p_puls_d=3.313177)
+    assert al["ztf_multiband_confirmed_eclipse"] is False
+    assert al["ztf_eclipse_vetting_note"] == "PULSATION_DIURNAL_ALIAS"

@@ -372,13 +372,13 @@ Large public and machine-learning astronomy catalogs maximize recall at the expe
   5. **Trap #24E (Boundary pinning & Holl+23):** **`36`** rows pin at `50,000 d` / `1.0 d` / `e ≥ 0.99`, and **`158`** fail Holl+23 scan-angle screening.
   6. **Trap #24F (2-branch astrometric mutual inclination):** Pure astrometry carries the `ΔΩ ↔ ΔΩ + 180°` node ambiguity; unambiguous Kozai-Lidov requires **both** branches inside `[39.2315°, 140.7685°]` (**`111`** unambiguous / **`340`** branch-dependent among `1,231` clean B1 unique triples).
   7. **Trap #24G (Stellar MA01 applied to substellar multi-planet pairs):** Applying stellar-triple Mardling & Aarseth (2001, `q_out = 0.5` + 2:1 alias veto) to circumprimary 2-planet systems (`81/88` `OrbitalAlternativeMultipleExtRvConstrained` rows with `m2, m3 < 0.08 M☉`) falsely rejects confirmed multi-planet icons (`ups And`, `47 UMa`, `GJ 876`, `HD 82943`) as unstable impostors. Using **Gladman (1993) Mutual Hill separation** (`Δ_Hill ≥ 2√3` + apastron–periastron clearance `≥ 1.0`) cleanly separates Hill-stable pairs (`55 Cnc`, `14 Her`, `Kepler-48`, `47 UMa`, `ups And`, `HD 154857` → **B1**), resonant/compact pairs needing N-body (`GJ 876` → **B3**), and stellar/brown-dwarf triples kept under MA01 (`BD+20 2457` `113.8 M_Jup` → **B5**).
-- **Recipe:** Implemented in [`dr4_multi_math.py`](c024_dr4_multiple_orbits_vetting/src/dr4_multi_math.py) with `39` offline unit tests in [`test_dr4_multi_math.py`](c024_dr4_multiple_orbits_vetting/tests/test_dr4_multi_math.py).
+- **Recipe:** Implemented in [`dr4_multi_math.py`](c024_dr4_multiple_orbits_vetting/src/dr4_multi_math.py) and [`step2_classify_and_vet.py`](c024_dr4_multiple_orbits_vetting/src/step2_classify_and_vet.py) with `45` offline unit tests (`41` in [`test_dr4_multi_math.py`](c024_dr4_multiple_orbits_vetting/tests/test_dr4_multi_math.py) + `4` in [`test_selection.py`](c024_dr4_multiple_orbits_vetting/tests/test_selection.py)).
 
 ---
 
 ## Reproducing the Tests
 
-Every mathematical gate above is covered by **628 offline unit tests** (`74` in [`gaia_vetting/`](gaia_vetting/) + `554` across all 24 catalogs):
+Every mathematical gate above is covered by **634 offline unit tests** (`74` in [`gaia_vetting/`](gaia_vetting/) + `560` across all 24 catalogs):
 
 ```bash
 pip install pytest numpy scipy pandas astropy requests
