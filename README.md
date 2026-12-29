@@ -138,7 +138,7 @@ python -m venv .venv
 # Linux/macOS: source .venv/bin/activate
 # Windows PowerShell: .venv\Scripts\Activate.ps1
 
-pip install pytest numpy scipy pandas astropy
+pip install pytest numpy scipy pandas astropy requests
 pytest -q
 ```
 
