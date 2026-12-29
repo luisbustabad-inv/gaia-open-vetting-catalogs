@@ -74,7 +74,8 @@ def main() -> None:
         manifest_lines.append(f"{_sha256_bytes(data)}  {arcname}")
 
     manifest_txt = "\n".join(manifest_lines) + "\n"
-    MANIFEST_PATH.write_text(manifest_txt, encoding="utf-8")
+    with MANIFEST_PATH.open("w", encoding="utf-8", newline="\n") as fh:
+        fh.write(manifest_txt)
 
     with zipfile.ZipFile(ZIP_PATH, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for arcname, data in entries:
@@ -113,7 +114,8 @@ def main() -> None:
             ],
         }
     }
-    META_PATH.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+    with META_PATH.open("w", encoding="utf-8", newline="\n") as fh:
+        fh.write(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
 
     # Run gaia_vetting forensic self-audit (must report 0 errors!).
     rep = audit_catalog_dir(C23_ROOT)

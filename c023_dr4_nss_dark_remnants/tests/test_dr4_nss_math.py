@@ -510,3 +510,73 @@ def test_sb1_high_roche_flat_ztf_missing_ellipsoidal_routed_to_bucket3() -> None
     ))
     assert v["final_bucket"] == BUCKET_GLARE_OR_QUALITY_NEEDING_SPECTRA
     assert "SB1_MISSING_TIDAL_ELLIPSOIDAL_IN_ZTF" in v["veto_reasons"]
+
+
+def test_orbital_m1_missing_provenance_needs_review() -> None:
+    r = _base_clean_row(
+        combination_method="ORBITAL_M1",
+        matched_solution_type="SB1",
+        orbit_period_d=2250.27037,
+        orbit_significance=11.3354,
+        dec=-45.0,
+        ztf_n_pts=0,
+    )
+    v = classify_dr4_nss_candidate(r)
+    assert v["final_bucket"] == BUCKET_GLARE_OR_QUALITY_NEEDING_SPECTRA
+    assert "CHECK_ORBITAL_M1_PROVENANCE" in v["veto_reasons"]
+
+
+def test_orbital_m1_genuine_orbit_retained() -> None:
+    r = _base_clean_row(combination_method="ORBITAL_M1", matched_solution_type="Orbital")
+    assert classify_dr4_nss_candidate(r)["final_bucket"] == BUCKET_CLEAN_ZTF_AND_GLARE_VETTED
+
+
+def test_eligible_without_photometry_has_specific_reason() -> None:
+    r = _base_clean_row(dec=15.0, phot_g_mean_mag=13.0, ztf_n_pts=0)
+    v = classify_dr4_nss_candidate(r)
+    assert v["final_bucket"] == BUCKET_CLEAN_SOUTH_OR_BRIGHT
+    assert v["veto_reasons"] == "CLEAN_ZTF_ELIGIBLE_FEWER_THAN_12_POINTS"
+
+
+def test_cut_boundaries_are_inclusive_only_in_magnitude() -> None:
+    r = _base_clean_row(dec=-28.0, phot_g_mean_mag=12.5, ztf_n_pts=0)
+    assert classify_dr4_nss_candidate(r)["veto_reasons"] == "CLEAN_SOUTH_OR_BRIGHT_NO_UNSAT_ZTF"
+    r.update(dec=-27.99, ztf_n_pts=12)
+    assert classify_dr4_nss_candidate(r)["final_bucket"] == BUCKET_CLEAN_ZTF_AND_GLARE_VETTED
+
+
+def test_zams_floor_unifies_single_and_pair_primary_ref() -> None:
+    # WD host (M_G,0 ~ 12.5, BP-RP ~ 0.1) with m1_lower=0.65: ZAMS floor must pull pair down to same primary ref!
+    g = compute_nss_glare_and_roche_metrics(
+        abs_g_dered=12.5, bp_rp_dered=0.1,
+        m1_msun=0.65, m1_lower_msun=0.65, m2_lower_msun=1.42,
+        period_d=951.4, combination_method="ORBITAL_M1",
+        has_measured_extinction=False,
+    )
+    assert g["f_ratio_eff_pair_ms"] < g["f_ratio_eff_single_ms"]
+
+
+def test_per_band_zams_floor_independent_at_585_and_860() -> None:
+    g = compute_nss_glare_and_roche_metrics(
+        abs_g_dered=4.5, bp_rp_dered=0.75,
+        m1_msun=0.80, m1_lower_msun=0.76, m2_lower_msun=1.60,
+        period_d=422.8, combination_method="ORBITAL_M1",
+        has_measured_extinction=True,
+    )
+    assert math.isfinite(g["f_ratio_single_ms_585nm"])
+    assert math.isfinite(g["f_ratio_single_ms_860nm"])
+    if g["zams_floor_860nm"] < g["f_ratio_single_ms_860nm"] + 1e-9:
+        assert g["f_ratio_single_ms_860nm"] <= g["zams_floor_860nm"] + 1e-9
+
+
+def test_roche_periastron_warning_for_eccentric_sb1() -> None:
+    g = compute_nss_glare_and_roche_metrics(
+        abs_g_dered=2.0, bp_rp_dered=0.9,
+        m1_msun=1.6, m1_lower_msun=1.4, m2_lower_msun=4.8,
+        period_d=3.46, combination_method="SB1_M1",
+        rad_ap_rsun=4.0, teff_ap_k=5000.0,
+        eccentricity=0.667,
+    )
+    assert g["r1_over_rl1_periastron"] > g["r1_over_rl1"]
+    assert g["r1_over_rl1_periastron"] == pytest.approx(g["r1_over_rl1"] / (1.0 - 0.667), rel=1e-5)
+    assert g["roche_periastron_warn"] is True

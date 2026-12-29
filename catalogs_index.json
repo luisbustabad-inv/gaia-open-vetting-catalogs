@@ -318,10 +318,10 @@
       "version": "1.0",
       "sample_size": 52289,
       "solution_rows": 52375,
-      "status": "pending_audit",
+      "status": "audited_ready_for_zenodo",
       "zenodo_doi": null,
       "zenodo_concept_doi": null,
-      "unit_tests": 44,
+      "unit_tests": 51,
       "readme_path": "c023_dr4_nss_dark_remnants/README.md"
     }
   ]

@@ -4,15 +4,15 @@
   "n_orphans_rescued": 24,
   "bucket_counts_rows": {
     "CLEAN_DARK_COMPACT_REMNANT_ZTF_AND_GLARE_VETTED": 552,
-    "CLEAN_DARK_COMPACT_REMNANT_SOUTH_OR_BRIGHT": 436,
-    "GLARE_EXTINCTION_OR_ORBIT_NEEDING_SPECTRA": 2513,
+    "CLEAN_DARK_COMPACT_REMNANT_SOUTH_OR_BRIGHT": 435,
+    "GLARE_EXTINCTION_OR_ORBIT_NEEDING_SPECTRA": 2514,
     "LUMINOUS_COMPANION_EB_OR_TRIPLE_IMPOSTOR": 38144,
     "REFUTED_SPURIOUS_LPV_OR_POOR_ORBIT": 10730
   },
   "bucket_counts_unique_hosts": {
     "CLEAN_DARK_COMPACT_REMNANT_ZTF_AND_GLARE_VETTED": 552,
-    "CLEAN_DARK_COMPACT_REMNANT_SOUTH_OR_BRIGHT": 436,
-    "GLARE_EXTINCTION_OR_ORBIT_NEEDING_SPECTRA": 2513,
+    "CLEAN_DARK_COMPACT_REMNANT_SOUTH_OR_BRIGHT": 435,
+    "GLARE_EXTINCTION_OR_ORBIT_NEEDING_SPECTRA": 2514,
     "LUMINOUS_COMPANION_EB_OR_TRIPLE_IMPOSTOR": 38093,
     "REFUTED_SPURIOUS_LPV_OR_POOR_ORBIT": 10695
   },
@@ -39,7 +39,7 @@
     "VIMO_M2": 18,
     "VIMO_M1": 15
   },
-  "clean_ns_massgap_bh_ge1p4_count": 600,
+  "clean_ns_massgap_bh_ge1p4_count": 599,
   "clean_massive_wd_1p2_1p4_count": 388,
   "cross_catalog_overlaps_unique_hosts": {
     "in_c011": 0,
@@ -52,5 +52,10 @@
   "n_fluxratio_b4_rows": 6096,
   "n_sb1_missing_wobble_rows": 49,
   "n_rvs_deficit_rows": 28,
-  "n_ztf_eclipse_or_triple_rows": 75
+  "n_ztf_eclipse_or_triple_rows": 75,
+  "n_clean_ztf_eligible_lt12": 18,
+  "n_clean_limited_phot_both": 69,
+  "n_clean_with_nss_mass_flag": 221,
+  "n_clean_roche_periastron_warn": 2,
+  "n_orbital_m1_provenance_b3_rows": 4
 }

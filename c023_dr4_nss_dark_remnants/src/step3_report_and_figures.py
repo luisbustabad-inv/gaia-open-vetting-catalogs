@@ -160,23 +160,28 @@ def main() -> None:
 
 ## Summary
 
-- **Input universe:** `{js['n_solution_rows']:,}` solution rows / `{js['n_unique_hosts']:,}` unique `source_id`s from `gaiadr4.nss_masses WHERE m2_lower >= 1.2` (`{js['n_orphans_rescued']:,}` `in_gaia_source = False` orphans rescued via `all_source_astrometry` + `all_source_photometry`).
+- **Input universe:** `{js['n_solution_rows']:,}` solution rows / `{js['n_unique_hosts']:,}` unique `source_id`s from `gaiadr4.nss_masses WHERE m2_lower >= 1.2` (`{js['n_orphans_rescued']:,}` `in_gaia_source = False` orphans rescued via `all_source_astrometry` + `all_source_photometry`). Note: `nss_masses_supp` contains an additional `433` unique hosts with `m2_lower >= 1.2` outside this main-table census.
 - **Survey coverage:** `{js['n_ztf_analyzed_hosts']:,}` unique hosts analyzed with unclipped SNAD ZTF DR light curves (`dec > -28°`, `G >= 12.5`), `{js['n_neowise_vetted_hosts']:,}` unique hosts vetted with 10.5-yr NEOWISE-R IR photometry.
 - **5-Bucket counts (unique hosts):**
-  - `{ALL_BUCKETS[0]}`: **`{bch.get(ALL_BUCKETS[0], 0):,}`**
-  - `{ALL_BUCKETS[1]}`: **`{bch.get(ALL_BUCKETS[1], 0):,}`**
-  - `{ALL_BUCKETS[2]}`: **`{bch.get(ALL_BUCKETS[2], 0):,}`**
-  - `{ALL_BUCKETS[3]}`: **`{bch.get(ALL_BUCKETS[3], 0):,}`**
-  - `{ALL_BUCKETS[4]}`: **`{bch.get(ALL_BUCKETS[4], 0):,}`**
+  - `{ALL_BUCKETS[0]}` (B1, ZTF `>=12` pts + glare-vetted): **`{bch.get(ALL_BUCKETS[0], 0):,}`**
+  - `{ALL_BUCKETS[1]}` (B2, South, bright, or `<12` usable ZTF pts): **`{bch.get(ALL_BUCKETS[1], 0):,}`** (includes `{js.get('n_clean_ztf_eligible_lt12', 0):,}` ZTF-eligible hosts with `<12` usable ZTF points labeled `CLEAN_ZTF_ELIGIBLE_FEWER_THAN_12_POINTS`)
+  - `{ALL_BUCKETS[2]}` (B3, needing spectra / provenance / glare / quality review): **`{bch.get(ALL_BUCKETS[2], 0):,}`**
+  - `{ALL_BUCKETS[3]}` (B4, luminous companion / EB / triple): **`{bch.get(ALL_BUCKETS[3], 0):,}`**
+  - `{ALL_BUCKETS[4]}` (B5, refuted / spurious / LPV / poor orbit): **`{bch.get(ALL_BUCKETS[4], 0):,}`**
 - **Clean target lists:** `{js['clean_ns_massgap_bh_ge1p4_count']:,}` hosts with `m2_lower >= 1.4 Msun`, `{js['clean_massive_wd_1p2_1p4_count']:,}` hosts with `1.2 <= m2_lower < 1.4 Msun`.
+  - `{js.get('n_clean_limited_phot_both', 0):,}` clean targets carry `limited_photometric_coverage_flag = True` (neither `>=12` ZTF points nor `>=6` clean NEOWISE-R visits).
+  - `{js.get('n_clean_with_nss_mass_flag', 0):,}` clean targets carry a non-empty Gaia DR4 `nss_mass_flag` (`S`, `M`, `MA`, `MS`); `m1_ref`, `nss_mass_flag`, and `nss_masses_row_idx` are preserved in the exported CSVs.
 - **DR3+DR4 cross-catalog overlaps (unique hosts):** `c011={ov.get('in_c011', 0):,}`, `c017={ov.get('in_c017', 0):,}`, `c019={ov.get('in_c019', 0):,}`, `c021={ov.get('in_c021', 0):,}`.
 
-## Key Anti-Trap Safeguards Applied
+## Key Anti-Trap Safeguards & Caveats
 
-1. **Significance-aware `fluxratio` posterior test:** Never vetoes on `NaN` (`ORBITAL_M1`), requires `F > 0.05` and `SNR_F >= 3.0` for Bucket 4 (`{js['n_fluxratio_b4_rows']:,}` rows flagged).
-2. **Pure `SB1_M1` missing-wobble check:** `{js['n_sb1_missing_wobble_rows']:,}` rows flagged where a dark companion should have triggered a Gaia astrometric orbit.
-3. **Pure `ORBITAL_M1` RVS scatter deficit:** `{js['n_rvs_deficit_rows']:,}` rows flagged via `vari_rad_vel_statistics`.
-4. **ZTF eclipses & hierarchical triples:** `{js['n_ztf_eclipse_or_triple_rows']:,}` rows flagged using Trap #14/#15/#17/#18 checks.
+1. **Significance-aware `fluxratio` posterior test:** Never vetoes on `NaN` (`ORBITAL_M1`: `1,891` rows inside `m2_lower >= 1.2 Msun`, vs. `7,520` without the mass cut, carry `fluxratio = NaN` yet `fluxratio_lower > 0.05`); requires `F > 0.05` and `SNR_F >= 3.0` for Bucket 4 (`{js['n_fluxratio_b4_rows']:,}` rows flagged).
+2. **`ORBITAL_M1` orbit provenance guard (`CHECK_ORBITAL_M1_PROVENANCE`):** Prevents silently pairing an astrometric mass with a sibling `SB1` period (`3553144912618789504` moved `B2 -> B3`, `{js.get('n_orbital_m1_provenance_b3_rows', 0):,}` rows flagged).
+3. **Unified per-band ZAMS(`m1_lower`) glare floor & eccentric periastron Roche:** Single-MS and equal-mass MS+MS pair hypotheses use the exact same primary reference independently at `585 nm` and `860 nm`. Added `r1_over_rl1_periastron = (R1/RL1)/(1-e)` and `roche_periastron_warn` (`{js.get('n_clean_roche_periastron_warn', 0):,}` clean eccentric `SB1_M1` binaries warranting periastron tidal review: `5713970515753010944`, `5614797453151031808`).
+4. **Pure `SB1_M1` caveats & RVS transit selection:** `{js['n_sb1_missing_wobble_rows']:,}` rows flagged for missing astrometric wobble (`P >= 40 d`). Because `m2_lower` assumes `sin i = 1` and short-period `SB1_M1` orbits dominate the `m2_lower >= 3 Msun` subset (`49/68`, median `P = 11.91 d`), independent RV spectroscopy is required. High-eccentricity (`e >= 0.75`) `SB1_M1` fits can also shift by `>20%` when `rv_invalid_reason = 512` outlier-flagged RVS transits are excluded (e.g. `1948527504290088960`).
+5. **Evolution from Color #21 (`c021` -> `c023`):** Of `114` shared `c021` sources, `18` stay in B1/B2, `1` promoted from B3 (`5476577876477650944`), `6` move from B1/B2 to B3 (`Gaia-BH2`/`24`/`25` DR3 neighbor blend, `Gaia-BH4` `GoF=7.9`, `Gaia-BH5` `sig=7.17`, `6907829587034411520` RV deficit), `Gaia-BH15` remains in B3, and all `68` refuted/spurious stay in B5.
+6. **Pure `ORBITAL_M1` RVS scatter deficit:** `{js['n_rvs_deficit_rows']:,}` rows flagged via `vari_rad_vel_statistics`.
+7. **ZTF eclipses & hierarchical triples:** `{js['n_ztf_eclipse_or_triple_rows']:,}` rows flagged using Trap #14/#15/#17/#18 checks.
 
 ## Top 20 Clean Astrometric / Joint Targets (`m2_lower >= 1.4 Msun`)
 
@@ -193,7 +198,8 @@ def main() -> None:
 ![Period vs m2_lower](../figures/fig3_period_vs_m2_lower_landscape.png)
 ![Clean Sub-Classes](../figures/fig4_clean_remnant_mass_subclasses.png)
 """
-    FINAL_MD.write_text(report_txt, encoding="utf-8")
+    with FINAL_MD.open("w", encoding="utf-8", newline="\n") as fh:
+        fh.write(report_txt)
 
     # Canonical standalone README.md (identical to zenodo_release/README.md and ZIP README.md).
     readme_txt = f"""# Gaia DR4 All-Sky Multi-Survey Audit of NSS Dark Remnant Candidates (`m2_lower >= 1.2 Msun`, v1.0)
@@ -205,21 +211,22 @@ Complete all-sky multi-survey vetting of all **`{js['n_solution_rows']:,}`** sol
 
 ## 5-Bucket Classification (Unique Hosts)
 
-| Bucket | Unique Hosts |
-|---|---:|
-| `{ALL_BUCKETS[0]}` | {bch.get(ALL_BUCKETS[0], 0):,} |
-| `{ALL_BUCKETS[1]}` | {bch.get(ALL_BUCKETS[1], 0):,} |
-| `{ALL_BUCKETS[2]}` | {bch.get(ALL_BUCKETS[2], 0):,} |
-| `{ALL_BUCKETS[3]}` | {bch.get(ALL_BUCKETS[3], 0):,} |
-| `{ALL_BUCKETS[4]}` | {bch.get(ALL_BUCKETS[4], 0):,} |
+| Bucket | Unique Hosts | Notes |
+|---|---:|---|
+| `{ALL_BUCKETS[0]}` | {bch.get(ALL_BUCKETS[0], 0):,} | ZTF `>=12` pts + glare-vetted |
+| `{ALL_BUCKETS[1]}` | {bch.get(ALL_BUCKETS[1], 0):,} | South, bright, or `<12` usable ZTF pts (`{js.get('n_clean_ztf_eligible_lt12', 0):,}` eligible w/ `<12` pts) |
+| `{ALL_BUCKETS[2]}` | {bch.get(ALL_BUCKETS[2], 0):,} | Needs spectra / provenance (`CHECK_ORBITAL_M1_PROVENANCE`) / glare / quality review |
+| `{ALL_BUCKETS[3]}` | {bch.get(ALL_BUCKETS[3], 0):,} | Luminous companion / EB / triple |
+| `{ALL_BUCKETS[4]}` | {bch.get(ALL_BUCKETS[4], 0):,} | Refuted / spurious / LPV / poor orbit |
 
-- **Clean Follow-Up Lists:** [`c023_clean_ns_massgap_bh_ge1p4_targets.csv`](data/processed/c023_clean_ns_massgap_bh_ge1p4_targets.csv) (`{js['clean_ns_massgap_bh_ge1p4_count']:,}` hosts) and [`c023_clean_massive_wd_1p2_1p4_targets.csv`](data/processed/c023_clean_massive_wd_1p2_1p4_targets.csv) (`{js['clean_massive_wd_1p2_1p4_count']:,}` hosts).
+- **Clean Follow-Up Lists:** [`c023_clean_ns_massgap_bh_ge1p4_targets.csv`](data/processed/c023_clean_ns_massgap_bh_ge1p4_targets.csv) (`{js['clean_ns_massgap_bh_ge1p4_count']:,}` hosts) and [`c023_clean_massive_wd_1p2_1p4_targets.csv`](data/processed/c023_clean_massive_wd_1p2_1p4_targets.csv) (`{js['clean_massive_wd_1p2_1p4_count']:,}` hosts). Includes `nss_masses_row_idx`, `m1_ref`, `nss_mass_flag`, `r1_over_rl1_periastron`, `roche_periastron_warn`, and `limited_photometric_coverage_flag`.
 - **Compact Unique-Host Ledger (Git-tracked):** [`c023_all_52289_unique_hosts_ledger.csv`](data/processed/c023_all_52289_unique_hosts_ledger.csv) (`{js['n_unique_hosts']:,}` unique hosts).
-- **Full 80-Column Tables (Zenodo Archive):** `color23_dr4_nss_remnants_master.csv` (`{js['n_solution_rows']:,}` solution rows) and `c023_unique_hosts_summary.csv` (`{js['n_unique_hosts']:,}` unique hosts), included inside `gaia_dr4_nss_dark_remnants_v1.0.zip`.
+- **Full Tables (Zenodo Archive):** `color23_dr4_nss_remnants_master.csv` (`{js['n_solution_rows']:,}` solution rows) and `c023_unique_hosts_summary.csv` (`{js['n_unique_hosts']:,}` unique hosts), included inside `gaia_dr4_nss_dark_remnants_v1.0.zip` (all text files normalized to Unix LF line endings for byte-exact cross-platform SHA-256 verification).
 - **Full Report:** [`reports/c023_final_report.md`](reports/c023_final_report.md).
 - **Checksum Manifest:** `MANIFEST_SHA256.txt` inside the release archive.
 """
-    README_MD.write_text(readme_txt, encoding="utf-8")
+    with README_MD.open("w", encoding="utf-8", newline="\n") as fh:
+        fh.write(readme_txt)
     print(f"[Phase 3] Generated 4 PNGs, {FINAL_MD.name}, and {README_MD.name}.", flush=True)
 
 

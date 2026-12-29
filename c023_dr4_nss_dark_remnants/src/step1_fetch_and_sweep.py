@@ -737,6 +737,7 @@ def _stage1_fetch_and_assemble() -> pd.DataFrame:
             has_measured_extinction=px_res["has_measured_extinction"],
             bestar_prob=to_finite_float(apem_r.get("classprob_espels_bestar")),
             ew_espels_halpha=px_res["ew_espels_halpha"],
+            eccentricity=ecc,
         )
         wob_res = evaluate_sb1_missing_wobble(
             combination_method=cm,

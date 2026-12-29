@@ -364,6 +364,7 @@ def compute_nss_glare_and_roche_metrics(
     has_measured_extinction: bool = False,
     bestar_prob: float = float("nan"),
     ew_espels_halpha: float = float("nan"),
+    eccentricity: float = float("nan"),
 ) -> dict[str, Any]:
     """``[HIGH-4]`` Dual-band (585/860 nm) Planck glare test with ZAMS(``m1_lower``) host-flux floor.
 
@@ -432,18 +433,18 @@ def compute_nss_glare_and_roche_metrics(
             rf_m1 = (r_s / r_m1) ** 2
             zams_floor_585 = float(rf_m1 * planck_brightness_ratio(t_s, t_m1, 585.0))
             zams_floor_860 = float(rf_m1 * planck_brightness_ratio(t_s, t_m1, 860.0))
-            # Apply floor when extinction is unmeasured OR inferred host flux falls below ZAMS floor.
-            if (not has_measured_extinction) or (math.isfinite(f_s_585) and zams_floor_585 < f_s_585):
-                if math.isfinite(f_s_585) and zams_floor_585 < f_s_585:
-                    f_s_585 = zams_floor_585
-                    zams_floor_applied = True
-                if math.isfinite(f_s_860) and zams_floor_860 < f_s_860:
-                    f_s_860 = zams_floor_860
-                    zams_floor_applied = True
-                if not math.isfinite(f_s_585):
-                    f_s_585 = zams_floor_585
-                    f_s_860 = zams_floor_860
-                    zams_floor_applied = True
+            rf_p_m1 = 2.0 * ((r_p / r_m1) ** 2)
+            zams_pair_585 = float(rf_p_m1 * planck_brightness_ratio(t_p, t_m1, 585.0))
+            zams_pair_860 = float(rf_p_m1 * planck_brightness_ratio(t_p, t_m1, 860.0))
+            # Apply ZAMS(m1_lower) host-flux floor independently per band and keep single & pair on same primary ref.
+            if (not math.isfinite(f_s_585)) or zams_floor_585 < f_s_585:
+                f_s_585 = zams_floor_585
+                f_p_585 = zams_pair_585
+                zams_floor_applied = True
+            if (not math.isfinite(f_s_860)) or zams_floor_860 < f_s_860:
+                f_s_860 = zams_floor_860
+                f_p_860 = zams_pair_860
+                zams_floor_applied = True
 
     cm = str(combination_method or "").strip().upper()
     is_pure_sb1 = cm == "SB1_M1"
@@ -479,14 +480,20 @@ def compute_nss_glare_and_roche_metrics(
     )
 
     r1_over_rl1 = float("nan")
+    r1_over_rl1_peri = float("nan")
     roche_overfill = False
+    roche_peri_warn = False
     per = to_finite_float(period_d)
+    ecc_v = to_finite_float(eccentricity)
     if all(math.isfinite(v) and v > 0.0 for v in (m1_v, m2l, per, r1_rsun)):
         a_rsun = 4.207 * (((m1_v + m2l) * (per ** 2)) ** (1.0 / 3.0))
         rl = a_rsun * eggleton_roche_lobe_frac(m1_v / m2l)
         if rl > 0.0:
             r1_over_rl1 = float(r1_rsun / rl)
             roche_overfill = bool(r1_over_rl1 > 1.05)
+            if math.isfinite(ecc_v) and 0.0 <= ecc_v < 0.99:
+                r1_over_rl1_peri = float(r1_over_rl1 / max(1.0 - ecc_v, 0.01))
+                roche_peri_warn = bool(r1_over_rl1_peri > 1.05)
 
     return {
         "host_type": host_type,
@@ -508,7 +515,9 @@ def compute_nss_glare_and_roche_metrics(
         "glare_fail_b4": glare_fail_b4,
         "glare_warn_b3": glare_warn_b3,
         "r1_over_rl1": float(r1_over_rl1) if math.isfinite(r1_over_rl1) else float("nan"),
+        "r1_over_rl1_periastron": float(r1_over_rl1_peri) if math.isfinite(r1_over_rl1_peri) else float("nan"),
         "roche_overfill": roche_overfill,
+        "roche_periastron_warn": roche_peri_warn,
     }
 
 
@@ -1152,6 +1161,9 @@ def classify_dr4_nss_candidate(row: dict[str, Any]) -> dict[str, Any]:
         return {"final_bucket": BUCKET_LUMINOUS_COMP_EB_OR_TRIPLE, "sub_class": sub_class, "veto_reasons": ";".join(reasons)}
 
     # ----- Bucket 3: GLARE_EXTINCTION_OR_ORBIT_NEEDING_SPECTRA -----
+    # Do not silently use a sibling SB1 as the orbit of an astrometric mass.
+    if cm == "ORBITAL_M1" and sol_type not in ASTROMETRIC_PRIORITY:
+        reasons.append("CHECK_ORBITAL_M1_PROVENANCE")
     if (not math.isfinite(per)) or per <= 0.0:
         reasons.append("MISSING_KEPLERIAN_PERIOD")
     if not math.isfinite(sig):
@@ -1229,8 +1241,14 @@ def classify_dr4_nss_candidate(row: dict[str, Any]) -> dict[str, Any]:
             "sub_class": sub_class,
             "veto_reasons": "CLEAN_ZTF_AND_GLARE_VETTED",
         }
+    # Keep the existing bucket contract and distinguish missing coverage in the reason.
+    note = "CLEAN_SOUTH_OR_BRIGHT_NO_UNSAT_ZTF"
+    if not (math.isfinite(dec_deg) and math.isfinite(g_mag)):
+        note = "CLEAN_ZTF_ELIGIBILITY_UNKNOWN"
+    elif dec_deg > -28.0 and g_mag >= 12.5:
+        note = "CLEAN_ZTF_ELIGIBLE_FEWER_THAN_12_POINTS"
     return {
         "final_bucket": BUCKET_CLEAN_SOUTH_OR_BRIGHT,
         "sub_class": sub_class,
-        "veto_reasons": "CLEAN_SOUTH_OR_BRIGHT_NO_UNSAT_ZTF",
+        "veto_reasons": note,
     }

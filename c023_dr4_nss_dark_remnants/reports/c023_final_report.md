@@ -4,23 +4,28 @@
 
 ## Summary
 
-- **Input universe:** `52,375` solution rows / `52,289` unique `source_id`s from `gaiadr4.nss_masses WHERE m2_lower >= 1.2` (`24` `in_gaia_source = False` orphans rescued via `all_source_astrometry` + `all_source_photometry`).
+- **Input universe:** `52,375` solution rows / `52,289` unique `source_id`s from `gaiadr4.nss_masses WHERE m2_lower >= 1.2` (`24` `in_gaia_source = False` orphans rescued via `all_source_astrometry` + `all_source_photometry`). Note: `nss_masses_supp` contains an additional `433` unique hosts with `m2_lower >= 1.2` outside this main-table census.
 - **Survey coverage:** `16,860` unique hosts analyzed with unclipped SNAD ZTF DR light curves (`dec > -28°`, `G >= 12.5`), `40,197` unique hosts vetted with 10.5-yr NEOWISE-R IR photometry.
 - **5-Bucket counts (unique hosts):**
-  - `CLEAN_DARK_COMPACT_REMNANT_ZTF_AND_GLARE_VETTED`: **`552`**
-  - `CLEAN_DARK_COMPACT_REMNANT_SOUTH_OR_BRIGHT`: **`436`**
-  - `GLARE_EXTINCTION_OR_ORBIT_NEEDING_SPECTRA`: **`2,513`**
-  - `LUMINOUS_COMPANION_EB_OR_TRIPLE_IMPOSTOR`: **`38,093`**
-  - `REFUTED_SPURIOUS_LPV_OR_POOR_ORBIT`: **`10,695`**
-- **Clean target lists:** `600` hosts with `m2_lower >= 1.4 Msun`, `388` hosts with `1.2 <= m2_lower < 1.4 Msun`.
+  - `CLEAN_DARK_COMPACT_REMNANT_ZTF_AND_GLARE_VETTED` (B1, ZTF `>=12` pts + glare-vetted): **`552`**
+  - `CLEAN_DARK_COMPACT_REMNANT_SOUTH_OR_BRIGHT` (B2, South, bright, or `<12` usable ZTF pts): **`435`** (includes `18` ZTF-eligible hosts with `<12` usable ZTF points labeled `CLEAN_ZTF_ELIGIBLE_FEWER_THAN_12_POINTS`)
+  - `GLARE_EXTINCTION_OR_ORBIT_NEEDING_SPECTRA` (B3, needing spectra / provenance / glare / quality review): **`2,514`**
+  - `LUMINOUS_COMPANION_EB_OR_TRIPLE_IMPOSTOR` (B4, luminous companion / EB / triple): **`38,093`**
+  - `REFUTED_SPURIOUS_LPV_OR_POOR_ORBIT` (B5, refuted / spurious / LPV / poor orbit): **`10,695`**
+- **Clean target lists:** `599` hosts with `m2_lower >= 1.4 Msun`, `388` hosts with `1.2 <= m2_lower < 1.4 Msun`.
+  - `69` clean targets carry `limited_photometric_coverage_flag = True` (neither `>=12` ZTF points nor `>=6` clean NEOWISE-R visits).
+  - `221` clean targets carry a non-empty Gaia DR4 `nss_mass_flag` (`S`, `M`, `MA`, `MS`); `m1_ref`, `nss_mass_flag`, and `nss_masses_row_idx` are preserved in the exported CSVs.
 - **DR3+DR4 cross-catalog overlaps (unique hosts):** `c011=0`, `c017=2,908`, `c019=1`, `c021=114`.
 
-## Key Anti-Trap Safeguards Applied
+## Key Anti-Trap Safeguards & Caveats
 
-1. **Significance-aware `fluxratio` posterior test:** Never vetoes on `NaN` (`ORBITAL_M1`), requires `F > 0.05` and `SNR_F >= 3.0` for Bucket 4 (`6,096` rows flagged).
-2. **Pure `SB1_M1` missing-wobble check:** `49` rows flagged where a dark companion should have triggered a Gaia astrometric orbit.
-3. **Pure `ORBITAL_M1` RVS scatter deficit:** `28` rows flagged via `vari_rad_vel_statistics`.
-4. **ZTF eclipses & hierarchical triples:** `75` rows flagged using Trap #14/#15/#17/#18 checks.
+1. **Significance-aware `fluxratio` posterior test:** Never vetoes on `NaN` (`ORBITAL_M1`: `1,891` rows inside `m2_lower >= 1.2 Msun`, vs. `7,520` without the mass cut, carry `fluxratio = NaN` yet `fluxratio_lower > 0.05`); requires `F > 0.05` and `SNR_F >= 3.0` for Bucket 4 (`6,096` rows flagged).
+2. **`ORBITAL_M1` orbit provenance guard (`CHECK_ORBITAL_M1_PROVENANCE`):** Prevents silently pairing an astrometric mass with a sibling `SB1` period (`3553144912618789504` moved `B2 -> B3`, `4` rows flagged).
+3. **Unified per-band ZAMS(`m1_lower`) glare floor & eccentric periastron Roche:** Single-MS and equal-mass MS+MS pair hypotheses use the exact same primary reference independently at `585 nm` and `860 nm`. Added `r1_over_rl1_periastron = (R1/RL1)/(1-e)` and `roche_periastron_warn` (`2` clean eccentric `SB1_M1` binaries warranting periastron tidal review: `5713970515753010944`, `5614797453151031808`).
+4. **Pure `SB1_M1` caveats & RVS transit selection:** `49` rows flagged for missing astrometric wobble (`P >= 40 d`). Because `m2_lower` assumes `sin i = 1` and short-period `SB1_M1` orbits dominate the `m2_lower >= 3 Msun` subset (`49/68`, median `P = 11.91 d`), independent RV spectroscopy is required. High-eccentricity (`e >= 0.75`) `SB1_M1` fits can also shift by `>20%` when `rv_invalid_reason = 512` outlier-flagged RVS transits are excluded (e.g. `1948527504290088960`).
+5. **Evolution from Color #21 (`c021` -> `c023`):** Of `114` shared `c021` sources, `18` stay in B1/B2, `1` promoted from B3 (`5476577876477650944`), `6` move from B1/B2 to B3 (`Gaia-BH2`/`24`/`25` DR3 neighbor blend, `Gaia-BH4` `GoF=7.9`, `Gaia-BH5` `sig=7.17`, `6907829587034411520` RV deficit), `Gaia-BH15` remains in B3, and all `68` refuted/spurious stay in B5.
+6. **Pure `ORBITAL_M1` RVS scatter deficit:** `28` rows flagged via `vari_rad_vel_statistics`.
+7. **ZTF eclipses & hierarchical triples:** `75` rows flagged using Trap #14/#15/#17/#18 checks.
 
 ## Top 20 Clean Astrometric / Joint Targets (`m2_lower >= 1.4 Msun`)
 
