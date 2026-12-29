@@ -12,7 +12,7 @@
   "unique_audited_stars": 223211,
   "star_catalog_audits": 227285,
   "traps_documented": 22,
-  "notes": "c001-c022 verified published on Zenodo with exact Concept + latest Version DOIs (c001 v1.2, c002-c018 v1.1, c019-c022 v1.0; c021 v1.0: 10.5281/zenodo.25651021, concept 10.5281/zenodo.25651020; c022 v1.0: 10.5281/zenodo.25712229, concept 10.5281/zenodo.25712228); c023 v1.0 (52,375 rows / 52,289 unique hosts in gaiadr4.nss_masses WHERE m2_lower >= 1.2, pending external audit & Zenodo upload; 582 offline unit tests); gaia_vetting v1.1.0 modular offline Python library & vetting-audit CLI (74 library tests, 582 total).",
+  "notes": "c001-c023 verified published on Zenodo with exact Concept + latest Version DOIs (c001 v1.2, c002-c018 v1.1, c019-c023 v1.0; c021 v1.0: 10.5281/zenodo.25651021, concept 10.5281/zenodo.25651020; c022 v1.0: 10.5281/zenodo.25712229, concept 10.5281/zenodo.25712228; c023 v1.0: 10.5281/zenodo.25745976, concept 10.5281/zenodo.25745975); gaia_vetting v1.1.0 modular offline Python library & vetting-audit CLI (74 library tests, 582 total).",
   "catalogs": [
     {
       "color": 1,
@@ -318,9 +318,9 @@
       "version": "1.0",
       "sample_size": 52289,
       "solution_rows": 52375,
-      "status": "audited_ready_for_zenodo",
-      "zenodo_doi": null,
-      "zenodo_concept_doi": null,
+      "status": "published",
+      "zenodo_doi": "10.5281/zenodo.25745976",
+      "zenodo_concept_doi": "10.5281/zenodo.25745975",
       "unit_tests": 51,
       "readme_path": "c023_dr4_nss_dark_remnants/README.md"
     }
