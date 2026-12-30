@@ -33,6 +33,7 @@ for _env_k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NU
 import io
 import json
 import math
+import re
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
@@ -519,8 +520,9 @@ def _stage1_esa_dr4() -> tuple[pd.DataFrame, dict[str, pd.DataFrame]]:
         rp_frames.append(t)
     if rp_frames:
         rp_all = pd.concat(rp_frames, ignore_index=True)
-        rp_all["sep_n"] = pd.to_numeric(rp_all["separation"], errors="coerce").fillna(999.0)
-        rp_best = rp_all.sort_values(["vim_sid", "sep_n"]).drop_duplicates("vim_sid", keep="first")
+        # gaiadr4.nss_resolved_pair.separation is in mas (1,070-3,959 mas), so use 1e9 for missing!
+        rp_all["sep_n"] = pd.to_numeric(rp_all["separation"], errors="coerce").fillna(1e9)
+        rp_best = rp_all.sort_values(["vim_sid", "sep_n", "nss_rp_partner_sid"]).drop_duplicates("vim_sid", keep="first")
         df["in_nss_resolved_pair"] = df["source_id"].isin(set(rp_best["vim_sid"]))
         rp_rm = {
             "nss_rp_role": "nss_rp_role",
@@ -868,6 +870,13 @@ def _stage3_allwise_and_vsx(df_base: pd.DataFrame) -> tuple[pd.DataFrame, pd.Dat
 
     if VSX_CSV.exists() and VSX_CSV.stat().st_size > 100:
         df_vsx = pd.read_csv(VSX_CSV, dtype={"source_id": str}, keep_default_na=False, na_values=SAFE_NA_VALUES)
+        if len(df_vsx) > 0:
+            recls = [
+                classify_vsx_vim(str(nm or ""), str(vt or ""))
+                for nm, vt in zip(df_vsx["vsx_name"].fillna(""), df_vsx["vsx_type"].fillna(""))
+            ]
+            df_vsx["vsx_provenance"] = [p for p, _ in recls]
+            df_vsx["vsx_class_group"] = [g for _, g in recls]
         _log(f"[Stage 3B] Using cached {VSX_CSV.name}: {len(df_vsx):,} matches")
     else:
         _log("[Stage 3B] Fetching NASA HEASARC aavsovsx matches via TAP_UPLOAD (J2000, SAFE_NA_VALUES)...")
@@ -1234,18 +1243,20 @@ def _process_cpu_chunk(chunk_rows: list[dict[str, Any]]) -> list[dict[str, Any]]
         )
         spur = evaluate_spurious_scanangle_vim(
             astro_scanangle_sig35=to_finite_float(r.get("astro_scanangle_sig35")),
+            astro_scanangle_red_chi2=to_finite_float(r.get("astro_scanangle_red_chi2")),
             phot_g_scanangle_sig24=to_finite_float(r.get("phot_g_scanangle_sig24")),
+            phot_g_scanangle_red_chi2=to_finite_float(r.get("phot_g_scanangle_red_chi2")),
             phot_g_corr_ipd=to_finite_float(r.get("phot_g_corr_ipd")),
         )
 
-        # Dereddened CMD estimates
+        # Dereddened CMD estimates (real downloaded columns: ag_esphs -> ag_gspphot -> gaia_source.ag)
         g_mag = to_finite_float(r.get("phot_g_mean_mag"))
         bp_rp = to_finite_float(r.get("bp_rp"))
         ag = to_finite_float(r.get("ag_esphs"))
         if not math.isfinite(ag):
             ag = to_finite_float(r.get("ag_gspphot"))
         if not math.isfinite(ag):
-            ag = to_finite_float(r.get("ag_gspspec"))
+            ag = to_finite_float(r.get("ag"))
         teff_ap = to_finite_float(r.get("teff_esphs"))
         if not math.isfinite(teff_ap):
             teff_ap = to_finite_float(r.get("teff_gspphot"))
@@ -1354,7 +1365,7 @@ def _stage6_cpu_sweep(
     # Ensure exact string IDs stay clean
     for sc in ("matched_dr3_sid", "brightest_halo_sid", "nearest_nb_sid", "closest_blend_sid", "nss_rp_partner_sid", "solution_id"):
         if sc in out.columns:
-            out[sc] = out[sc].fillna("").astype(str).map(lambda x: "" if x in ("nan", "None") else x.replace(".0", ""))
+            out[sc] = out[sc].fillna("").astype(str).map(lambda x: "" if x in ("nan", "None") else re.sub(r"\.0$", "", x))
 
     PROC_DIR.mkdir(parents=True, exist_ok=True)
     out.to_csv(PHASE1_CSV, index=False, encoding="utf-8", lineterminator="\n")

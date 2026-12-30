@@ -6,38 +6,39 @@
   "n_vimf": 2841,
   "n_viml": 934,
   "bucket_counts": {
-    "CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM": 2588,
-    "CLEAN_PULSATOR_OR_LPV_BINARY_VIM": 153,
-    "CLEAN_OTHER_OR_YSO_VARIABLE_VIM": 124,
-    "RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM": 740,
-    "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 170
+    "CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM": 2581,
+    "CLEAN_PULSATOR_OR_LPV_BINARY_VIM": 117,
+    "CLEAN_OTHER_OR_YSO_VARIABLE_VIM": 163,
+    "RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM": 757,
+    "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 157
   },
   "sub_tier_counts": {
-    "TIER_B1_VIMF_ZTF_OR_RVS": 1969,
-    "RESOLVED_OR_BORDERLINE": 740,
+    "TIER_B1_VIMF_ZTF_OR_RVS": 1965,
+    "RESOLVED_OR_BORDERLINE": 757,
     "TIER_B1_VIML_ORBITAL": 530,
-    "REFUTED": 170,
-    "CLEAN_OTHER_YSO": 124,
-    "TIER_B1_VIMF_GAIA_ONLY": 89,
-    "TIER_B2_LPV_SYMBIOTIC": 68,
+    "CLEAN_OTHER_YSO": 163,
+    "REFUTED": 157,
+    "TIER_B1_VIMF_GAIA_ONLY": 86,
     "TIER_B2_RRLYRAE_BINARY": 33,
+    "TIER_B2_LPV_SYMBIOTIC": 32,
     "TIER_B2_CEPHEID_BINARY": 28,
     "TIER_B2_DSCT_OTHER_PULS": 24
   },
-  "n_clean_total": 2865,
-  "n_clean_unlisted_vsx_indep": 295,
+  "n_clean_total": 2861,
+  "n_clean_unlisted_vsx_indep": 294,
   "b5_veto_reason_counts": {
     "BRIGHT_HALO_GLARE": 87,
     "CLOSE_UNBOUND_PSF_BLEND": 40,
     "CLOSE_PA_ALIGNED_OPTICAL_BLEND": 20,
-    "SPURIOUS_SCANANGLE_VIM": 19,
     "UNBOUND_RESOLVED_PAIR": 8,
+    "SPURIOUS_SCANANGLE_VIM": 4,
     "NON_VARIABLE_HOST": 1
   },
   "b4_reason_counts": {
-    "BORDERLINE_VIM_QUALITY": 661,
+    "BORDERLINE_VIM_QUALITY": 670,
     "CLOSE_RESOLVED_PAIR_PSF_WING": 91,
-    "RESOLVED_PHYSICAL_PAIR": 27
+    "RESOLVED_PHYSICAL_PAIR": 89,
+    "CLOSE_AMBIGUOUS_NEIGHBOR_BLEND": 10
   },
   "trap26_stats": {
     "n_in_vari_eb": 3229,
@@ -45,14 +46,16 @@
     "n_non_variable_flag": 1,
     "n_flags_eq_1": 977,
     "n_tuwe_rescaled": 589,
-    "n_spurious_vim": 19,
-    "n_spurious_phot": 18,
-    "n_spurious_astro": 1,
+    "n_spurious_vim": 4,
+    "n_spurious_phot": 0,
+    "n_spurious_astro": 4,
     "n_close_unbound_blend": 69,
     "n_close_pa_aligned_blend": 23,
+    "n_close_ambiguous_blend": 10,
     "n_halo_flagged_raw": 107,
     "n_halo_2p5_raw": 444,
-    "n_halo_rescued_physical_wide": 73,
+    "n_halo_rescued_physical_wide": 20,
+    "n_halo_2p5_comoving_physical": 53,
     "n_in_nss_resolved_pair": 204,
     "n_nss_rp_bound_fixed": 91,
     "n_nss_rp_bound_linear": 70,
@@ -75,7 +78,7 @@
     "n_in_nss_two_body_orbit": 1798,
     "n_in_nss_masses": 147,
     "n_nss_masses_m2lower_ge_1p2": 20,
-    "n_nss_masses_glare_vetoed": 17,
+    "n_nss_masses_glare_vetoed": 18,
     "n_galactic_plane_b_lt_10": 1911,
     "n_galactic_plane_b_lt_5": 1162
   },
@@ -96,19 +99,19 @@
     "n_ztf_visible_ge12p5": 1964,
     "n_ztf_dl_errors": 0,
     "n_ztf_analyzed_ge30": 1878,
-    "n_ztf_var_confirmed": 1876,
+    "n_ztf_var_confirmed": 1875,
     "n_ztf_flat_refutation": 0,
-    "n_ztf_period_matches_gaia": 1589,
+    "n_ztf_period_matches_gaia": 1592,
     "ztf_chromatic_counts_all": {
-      "ACHROMATIC_OR_EQUAL_COLOR": 1614,
-      "HOT_VAR_RED_COMPANION": 114,
-      "RED_VAR_HOT_COMPANION": 114,
+      "ACHROMATIC_OR_EQUAL_COLOR": 1596,
+      "HOT_VAR_RED_COMPANION": 133,
+      "RED_VAR_HOT_COMPANION": 113,
       "NO_DUAL_BAND": 36
     },
     "ztf_chromatic_counts_clean": {
-      "ACHROMATIC_OR_EQUAL_COLOR": 1295,
-      "HOT_VAR_RED_COMPANION": 89,
-      "RED_VAR_HOT_COMPANION": 70,
+      "ACHROMATIC_OR_EQUAL_COLOR": 1280,
+      "HOT_VAR_RED_COMPANION": 99,
+      "RED_VAR_HOT_COMPANION": 73,
       "NO_DUAL_BAND": 23
     },
     "n_allwise_matches": 3535,
@@ -123,16 +126,16 @@
     "matrix_by_group": {
       "CV_SYST_NOVA": {
         "CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM": 0,
-        "CLEAN_PULSATOR_OR_LPV_BINARY_VIM": 1,
-        "CLEAN_OTHER_OR_YSO_VARIABLE_VIM": 0,
+        "CLEAN_PULSATOR_OR_LPV_BINARY_VIM": 0,
+        "CLEAN_OTHER_OR_YSO_VARIABLE_VIM": 1,
         "RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM": 4,
         "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 1
       },
       "EB_EA_EB_EW": {
-        "CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM": 2134,
+        "CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM": 2128,
         "CLEAN_PULSATOR_OR_LPV_BINARY_VIM": 2,
-        "CLEAN_OTHER_OR_YSO_VARIABLE_VIM": 19,
-        "RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM": 443,
+        "CLEAN_OTHER_OR_YSO_VARIABLE_VIM": 6,
+        "RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM": 441,
         "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 72
       },
       "NONE": {
@@ -143,11 +146,11 @@
         "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 1
       },
       "PULS_LPV_MIRA": {
-        "CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM": 10,
-        "CLEAN_PULSATOR_OR_LPV_BINARY_VIM": 19,
-        "CLEAN_OTHER_OR_YSO_VARIABLE_VIM": 6,
-        "RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM": 55,
-        "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 11
+        "CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM": 2,
+        "CLEAN_PULSATOR_OR_LPV_BINARY_VIM": 12,
+        "CLEAN_OTHER_OR_YSO_VARIABLE_VIM": 7,
+        "RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM": 46,
+        "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 3
       },
       "PULS_RRL_CEP_DSCT": {
         "CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM": 21,
@@ -157,22 +160,22 @@
         "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 5
       },
       "VAR_OTHER": {
-        "CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM": 160,
-        "CLEAN_PULSATOR_OR_LPV_BINARY_VIM": 17,
-        "CLEAN_OTHER_OR_YSO_VARIABLE_VIM": 17,
-        "RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM": 48,
-        "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 18
+        "CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM": 168,
+        "CLEAN_PULSATOR_OR_LPV_BINARY_VIM": 13,
+        "CLEAN_OTHER_OR_YSO_VARIABLE_VIM": 23,
+        "RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM": 64,
+        "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 17
       },
       "YSO_ROT_BE": {
-        "CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM": 6,
-        "CLEAN_PULSATOR_OR_LPV_BINARY_VIM": 16,
-        "CLEAN_OTHER_OR_YSO_VARIABLE_VIM": 54,
-        "RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM": 45,
-        "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 7
+        "CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM": 7,
+        "CLEAN_PULSATOR_OR_LPV_BINARY_VIM": 4,
+        "CLEAN_OTHER_OR_YSO_VARIABLE_VIM": 85,
+        "RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM": 55,
+        "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 4
       }
     },
-    "n_vsx_indep_eb": 2670,
-    "n_vsx_indep_eb_in_b1": 2134,
-    "n_vsx_indep_eb_in_clean": 2155
+    "n_vsx_indep_eb": 2649,
+    "n_vsx_indep_eb_in_b1": 2128,
+    "n_vsx_indep_eb_in_clean": 2136
   }
 }

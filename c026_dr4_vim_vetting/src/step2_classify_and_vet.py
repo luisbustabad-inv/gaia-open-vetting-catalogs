@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -34,9 +35,11 @@ from dr4_vim_math import (
     BUCKET_B5_REFUTED,
     SAFE_NA_VALUES,
     classify_c026_vim,
+    classify_vsx_vim,
     dumps_strict_json,
     evaluate_nss_resolved_pair_kinematics,
     is_true_flag,
+    parse_nss_rp_physical_flags,
     sanitize_json,
     to_finite_float,
     validate_gaia_source_ids,
@@ -61,7 +64,9 @@ STR_ID_COLS = (
 
 
 def _clean_id_str(series: pd.Series) -> pd.Series:
-    return series.fillna("").astype(str).str.strip().map(lambda x: "" if x in ("nan", "None") else x.replace(".0", ""))
+    return series.fillna("").astype(str).str.strip().map(
+        lambda x: "" if x in ("nan", "None") else re.sub(r"\.0$", "", x)
+    )
 
 
 def _median_or_none(series: pd.Series) -> float | None:
@@ -125,22 +130,69 @@ def main() -> None:
     df["nss_rp_v_esc_kms"] = [x["nss_rp_v_esc_kms"] for x in rp_kin_rows]
     df["nss_rp_kinematic_status"] = [x["nss_rp_kinematic_status"] for x in rp_kin_rows]
 
+    # 2b. Parse DR4 nss_resolved_pair.physical_flags tuples cleanly and sync resolved physical pair
+    # & ambiguous close <=2.5" neighbor blend flags from cached DR3 halo metrics.
+    rp_parsed_list = [parse_nss_rp_physical_flags(v) for v in df.get("nss_rp_physical_flag", pd.Series([""] * len(df)))]
+    df["nss_rp_physical_bool"] = ["" if p["scalar_bool"] is None else p["scalar_bool"] for p in rp_parsed_list]
+    df["nss_rp_any_param_flag"] = [bool(p["any_flag_true"]) for p in rp_parsed_list]
+
+    in_rp_b = df["in_nss_resolved_pair"].map(is_true_flag)
+    rp_sep_v = pd.to_numeric(df["nss_rp_sep_arcsec"], errors="coerce")
+    rp_bound_close = in_rp_b & df["nss_rp_kinematic_status"].isin(["BOUND_FIXED", "BOUND_LINEAR"]) & (rp_sep_v.isna() | (rp_sep_v <= 2.5))
+    df["resolved_physical_vim_pair_flag"] = df["resolved_physical_vim_pair_flag"].map(is_true_flag) | rp_bound_close
+
+    nb_sep = pd.to_numeric(df.get("nearest_nb_sep_arcsec"), errors="coerce")
+    nb_g = pd.to_numeric(df.get("nearest_nb_g"), errors="coerce")
+    g0_v = pd.to_numeric(df.get("phot_g_mean_mag"), errors="coerce")
+    nb_dg = nb_g - g0_v
+    nb_pad = pd.to_numeric(df.get("nearest_nb_vim_pa_diff_deg"), errors="coerce")
+    nb_comov = df.get("nearest_nb_comoving_physical", pd.Series([False] * len(df))).map(is_true_flag)
+    close_unb_b = df["close_unbound_blend_flag"].map(is_true_flag)
+    close_ambig_prev = df.get("close_ambiguous_blend_flag", pd.Series([False] * len(df))).map(is_true_flag)
+    close_ambig_sync = (
+        (~close_unb_b)
+        & (~nb_comov)
+        & (nb_sep <= 2.5)
+        & (nb_dg <= 4.0)
+        & ((nb_pad <= 25.0) | (nb_dg <= 2.5))
+    )
+    df["close_ambiguous_blend_flag"] = (close_ambig_prev | close_ambig_sync) & (~close_unb_b)
+
+    # 2c. Re-apply post-blind VSX classification regexes (NEVER used in blind classifier)
+    # so cached vsx_matches_c026.csv always reflects clean word-boundary groupings.
+    vsx_names = df.get("vsx_name", pd.Series([""] * len(df))).fillna("").astype(str)
+    vsx_types = df.get("vsx_type", pd.Series([""] * len(df))).fillna("").astype(str)
+    vsx_recls = [
+        classify_vsx_vim(nm, vt) if (nm.strip() or vt.strip()) else ("", "")
+        for nm, vt in zip(vsx_names, vsx_types)
+    ]
+    df["vsx_provenance"] = [p for p, _ in vsx_recls]
+    df["vsx_class_group"] = [g for _, g in vsx_recls]
+
     # 3. Compute VIML short-timescale linear-approximation diagnostic flag (< 1 yr).
     sol_u = df["solution_type"].astype(str).str.upper()
     dvim_snr_s = pd.to_numeric(df["dvim_r_snr"], errors="coerce")
     tau_s = pd.to_numeric(df["viml_timescale_yr"], errors="coerce")
     df["viml_linear_breakdown_flag"] = (sol_u == "VIML") & (dvim_snr_s >= 5.0) & (tau_s < 1.0)
-
-    # 4. Upgrade ztf_var_confirmed for extreme-amplitude aperiodic YSOs & ultra-short HADS.
-    g_hi = (pd.to_numeric(df["ztf_p95_p05_g"], errors="coerce") >= 0.15) & (pd.to_numeric(df["ztf_std_g"], errors="coerce") >= 0.04) & (pd.to_numeric(df["ztf_n_g"], errors="coerce") >= 20)
-    r_hi = (pd.to_numeric(df["ztf_p95_p05_r"], errors="coerce") >= 0.15) & (pd.to_numeric(df["ztf_std_r"], errors="coerce") >= 0.04) & (pd.to_numeric(df["ztf_n_r"], errors="coerce") >= 20)
-    df["ztf_var_confirmed"] = df["ztf_var_confirmed"].map(is_true_flag) | g_hi | r_hi
+    df["ztf_var_confirmed"] = df["ztf_var_confirmed"].map(is_true_flag)
 
     # Strictly blind classification (ZERO VSX leakage).
+    df = df.copy()
     cls_rows = [classify_c026_vim(r) for r in df.to_dict(orient="records")]
-    df["final_bucket"] = [c["final_bucket"] for c in cls_rows]
-    df["sub_tier"] = [c["sub_tier"] for c in cls_rows]
-    df["veto_reasons"] = [c["veto_reasons"] for c in cls_rows]
+    df = pd.concat(
+        [
+            df.drop(columns=[c for c in ("final_bucket", "sub_tier", "veto_reasons", "priority_score") if c in df.columns]),
+            pd.DataFrame(
+                {
+                    "final_bucket": [c["final_bucket"] for c in cls_rows],
+                    "sub_tier": [c["sub_tier"] for c in cls_rows],
+                    "veto_reasons": [c["veto_reasons"] for c in cls_rows],
+                },
+                index=df.index,
+            ),
+        ],
+        axis=1,
+    )
 
     # Convenience priority score for clean targets (higher = stronger candidate).
     vim_snr = pd.to_numeric(df["vim_r_snr"], errors="coerce").fillna(0.0)
@@ -167,7 +219,7 @@ def main() -> None:
         "nss_rp_kinematic_status", "in_nss_masses",
         "in_vari_lpv", "in_vari_cepheid", "in_vari_rrlyrae", "in_vari_yso", "in_qso_candidates",
         "spurious_vim_flag", "halo_reason", "halo_is_physical_wide_companion",
-        "close_unbound_blend_flag", "close_pa_aligned_blend_flag", "nearest_nb_sep_arcsec",
+        "close_unbound_blend_flag", "close_pa_aligned_blend_flag", "close_ambiguous_blend_flag", "nearest_nb_sep_arcsec",
         "nearest_nb_vim_pa_diff_deg", "n_neowise_visits", "neowise_ir_lpv_flag",
         "ztf_analyzed", "ztf_n_total", "ztf_var_confirmed", "ztf_flat_refutation",
         "ztf_amp_g_over_r", "ztf_chromatic_class", "ztf_period_matches_gaia",
@@ -278,9 +330,11 @@ def main() -> None:
             "n_spurious_astro": int(df["spurious_astro_scanangle_flag"].map(is_true_flag).sum()),
             "n_close_unbound_blend": int(df["close_unbound_blend_flag"].map(is_true_flag).sum()),
             "n_close_pa_aligned_blend": int(df["close_pa_aligned_blend_flag"].map(is_true_flag).sum()),
-            "n_halo_flagged_raw": int(df["halo_reason"].fillna("CLEAN_ISOLATED").astype(str).isin(["GAIA_WING_BLEND_6ARC", "BRIGHT_STAR_HALO_GLARE_30ARC"]).sum()),
+            "n_close_ambiguous_blend": int(df["close_ambiguous_blend_flag"].map(is_true_flag).sum()),
+            "n_halo_flagged_raw": int(df["halo_reason"].fillna("CLEAN_ISOLATED").astype(str).isin(["GAIA_WING_BLEND_6ARC", "BRIGHT_STAR_HALO_GLARE_30ARC", "BRIGHT_HALO_10ARCSEC"]).sum()),
             "n_halo_2p5_raw": int((df["halo_reason"].fillna("CLEAN_ISOLATED").astype(str) == "GAIA_NEIGHBOR_BLEND_2P5ARC").sum()),
-            "n_halo_rescued_physical_wide": int(df["halo_is_physical_wide_companion"].map(is_true_flag).sum()),
+            "n_halo_rescued_physical_wide": int((df["halo_reason"].fillna("CLEAN_ISOLATED").astype(str).isin(["GAIA_WING_BLEND_6ARC", "BRIGHT_STAR_HALO_GLARE_30ARC", "BRIGHT_HALO_10ARCSEC"]) & df["halo_is_physical_wide_companion"].map(is_true_flag)).sum()),
+            "n_halo_2p5_comoving_physical": int(((df["halo_reason"].fillna("CLEAN_ISOLATED").astype(str) == "GAIA_NEIGHBOR_BLEND_2P5ARC") & df["halo_is_physical_wide_companion"].map(is_true_flag)).sum()),
             "n_in_nss_resolved_pair": int(len(rp_sub)),
             "n_nss_rp_bound_fixed": int((rp_sub["nss_rp_kinematic_status"] == "BOUND_FIXED").sum()),
             "n_nss_rp_bound_linear": int((rp_sub["nss_rp_kinematic_status"] == "BOUND_LINEAR").sum()),

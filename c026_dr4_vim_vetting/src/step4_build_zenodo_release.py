@@ -110,6 +110,14 @@ def main() -> None:
             ),
             "access_right": "open",
             "license": "cc-by-4.0",
+            "related_identifiers": [
+                {
+                    "identifier": "https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs",
+                    "relation": "isSupplementedBy",
+                    "resource_type": "software",
+                    "scheme": "url",
+                }
+            ],
             "keywords": [
                 "Gaia DR4",
                 "variability-induced movers",

@@ -43,6 +43,7 @@ from gaia_vetting import (
     J2000_EPOCH_YEAR,
     SAFE_NA_VALUES,
     SIDEREAL_FREQ_INV_DAY,
+    SYNODIC_MONTH_D,
     align_ztf_per_oid,
     angular_sep_arcsec,
     bright_side_floored_errors,
@@ -113,11 +114,18 @@ PULS_LPV_CLF_CLASSES: frozenset[str] = frozenset({
 })
 
 # Regexes for independent VSX classification grouping (post-blind ONLY).
-_RE_VSX_EB = re.compile(r"(?<![A-Z])(EA|EB|EW|EP|ELL|ECL|EC|ESD|ED|RS|W\s*UMA|BETA\s*LYR|ALGOL|E\b)", re.I)
-_RE_VSX_LPV = re.compile(r"(?<![A-Z])(M|MIRA|SR|SRA|SRB|SRC|SRD|SRS|LPV|L\b|LB|LC|OSARG|RCB)", re.I)
-_RE_VSX_PULS = re.compile(r"(?<![A-Z])(RR|RRAB|RRC|RRD|CEP|DCEP|DCEPS|CW|CWA|CWB|T2CEP|ACEP|BLHER|RV|DSCT|HADS|SXPHE|BCEP|SPB|GDOR)", re.I)
-_RE_VSX_YSO_ROT = re.compile(r"(?<![A-Z])(YSO|TTS|CTTS|WTTS|INT|INA|INB|IN|ISA|ISB|EXOR|FUOR|ROT|BY|FKCOM|BE|GCAS|HB|UV|ACV|SXARI)", re.I)
-_RE_VSX_CV_SYST = re.compile(r"(?<![A-Z])(CV|UG|UGSU|UGSS|UGZ|DN|N|NA|NB|NC|NL|NR|AM|DQ|ZAND|SYST|V\*)", re.I)
+# Trailing (?![A-Z]) prevents prefix leakage (e.g., M matching MISC); RS CVn spotted
+# rotators and UXOR YSOs belong in YSO_ROT_BE rather than eclipsing binaries / VAR_OTHER.
+_RE_VSX_EB = re.compile(r"(?<![A-Z])(EA|EB|EW|EP|ELL|ECL|EC|ESD|ED|W\s*UMA|BETA\s*LYR|ALGOL|E)(?![A-Z])", re.I)
+_RE_VSX_LPV = re.compile(r"(?<![A-Z])(M|MIRA|SR|SRA|SRB|SRC|SRD|SRS|LPV|L|LB|LC|OSARG|RCB)(?![A-Z])", re.I)
+_RE_VSX_PULS = re.compile(r"(?<![A-Z])(RR|RRAB|RRC|RRD|CEP|DCEP|DCEPS|CW|CWA|CWB|T2CEP|ACEP|BLHER|RV|DSCT|HADS|SXPHE|BCEP|SPB|GDOR)(?![A-Z])", re.I)
+_RE_VSX_YSO_ROT = re.compile(r"(?<![A-Z])(YSO|TTS|CTTS|WTTS|UXOR|INT|INA|INB|INS|INSA|INSB|INST|IN|ISA|ISB|EXOR|FUOR|ROT|RS|BY|FKCOM|BE|GCAS|HB|UV|ACV|SXARI)(?![A-Z])", re.I)
+_RE_VSX_CV_SYST = re.compile(r"(?<![A-Z])(CV|UG|UGSU|UGSS|UGZ|DN|N|NA|NB|NC|NL|NR|AM|DQ|ZAND|SYST|V\*)(?![A-Z])", re.I)
+
+NON_LPV_CLF_CLASSES: frozenset[str] = frozenset({
+    "YSO", "BE|GCAS", "CV", "RS", "SOLARLIKE", "S",
+    "ACV|CP|MCP|ROAM|ROAP|SXARI", "AGN", "WD", "EP",
+})
 
 EIGHT_PI_SQ = 8.0 * (math.pi ** 2)
 
@@ -375,6 +383,37 @@ def _pair_is_comoving_physical(
     return False, False
 
 
+def parse_nss_rp_physical_flags(val: Any) -> dict[str, Any]:
+    """Parse ``gaiadr4.nss_resolved_pair.physical_flags`` (tuple or legacy scalar).
+
+    In Gaia DR4, ``physical_flags`` is a per-parameter boolean array string such as
+    ``"(false, false)"`` or ``"(false, false, true, ...)"`` — NOT a scalar binary
+    physicality indicator. Only true scalar booleans map to ``scalar_bool``.
+    """
+    if val is None or (isinstance(val, float) and math.isnan(val)):
+        return {"is_tuple": False, "n_flags": 0, "any_flag_true": False, "scalar_bool": None}
+    if isinstance(val, (bool, np.bool_)):
+        b = bool(val)
+        return {"is_tuple": False, "n_flags": 1, "any_flag_true": b, "scalar_bool": b}
+    if isinstance(val, (list, tuple)):
+        bools = [is_true_flag(x) for x in val]
+        return {"is_tuple": True, "n_flags": len(bools), "any_flag_true": any(bools), "scalar_bool": None}
+    s = str(val).strip()
+    if not s or s.lower() in ("nan", "none"):
+        return {"is_tuple": False, "n_flags": 0, "any_flag_true": False, "scalar_bool": None}
+    if (s.startswith("(") and s.endswith(")")) or (s.startswith("[") and s.endswith("]")) or ("," in s):
+        inner = s.strip("()[] ")
+        toks = [t.strip().lower() for t in inner.split(",") if t.strip()]
+        bools = [t in ("true", "t", "1", "yes") for t in toks]
+        return {"is_tuple": True, "n_flags": len(bools), "any_flag_true": any(bools), "scalar_bool": None}
+    sl = s.lower()
+    if sl in ("true", "t", "1", "yes"):
+        return {"is_tuple": False, "n_flags": 1, "any_flag_true": True, "scalar_bool": True}
+    if sl in ("false", "f", "0", "no"):
+        return {"is_tuple": False, "n_flags": 1, "any_flag_true": False, "scalar_bool": False}
+    return {"is_tuple": False, "n_flags": 0, "any_flag_true": False, "scalar_bool": None}
+
+
 def evaluate_vim_neighbor_and_halo(
     *,
     target_sid: str,
@@ -391,6 +430,7 @@ def evaluate_vim_neighbor_and_halo(
     neighbors: list[dict[str, Any]],
     in_nss_resolved_pair: bool = False,
     nss_rp_physical_flag: Any = None,
+    nss_rp_kinematic_status: str = "",
     nss_rp_sep_arcsec: float = float("nan"),
     nss_rp_pa_deg: float = float("nan"),
 ) -> dict[str, Any]:
@@ -471,20 +511,22 @@ def evaluate_vim_neighbor_and_halo(
 
     close_unbound_blend = False
     close_pa_aligned_blend = False
+    close_ambiguous_blend = False
     resolved_physical_pair = False
     closest_blend_pa_diff = float("nan")
     closest_blend_sep = float("nan")
     closest_blend_g = float("nan")
     closest_blend_sid = ""
 
-    rp_phys_bool: bool | None
-    if nss_rp_physical_flag is None or (isinstance(nss_rp_physical_flag, float) and math.isnan(nss_rp_physical_flag)) or str(nss_rp_physical_flag).strip() == "":
-        rp_phys_bool = None
-    else:
-        rp_phys_bool = bool(is_true_flag(nss_rp_physical_flag))
+    rp_parsed = parse_nss_rp_physical_flags(nss_rp_physical_flag)
+    rp_phys_bool: bool | None = rp_parsed["scalar_bool"]
+    rp_kin_u = str(nss_rp_kinematic_status or "").strip().upper()
 
     rp_sep = to_finite_float(nss_rp_sep_arcsec)
-    if in_nss_resolved_pair and rp_phys_bool is True and ((not math.isfinite(rp_sep)) or rp_sep <= 3.0):
+    if math.isfinite(rp_sep) and rp_sep > 20.0:
+        rp_sep = rp_sep / 1000.0
+    rp_is_bound_here = (rp_kin_u in ("BOUND_FIXED", "BOUND_LINEAR")) or (rp_phys_bool is True)
+    if in_nss_resolved_pair and rp_is_bound_here and ((not math.isfinite(rp_sep)) or rp_sep <= 2.5):
         resolved_physical_pair = True
 
     for nb in close_3:
@@ -512,6 +554,10 @@ def evaluate_vim_neighbor_and_halo(
                     closest_blend_g = g_nb
                     closest_blend_sid = nb["source_id"]
                     closest_blend_pa_diff = pad
+            elif sep <= 2.5 and dg <= 4.0 and ((math.isfinite(pad) and pad <= 25.0) or dg <= 2.5):
+                # Ambiguous-kinematics neighbor within Gaia's 2.5" VIM sensitivity window
+                # that is either PA-aligned with the VIM vector or bright (DeltaG <= 2.5).
+                close_ambiguous_blend = True
 
     vim_rp_pa_diff = pa_diff_mod180_deg(vpa, to_finite_float(nss_rp_pa_deg)) if in_nss_resolved_pair else float("nan")
 
@@ -531,6 +577,7 @@ def evaluate_vim_neighbor_and_halo(
         "brightest_halo_g": brightest_halo_g,
         "close_unbound_blend_flag": close_unbound_blend,
         "close_pa_aligned_blend_flag": close_pa_aligned_blend,
+        "close_ambiguous_blend_flag": bool(close_ambiguous_blend and (not close_unbound_blend)),
         "closest_blend_sid": closest_blend_sid,
         "closest_blend_sep_arcsec": closest_blend_sep,
         "closest_blend_g": closest_blend_g,
@@ -538,25 +585,43 @@ def evaluate_vim_neighbor_and_halo(
         "resolved_physical_vim_pair_flag": resolved_physical_pair,
         "vim_rp_pa_diff_deg": vim_rp_pa_diff,
         "nss_rp_physical_bool": "" if rp_phys_bool is None else rp_phys_bool,
+        "nss_rp_any_param_flag": bool(rp_parsed["any_flag_true"]),
     }
 
 
 def evaluate_spurious_scanangle_vim(
     *,
     astro_scanangle_sig35: float = float("nan"),
+    astro_scanangle_red_chi2: float = float("nan"),
     phot_g_scanangle_sig24: float = float("nan"),
+    phot_g_scanangle_red_chi2: float = float("nan"),
     phot_g_corr_ipd: float = float("nan"),
 ) -> dict[str, Any]:
-    """Flag scan-angle correlated photometric/astrometric artefacts in VIM solutions."""
+    """Flag scan-angle correlated photometric/astrometric artefacts in VIM solutions.
+
+    Applies the Holl et al. (2023) / Trap #22 reduced-chi2 guard (``red_chi2 <= 25``)
+    so genuine high-amplitude variables (Miras, YSOs, T Tauri stars) with large
+    ``phot_g_scanangle_red_chi2`` (~700-74,000) are never falsely refuted as scan-angle
+    artefacts, while true low-chi2 astrometric scan-angle harmonics (``sig35 >= 8``
+    and ``astro_red_chi2 <= 25``) are cleanly caught.
+    """
     asig = to_finite_float(astro_scanangle_sig35)
+    archi2 = to_finite_float(astro_scanangle_red_chi2)
     psig = to_finite_float(phot_g_scanangle_sig24)
+    prchi2 = to_finite_float(phot_g_scanangle_red_chi2)
     pcorr = to_finite_float(phot_g_corr_ipd)
+
+    phot_rchi2_ok = (not math.isfinite(prchi2)) or (prchi2 <= 25.0)
+    astro_rchi2_ok = (not math.isfinite(archi2)) or (archi2 <= 25.0)
+
     phot_flag = bool(
-        (math.isfinite(psig) and psig >= 10.0)
-        or (math.isfinite(psig) and psig >= 6.0 and math.isfinite(pcorr) and abs(pcorr) >= 0.45)
+        phot_rchi2_ok and (
+            (math.isfinite(psig) and psig >= 10.0)
+            or (math.isfinite(psig) and psig >= 6.0 and math.isfinite(pcorr) and abs(pcorr) >= 0.45)
+        )
     )
     astro_flag = bool(
-        math.isfinite(asig) and asig >= 10.0 and math.isfinite(psig) and psig >= 4.0
+        astro_rchi2_ok and math.isfinite(asig) and asig >= 8.0
     )
     return {
         "spurious_phot_scanangle_flag": phot_flag,
@@ -618,7 +683,8 @@ def evaluate_nss_masses_glare_overlap(
         else:
             vs = [v for v in (f_s_585, f_s_860) if math.isfinite(v)]
             eff_s = max(vs) if vs else float("nan")
-        if math.isfinite(eff_s) and eff_s < 0.50:
+        # Require F2/F1 >= 1.0 to rule out a luminous MS star (consistent with c021/c023).
+        if math.isfinite(eff_s) and eff_s < 1.0:
             glare_fail = True
         if math.isfinite(fr) and math.isfinite(fr_lo) and fr_lo > 0.15 and (fr / max(abs(fr - fr_lo), 1e-4)) >= 3.0:
             glare_fail = True
@@ -683,6 +749,40 @@ def load_ztf_curve_any(path: Path) -> pd.DataFrame | None:
             return None
         return pd.DataFrame(rows)
     return None
+
+
+def _fast_alias_mask_sorted(freq: np.ndarray, *, tol: float = 0.025) -> np.ndarray:
+    """Bit-for-bit equivalent of ``is_lunar_or_diurnal_alias(freq)`` in O(log N) via ``searchsorted``."""
+    f = np.asarray(freq, dtype=np.float64)
+    bad = np.zeros(len(f), dtype=bool)
+    if len(f) == 0:
+        return bad
+    f_syn = 1.0 / SYNODIC_MONTH_D
+    mults = (
+        1.0 / 6.0, 0.2, 0.25, 1.0 / 3.0, 0.5, 2.0 / 3.0, 1.0,
+        4.0 / 3.0, 1.5, 5.0 / 3.0, 2.0, 2.5, 3.0, 10.0 / 3.0,
+        4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0,
+    )
+    intervals: list[tuple[float, float]] = []
+    for k in mults:
+        hw = min(tol, 0.008) if k >= 4.0 else (min(tol, 0.015) if k < 1.0 else tol)
+        intervals.append((k - hw, k + hw))
+        ks = k * SIDEREAL_FREQ_INV_DAY
+        intervals.append((ks - hw, ks + hw))
+    for k in range(1, 11):
+        for m in (1, 2):
+            for base in (float(k), k * SIDEREAL_FREQ_INV_DAY):
+                intervals.append((base - m * f_syn - 0.008, base - m * f_syn + 0.008))
+                intervals.append((base + m * f_syn - 0.008, base + m * f_syn + 0.008))
+    for m in (3, 4):
+        intervals.append((1.0 - m * f_syn - 0.008, 1.0 - m * f_syn + 0.008))
+        intervals.append((SIDEREAL_FREQ_INV_DAY - m * f_syn - 0.008, SIDEREAL_FREQ_INV_DAY - m * f_syn + 0.008))
+    for lo, hi in intervals:
+        i0 = int(np.searchsorted(f, lo, side="left"))
+        i1 = int(np.searchsorted(f, hi, side="right"))
+        if i1 > i0:
+            bad[i0:i1] = True
+    return bad
 
 
 def _fit_sin_amp(t: np.ndarray, y: np.ndarray, dy: np.ndarray, period_d: float) -> float:
@@ -797,15 +897,24 @@ def analyze_ztf_vim_lightcurve(
             continue
         sub_al, _ = align_ztf_per_oid(sub)
         t = sub_al["bjd_tdb"].to_numpy(dtype=np.float64)
-        y = sub_al["mag_aligned"].to_numpy(dtype=np.float64) if "mag_aligned" in sub_al.columns else sub_al["mag"].to_numpy(dtype=np.float64)
+        # align_ztf_per_oid() returns per-OID zero-centered column "y_rel" (Trap #3).
+        if "y_rel" in sub_al.columns:
+            y_rel_raw = sub_al["y_rel"].to_numpy(dtype=np.float64)
+        elif "mag_aligned" in sub_al.columns:
+            y_tmp = sub_al["mag_aligned"].to_numpy(dtype=np.float64)
+            y_rel_raw = y_tmp - float(np.nanmedian(y_tmp))
+        else:
+            y_tmp = sub_al["mag"].to_numpy(dtype=np.float64)
+            y_rel_raw = y_tmp - float(np.nanmedian(y_tmp))
         dy_raw = sub_al["magerr"].to_numpy(dtype=np.float64)
-        ok = np.isfinite(t) & np.isfinite(y) & np.isfinite(dy_raw)
-        t, y, dy_raw = t[ok], y[ok], dy_raw[ok]
+        ok = np.isfinite(t) & np.isfinite(y_rel_raw) & np.isfinite(dy_raw)
+        t, y_rel_raw, dy_raw = t[ok], y_rel_raw[ok], dy_raw[ok]
         if len(t) < 10:
             continue
-        dy = bright_side_floored_errors(y, dy_raw)
-        med = float(np.median(y))
-        y_rel = y - med
+        med = float(np.median(y_rel_raw))
+        y_rel = y_rel_raw - med
+        # Apply Trap #1 bright-side error flooring on zero-centered y_rel (< 0 = bright side).
+        dy = bright_side_floored_errors(y_rel, dy_raw)
         sd = float(np.std(y_rel))
         iqr = float(np.percentile(y_rel, 75) - np.percentile(y_rel, 25))
         p95_05 = float(np.percentile(y_rel, 95) - np.percentile(y_rel, 5))
@@ -816,6 +925,9 @@ def analyze_ztf_vim_lightcurve(
         n_out_nights = int(len(np.unique(np.floor(out_t - 0.5)))) if len(out_t) > 0 else 0
 
         # Lomb-Scargle over 0.03–500 d (covers HADS/SX Phe down to 43 min up to Miras).
+        # Preserve raw peaks already independently confirmed by space-based Gaia DR4
+        # (Gaia at L2 has zero diurnal/lunar aliases, e.g., real W UMa binaries at P ~ 0.333 or 0.50 d);
+        # otherwise mask diurnal/lunar alias combs (Traps #4, #12, #14, #15) before peak selection.
         best_p = best_fap = best_amp = float("nan")
         try:
             ls = LombScargle(t, y_rel, dy)
@@ -826,7 +938,21 @@ def analyze_ztf_vim_lightcurve(
                 nyquist_factor=1,
             )
             if len(pwr) > 0:
-                idx = int(np.nanargmax(pwr))
+                raw_idx = int(np.nanargmax(pwr))
+                p_raw = float(1.0 / freq[raw_idx])
+                raw_fap = float(ls.false_alarm_probability(float(pwr[raw_idx]), method="baluev"))
+                raw_is_alias = bool(is_lunar_or_diurnal_alias(np.array([freq[raw_idx]], dtype=np.float64))[0])
+                if (not raw_is_alias) or (_period_matches_gaia(p_raw, g_per_clean) and math.isfinite(raw_fap) and raw_fap <= 1e-4):
+                    idx = raw_idx
+                else:
+                    alias_mask = _fast_alias_mask_sorted(freq)
+                    clean_mask = (~alias_mask) & np.isfinite(pwr)
+                    if np.any(clean_mask):
+                        clean_idx = int(np.nanargmax(np.where(clean_mask, pwr, -np.inf)))
+                        clean_fap = float(ls.false_alarm_probability(float(pwr[clean_idx]), method="baluev"))
+                        idx = clean_idx if (math.isfinite(clean_fap) and clean_fap <= 1e-3) else raw_idx
+                    else:
+                        idx = raw_idx
                 best_p = float(1.0 / freq[idx])
                 best_fap = float(ls.false_alarm_probability(float(pwr[idx]), method="baluev"))
                 best_amp = _fit_sin_amp(t, y_rel, dy, best_p)
@@ -876,14 +1002,20 @@ def analyze_ztf_vim_lightcurve(
     dip_vals = [v["dip_snr"] for v in band_data.values() if math.isfinite(v["dip_snr"])]
     best_dip_snr = max(dip_vals) if dip_vals else float("nan")
 
-    is_alias = bool(math.isfinite(best_p) and is_lunar_or_diurnal_alias(best_p))
     p_match_gaia = _period_matches_gaia(best_p, g_per_clean)
+    # Pass frequency (1 / best_p in c/d), NOT period in days!
+    # A period independently confirmed by space-based Gaia DR4 is astrophysical, not a diurnal alias.
+    freq_in_alias_comb = bool(
+        math.isfinite(best_p) and best_p > 0.0
+        and bool(is_lunar_or_diurnal_alias(np.array([1.0 / best_p], dtype=np.float64))[0])
+    )
+    is_alias = bool(freq_in_alias_comb and (not p_match_gaia))
 
-    # Chromatic amplitude ratio A_g / A_r.
+    # Chromatic amplitude ratio A_g / A_r (only use sinusoid fit at non-alias periodic signals).
     amp_ratio = float("nan")
     chrom_class = "NO_DUAL_BAND"
     if "g" in band_data and "r" in band_data:
-        if math.isfinite(best_fap) and best_fap <= 1e-3 and math.isfinite(best_p) and best_p > 0.0:
+        if (not is_alias) and math.isfinite(best_fap) and best_fap <= 1e-3 and math.isfinite(best_p) and best_p > 0.0:
             ag = _fit_sin_amp(band_data["g"]["t"], band_data["g"]["y_rel"], band_data["g"]["dy"], best_p)
             ar = _fit_sin_amp(band_data["r"]["t"], band_data["r"]["y_rel"], band_data["r"]["dy"], best_p)
             if math.isfinite(ag) and math.isfinite(ar) and ar > 0.005:
@@ -1000,10 +1132,25 @@ def classify_c026_vim(row: dict[str, Any]) -> dict[str, Any]:
     in_lpv = is_true_flag(row.get("in_vari_lpv"))
     in_rrl = is_true_flag(row.get("in_vari_rrlyrae"))
     in_ceph = is_true_flag(row.get("in_vari_cepheid"))
+    in_yso = is_true_flag(row.get("in_vari_yso"))
     nss_orb_type = str(row.get("nss_orb_solution_type", "") or "").strip()
     clf_best = str(row.get("vari_clf_best_class", "") or "").strip().upper()
     clf_prob = to_finite_float(row.get("vari_clf_best_prob"))
+    espels_lbl = str(row.get("classlabel_espels", "") or "").strip().lower()
     neo_ir_lpv = is_true_flag(row.get("neowise_ir_lpv_flag"))
+    bprp0_v = to_finite_float(row.get("bp_rp0_mag"))
+    mg0_v = to_finite_float(row.get("mg0_mag"))
+    # Dusty YSOs, Be/GCAS emission stars, and CVs (e.g., GK Per) also vary in NEOWISE W1/W2;
+    # only treat NEOWISE IR variability as LPV/Symbiotic when the host sits in the red giant
+    # locus ((BP-RP)_0 >= 1.8 and M_G,0 <= 2.0) and is not flagged YSO/Be/CV.
+    neo_lpv_red_giant_ok = bool(
+        neo_ir_lpv
+        and (not in_yso)
+        and (clf_best not in NON_LPV_CLF_CLASSES)
+        and (espels_lbl not in ("bestar", "ttauri", "herbigae", "herbigbe"))
+        and math.isfinite(bprp0_v) and bprp0_v >= 1.8
+        and math.isfinite(mg0_v) and mg0_v <= 2.0
+    )
     has_gaia_major_var = bool(in_eb or in_lpv or in_rrl or in_ceph)
 
     # Protect bound visual binaries (e.g., DK Tau A+B) when DR3 close blend matches bound nss_resolved_pair.
@@ -1050,6 +1197,8 @@ def classify_c026_vim(row: dict[str, Any]) -> dict[str, Any]:
         b4_reasons.append("RESOLVED_PHYSICAL_PAIR")
     if in_rp and (not rp_is_unbound_close) and ((not math.isfinite(rp_sep)) or rp_sep <= 2.5):
         b4_reasons.append("CLOSE_RESOLVED_PAIR_PSF_WING")
+    if is_true_flag(row.get("close_ambiguous_blend_flag")) and (not blend_is_bound_rp):
+        b4_reasons.append("CLOSE_AMBIGUOUS_NEIGHBOR_BLEND")
 
     vim_snr = to_finite_float(row.get("vim_r_snr"))
     sig = to_finite_float(row.get("significance"))
@@ -1096,8 +1245,8 @@ def classify_c026_vim(row: dict[str, Any]) -> dict[str, Any]:
         }
 
     # 4. Clean pulsator or LPV binary VIM -> B2
-    if in_lpv or in_rrl or in_ceph or (clf_best in PULS_LPV_CLF_CLASSES) or neo_ir_lpv:
-        if in_lpv or neo_ir_lpv or clf_best in ("LPV", "M", "SYST"):
+    if in_lpv or in_rrl or in_ceph or (clf_best in PULS_LPV_CLF_CLASSES) or neo_lpv_red_giant_ok:
+        if in_lpv or neo_lpv_red_giant_ok or clf_best in ("LPV", "M", "SYST"):
             sub = TIER_B2_LPV_SYMBIOTIC
         elif in_ceph or clf_best in ("CEP", "DCEP", "T2CEP", "ACEP"):
             sub = TIER_B2_CEPHEID_BINARY
@@ -1158,6 +1307,7 @@ __all__ = [
     "is_true_flag",
     "load_ztf_curve_any",
     "pa_diff_mod180_deg",
+    "parse_nss_rp_physical_flags",
     "propagate_ra_dec",
     "repair_utf8_mojibake",
     "sanitize_json",

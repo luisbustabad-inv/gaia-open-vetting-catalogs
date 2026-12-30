@@ -10,9 +10,17 @@
         "orcid": "0009-0007-7015-0353"
       }
     ],
-    "description": "Complete all-sky, zero-VSX-leakage multi-survey forensic audit of all 3,775 unique sources in gaiadr4.nss_vim_fl (2,841 VIMF + 934 VIML linear-derivative solutions). Integrates 27 Gaia DR4 companion tables (including both primary and secondary roles in nss_resolved_pair), <=30 arcsec Gaia DR3 neighbor cones with VIM position-angle alignment, AllWISE, 10.5-yr NEOWISE-R, unclipped dual-band SNAD ZTF DR light curves (HMJD_UTC to BJD_TDB), VIML Keplerian bound-orbit lower-limit mass diagnostics, and independent post-blind AAVSO VSX validation. Clean targets: 2,865 (2,588 hierarchical EB triples, 153 pulsator/LPV binaries, 124 other/YSO variables), 740 resolved/borderline, and 170 refuted. Documents Trap #26. Code: MIT; catalogs/report/figures: CC-BY 4.0.",
+    "description": "Complete all-sky, zero-VSX-leakage multi-survey forensic audit of all 3,775 unique sources in gaiadr4.nss_vim_fl (2,841 VIMF + 934 VIML linear-derivative solutions). Integrates 27 Gaia DR4 companion tables (including both primary and secondary roles in nss_resolved_pair), <=30 arcsec Gaia DR3 neighbor cones with VIM position-angle alignment, AllWISE, 10.5-yr NEOWISE-R, unclipped dual-band SNAD ZTF DR light curves (HMJD_UTC to BJD_TDB), VIML Keplerian bound-orbit lower-limit mass diagnostics, and independent post-blind AAVSO VSX validation. Clean targets: 2,861 (2,581 hierarchical EB triples, 117 pulsator/LPV binaries, 163 other/YSO variables), 757 resolved/borderline, and 157 refuted. Documents Trap #26. Code: MIT; catalogs/report/figures: CC-BY 4.0.",
     "access_right": "open",
     "license": "cc-by-4.0",
+    "related_identifiers": [
+      {
+        "identifier": "https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs",
+        "relation": "isSupplementedBy",
+        "resource_type": "software",
+        "scheme": "url"
+      }
+    ],
     "keywords": [
       "Gaia DR4",
       "variability-induced movers",

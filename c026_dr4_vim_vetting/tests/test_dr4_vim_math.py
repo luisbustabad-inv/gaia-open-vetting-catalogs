@@ -38,6 +38,7 @@ from dr4_vim_math import (
     evaluate_vim_neighbor_and_halo,
     load_ztf_curve_any,
     pa_diff_mod180_deg,
+    parse_nss_rp_physical_flags,
 )
 
 
@@ -218,12 +219,30 @@ def test_neighbor_bright_optical_halo_glare():
 
 
 def test_spurious_scanangle_vim():
-    clean = evaluate_spurious_scanangle_vim(astro_scanangle_sig35=1.5, phot_g_scanangle_sig24=2.0, phot_g_corr_ipd=0.1)
+    clean = evaluate_spurious_scanangle_vim(
+        astro_scanangle_sig35=1.5, astro_scanangle_red_chi2=1.2,
+        phot_g_scanangle_sig24=2.0, phot_g_scanangle_red_chi2=1.5, phot_g_corr_ipd=0.1,
+    )
     assert clean["spurious_vim_flag"] is False
-    phot_bad = evaluate_spurious_scanangle_vim(astro_scanangle_sig35=2.0, phot_g_scanangle_sig24=7.0, phot_g_corr_ipd=-0.6)
+    # True low-chi2 photometric scan-angle artefact -> flagged
+    phot_bad = evaluate_spurious_scanangle_vim(
+        astro_scanangle_sig35=2.0, astro_scanangle_red_chi2=1.5,
+        phot_g_scanangle_sig24=7.0, phot_g_scanangle_red_chi2=8.0, phot_g_corr_ipd=-0.6,
+    )
     assert phot_bad["spurious_phot_scanangle_flag"] is True
     assert phot_bad["spurious_vim_flag"] is True
-    astro_bad = evaluate_spurious_scanangle_vim(astro_scanangle_sig35=12.0, phot_g_scanangle_sig24=5.0, phot_g_corr_ipd=0.1)
+    # Holl+23 / Trap #22 regression: real high-amplitude Mira/YSO (IQ Tau-like, red_chi2=65,000) MUST NOT be refuted!
+    iq_tau = evaluate_spurious_scanangle_vim(
+        astro_scanangle_sig35=2.5, astro_scanangle_red_chi2=1.4,
+        phot_g_scanangle_sig24=14.0, phot_g_scanangle_red_chi2=65296.0, phot_g_corr_ipd=0.55,
+    )
+    assert iq_tau["spurious_phot_scanangle_flag"] is False
+    assert iq_tau["spurious_vim_flag"] is False
+    # True low-chi2 astrometric scan-angle artefact (sig35 >= 8 & astro_red_chi2 <= 25) -> flagged
+    astro_bad = evaluate_spurious_scanangle_vim(
+        astro_scanangle_sig35=8.9, astro_scanangle_red_chi2=2.2,
+        phot_g_scanangle_sig24=2.8, phot_g_scanangle_red_chi2=1899.0, phot_g_corr_ipd=-0.24,
+    )
     assert astro_bad["spurious_astro_scanangle_flag"] is True
     assert astro_bad["spurious_vim_flag"] is True
 
@@ -440,3 +459,118 @@ def test_viml_linear_breakdown_and_aperiodic_yso_ztf_confirm():
     assert z["ztf_analyzed"] is True
     assert z["ztf_var_confirmed"] is True
     assert z["ztf_flat_refutation"] is False
+
+
+def test_ztf_multi_oid_alignment_collapses_zero_point_step():
+    # Regression for Bug #1: align_ztf_per_oid returns y_rel (not mag_aligned).
+    # A flat star with a 0.40 mag offset between OID 1 and OID 2 MUST be flat after alignment.
+    rng = np.random.default_rng(99)
+    t1 = np.sort(rng.uniform(58500.0, 59000.0, 50))
+    t2 = np.sort(rng.uniform(59050.0, 59550.0, 50))
+    df = pd.DataFrame({
+        "oid": [101] * 50 + [102] * 50,
+        "filtercode": ["zg"] * 100,
+        "mjd": np.concatenate([t1, t2]),
+        "mag": np.concatenate([14.5 + rng.normal(0.0, 0.006, 50), 14.9 + rng.normal(0.0, 0.006, 50)]),
+        "magerr": np.full(100, 0.012),
+        "catflags": 0,
+    })
+    res = analyze_ztf_vim_lightcurve(df, ra_deg=180.0, dec_deg=25.0)
+    assert res["ztf_analyzed"] is True
+    assert res["ztf_std_g"] < 0.015
+    assert res["ztf_var_confirmed"] is False
+    assert res["ztf_flat_refutation"] is True
+
+
+def test_ztf_alias_frequency_not_period_and_ls_masking():
+    # Regression for Bug #2: P = 7.00 d has frequency 1/7 = 0.1429 c/d (NOT a diurnal alias!),
+    # whereas passing period 7.0 as frequency falsely flagged it because 7.0 c/d is an integer harmonic.
+    rng = np.random.default_rng(123)
+    t_g = np.sort(rng.uniform(58500.0, 59500.0, 150))
+    p_true = 7.00
+    mag_g = 14.2 + 0.12 * np.sin(2.0 * np.pi * t_g / p_true) + rng.normal(0.0, 0.01, len(t_g))
+    df = pd.DataFrame({
+        "oid": 1, "filtercode": "zg", "mjd": t_g, "mag": mag_g, "magerr": 0.01, "catflags": 0,
+    })
+    res = analyze_ztf_vim_lightcurve(df, ra_deg=180.0, dec_deg=25.0, gaia_periods_d=[p_true])
+    assert res["ztf_best_period_d"] == pytest.approx(p_true, rel=0.02)
+    assert res["ztf_is_alias"] is False
+    assert res["ztf_period_matches_gaia"] is True
+
+    # Real space-confirmed W UMa binary at P = 0.3333 d (half-period 0.1667 d -> f = 6.00 c/d)
+    # must NOT be masked away when Gaia DR4 independently confirms the period.
+    p_wuma = 0.3333
+    mag_wuma = 14.0 + 0.18 * np.cos(4.0 * np.pi * t_g / p_wuma) + rng.normal(0.0, 0.01, len(t_g))
+    df_w = pd.DataFrame({
+        "oid": 1, "filtercode": "zg", "mjd": t_g, "mag": mag_wuma, "magerr": 0.01, "catflags": 0,
+    })
+    res_w = analyze_ztf_vim_lightcurve(df_w, ra_deg=180.0, dec_deg=25.0, gaia_periods_d=[p_wuma])
+    assert res_w["ztf_period_matches_gaia"] is True
+    assert res_w["ztf_is_alias"] is False
+
+    # Verify _fast_alias_mask_sorted matches is_lunar_or_diurnal_alias bit-for-bit on a sorted grid.
+    from dr4_vim_math import _fast_alias_mask_sorted
+    from gaia_vetting import is_lunar_or_diurnal_alias
+    grid = np.linspace(1.0 / 500.0, 1.0 / 0.03, 50000)
+    assert np.array_equal(_fast_alias_mask_sorted(grid), is_lunar_or_diurnal_alias(grid))
+
+
+def test_neowise_ir_lpv_keeps_be_yso_cv_in_b3_and_red_giant_in_b2():
+    # Regression for Bug #4: Be/GCAS, YSO, and CV (GK Per) with NEOWISE IR var -> B3, NOT B2!
+    r_be = classify_c026_vim(_base_clean_row(neowise_ir_lpv_flag=True, vari_clf_best_class="BE|GCAS", bp_rp0_mag=-0.35, mg0_mag=-3.4))
+    assert r_be["final_bucket"] == BUCKET_B3_OTHER_YSO
+    r_yso = classify_c026_vim(_base_clean_row(neowise_ir_lpv_flag=True, in_vari_yso=True, vari_clf_best_class="YSO", bp_rp0_mag=0.9, mg0_mag=1.5))
+    assert r_yso["final_bucket"] == BUCKET_B3_OTHER_YSO
+    r_cv = classify_c026_vim(_base_clean_row(neowise_ir_lpv_flag=True, vari_clf_best_class="CV", bp_rp0_mag=0.85, mg0_mag=3.2))
+    assert r_cv["final_bucket"] == BUCKET_B3_OTHER_YSO
+    # Genuine cool red giant AGB/LPV with NEOWISE IR var -> B2 LPV/Symbiotic
+    r_rg = classify_c026_vim(_base_clean_row(neowise_ir_lpv_flag=True, bp_rp0_mag=2.6, mg0_mag=-1.2))
+    assert r_rg["final_bucket"] == BUCKET_B2_PULS_LPV and r_rg["sub_tier"] == TIER_B2_LPV_SYMBIOTIC
+
+
+def test_classify_vsx_vim_regex_word_boundaries():
+    # Regression for Bug #5: MISC != Mira (M), RS != EB, UXOR == YSO_ROT_BE
+    assert classify_vsx_vim("WISE J2033", "MISC")[1] == "VAR_OTHER"
+    assert classify_vsx_vim("ASASSN-V J01", "RS")[1] == "YSO_ROT_BE"
+    assert classify_vsx_vim("V1184 Tau", "UXOR")[1] == "YSO_ROT_BE"
+    assert classify_vsx_vim("V0409 Tau", "INS")[1] == "YSO_ROT_BE"
+    assert classify_vsx_vim("W UMa", "EW")[1] == "EB_EA_EB_EW"
+
+
+def test_parse_nss_rp_physical_flags_and_ambiguous_close_blend():
+    # Regression for Bugs #7 & #8
+    p_tup = parse_nss_rp_physical_flags("(false, false)")
+    assert p_tup["is_tuple"] is True and p_tup["scalar_bool"] is None and p_tup["any_flag_true"] is False
+    p_tup2 = parse_nss_rp_physical_flags("(false, false, true, false)")
+    assert p_tup2["is_tuple"] is True and p_tup2["scalar_bool"] is None and p_tup2["any_flag_true"] is True
+
+    # Neighbor at 2.1", DeltaG=3.4, PA-aligned 4.3 deg, missing kinematics -> ambiguous blend -> B4
+    ev = evaluate_vim_neighbor_and_halo(
+        target_sid="1000000000000000001",
+        target_ra_dr3=180.0, target_dec_dr3=0.0, target_g=14.9,
+        target_plx=1.5, target_plx_err=0.05,
+        target_pmra=2.0, target_pmra_err=0.05, target_pmdec=-2.0, target_pmdec_err=0.05,
+        vim_pa_deg=94.0,
+        neighbors=[{
+            "source_id": "2000000000000000002", "ra": 180.0 + 2.1 / 3600.0, "dec": 0.0,
+            "phot_g_mean_mag": 18.3, "sep_arcsec": 2.1,
+            "parallax": float("nan"), "parallax_error": float("nan"),
+            "pmra": float("nan"), "pmra_error": float("nan"), "pmdec": float("nan"), "pmdec_error": float("nan"),
+        }],
+    )
+    assert ev["close_unbound_blend_flag"] is False
+    assert ev["close_ambiguous_blend_flag"] is True
+    r_b4 = classify_c026_vim(_base_clean_row(in_vari_eb=True, close_ambiguous_blend_flag=True))
+    assert r_b4["final_bucket"] == BUCKET_B4_RESOLVED_OR_BORDERLINE and "CLOSE_AMBIGUOUS_NEIGHBOR_BLEND" in r_b4["veto_reasons"]
+
+
+def test_nss_masses_glare_threshold_requires_f2f1_ge_1():
+    # Regression for Bug #9: F2/F1 = 0.87 < 1.0 must still trigger glare veto (consistent with c021/c023).
+    res = evaluate_nss_masses_glare_overlap(
+        in_nss_masses=True, combination_method="SB1_M1",
+        m1=2.0, m1_lower=1.9, m2_lower=2.0,
+        mg0_mag=0.8, bp_rp0_mag=0.1, teff_est_k=9000.0, radius_flame=2.2,
+    )
+    assert res["nss_masses_dark_cand"] is True
+    assert res["nss_masses_f2f1_eff"] < 1.0
+    assert res["nss_masses_glare_veto"] is True

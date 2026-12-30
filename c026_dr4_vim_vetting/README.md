@@ -11,14 +11,14 @@ Complete all-sky, zero-VSX-leakage multi-survey audit of **all `3,775` unique so
 
 | Final Bucket | Count | % |
 |---|---:|---:|
-| `CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM` | **2,588** | 68.6% |
-| `CLEAN_PULSATOR_OR_LPV_BINARY_VIM` | **153** | 4.1% |
-| `CLEAN_OTHER_OR_YSO_VARIABLE_VIM` | **124** | 3.3% |
-| `RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM` | **740** | 19.6% |
-| `REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND` | **170** | 4.5% |
+| `CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM` | **2,581** | 68.4% |
+| `CLEAN_PULSATOR_OR_LPV_BINARY_VIM` | **117** | 3.1% |
+| `CLEAN_OTHER_OR_YSO_VARIABLE_VIM` | **163** | 4.3% |
+| `RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM` | **757** | 20.1% |
+| `REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND` | **157** | 4.2% |
 
-- **Clean VIM targets (`B1+B2+B3`):** `2,865` (`295` unlisted in independent VSX)
-- **Trap #26 highlights:** `3,229` (`85.5%`) in `vari_eclipsing_binary` · IPD strong PA alignment median `|Delta PA| = 4.7 deg` (`N=734`) · `69` close unbound DR3 blends (`23` PA-aligned) · `19` scan-angle spurious VIMs · `100%` of `934` `VIML` Keplerian bound (`140` short-`tau < 1 yr`) · `17/17` Galactic `qso_candidates` (Trap #7) · `1` `NON_VARIABLE` anomaly (`2822460062333791872`)
-- **Independent VSX (`N = 3,317`):** EB recall in clean = `2155/2670` (`2134` in `B1`)
+- **Clean VIM targets (`B1+B2+B3`):** `2,861` (`294` unlisted in independent VSX)
+- **Trap #26 highlights:** `3,229` (`85.5%`) in `vari_eclipsing_binary` · IPD strong PA alignment median `|Delta PA| = 4.7 deg` (`N=734`) · `69` close unbound DR3 blends (`23` PA-aligned) · `4` scan-angle spurious VIMs · `100%` of `934` `VIML` Keplerian bound (`140` short-`tau < 1 yr`) · `17/17` Galactic `qso_candidates` (Trap #7) · `1` `NON_VARIABLE` anomaly (`2822460062333791872`)
+- **Independent VSX (`N = 3,317`):** EB recall in clean = `2136/2649` (`2128` in `B1`)
 - **Full bilingual report:** [`reports/c026_final_report.md`](reports/c026_final_report.md)
 - **Offline unit tests:** `pytest c026_dr4_vim_vetting/tests -q`

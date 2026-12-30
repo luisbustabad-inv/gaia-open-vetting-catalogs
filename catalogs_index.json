@@ -6,9 +6,9 @@
   "license_code": "MIT",
   "license_data": "CC-BY-4.0",
   "total_catalogs": 26,
-  "catalog_unit_tests": 630,
+  "catalog_unit_tests": 636,
   "library_unit_tests": 75,
-  "total_unit_tests": 705,
+  "total_unit_tests": 711,
   "unique_audited_stars": 249841,
   "star_catalog_audits": 254951,
   "traps_documented": 26,
@@ -361,7 +361,7 @@
       "status": "packaged_v1.0_pending_zenodo",
       "zenodo_doi": null,
       "zenodo_concept_doi": null,
-      "unit_tests": 21,
+      "unit_tests": 27,
       "readme_path": "c026_dr4_vim_vetting/README.md"
     }
   ]
