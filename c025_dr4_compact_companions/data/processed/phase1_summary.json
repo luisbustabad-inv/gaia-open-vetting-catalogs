@@ -1,0 +1,21 @@
+{
+  "catalog_id": "c025",
+  "seed_table": "gaiadr4.vari_compact_companion",
+  "n_rows": 6224,
+  "n_unique_source_id": 6224,
+  "n_orphans_rescued": 2,
+  "n_ztf_visible": 3040,
+  "n_ztf_analyzed_ge30": 2679,
+  "ztf_download_errors": 0,
+  "n_neowise_vetted_ge6": 2818,
+  "n_halo_flagged": 3262,
+  "n_vsx_independent": 2223,
+  "n_in_nss_eclipsing_binary": 3649,
+  "n_in_nss_dynamical": 108,
+  "n_in_nss_masses": 105,
+  "n_in_vari_eb": 5309,
+  "n_unphysical_tidal": 56,
+  "n_rvs_flat_refutes": 0,
+  "n_holl23_spurious": 144,
+  "elapsed_seconds": 1544.5
+}
