@@ -36,7 +36,7 @@ Independent, reproducible, unit-tested open-data astronomy catalogs built with a
 | **22** | [`c022_dr4_microlensing_vetting/`](c022_dr4_microlensing_vetting/) | **All-Sky Audit of All 1,360 Gaia DR4 Gravitational Microlensing Candidates (`vari_microlensing`)** (`v1.0`, `N = 1,360`: `631` ZTF-vis., `1,360` NEOWISE-R) | `0` errors (`12/12` DR4 companions, HEASARC VSX `228/1,360` + IRSA AllWISE `311/1,360`, `min_sep = 0.3955″`, `98` uncrowded IR-vetted); **100** dark-lens/valid-`θ_E`/`t_E ≥ 100 d` (**`8`** direct `M_lens`, **`GaiaDR4-ULENS-0826`** *Izanamisia* `13.1σ`, **`0059`**, **`0521`** *Anubysia*, **`0263`** *Arawnisia*), **292** clean photometric, **719** crowded/ambiguous (`0323` *Velysia*), **36** eruptive/CV/YSO/AGN/LPV impostors, **213** degenerate/pinned/scan-angle; **Trap #22**: `5197.50 d` mixed epoch, **`1/1,360`** orphan (`1821196872314044032`), **`960/1,150`** (`819` exact-`0` + `141` `1-ULP`) `π_E`, **`298`** `θ_E < 0`, **`318/380`** `θ_E ≥ 3σ` vetoed | Published `v1.0`: [10.5281/zenodo.25712229](https://doi.org/10.5281/zenodo.25712229) (concept: `10.5281/zenodo.25712228`) |
 | **23** | [`c023_dr4_nss_dark_remnants/`](c023_dr4_nss_dark_remnants/) | **All-Sky Audit of Gaia DR4 NSS Dark Remnant Candidates (`nss_masses`, `m2_lower ≥ 1.2 M☉`)** (`v1.0`, `N = 52,375` rows / `52,289` unique hosts) | `0` errors (`17` DR4 companion tables, **`24`** orphans rescued, `40,197` NEOWISE-R, `16,860` ZTF DR unclipped w/ fine BLS, `52,289` ledger w/ `m1_ref`/`nss_mass_flag`/`nss_masses_row_idx`, per-band ZAMS glare & periastron Roche); **552** B1 ZTF+glare-vetted & **435** B2 (`18` eligible `<12` ZTF pts, `69` limited phot.; **`599`** `m2_lower ≥ 1.4 M☉`, **`388`** `1.2–1.4 M☉`), **2,514** B3 (`Gaia-BH15`, `CHECK_ORBITAL_M1_PROVENANCE` `3553144912618789504`), **38,093** B4, **10,695** B5 (`572` Holl+23, `314` `SB1` RVS outliers); **`18/24` L1 `Gaia-BH` clean + `6/24` B3 (`0` B4/B5!) + `67/67` L3 refuted** | Published `v1.0`: [10.5281/zenodo.25745976](https://doi.org/10.5281/zenodo.25745976) (concept: `10.5281/zenodo.25745975`) |
 | **24** | [`c024_dr4_multiple_orbits_vetting/`](c024_dr4_multiple_orbits_vetting/) | **All-Sky Multi-Survey & Dynamical Stability Audit of Gaia DR4 Multiple Orbits** (`v1.0`, `N = 17,999` rows / `17,667` unique `source_id`s) | `0` ZTF errors (`23` DR4 tables, `177/177` NEOWISE-R, `14,549` IR-vetted, `4,917` ZTF analyzed, **`8`** orphans rescued, `1,217` `VSX_INDEPENDENT`, `5,771` clean w/ `nss_mass_flag`, `17,999` `solution_key`s, **`35`** alt.-solution warnings / **`30`** B1+B2 / **`5`** strict incl. `BD+20 2457`); **1,231** B1, **5,635** B2, **4,614** B3 (`GJ 876`), **177** B4 (`89` `PulsationSB1`, `10` long-`P` `DSCT` rescued), **6,010** B5 (`188` `PulsationSB1`); **Trap #24A–G** (`962` swapped, Gladman+93 Hill vs. MA01); **2** B1+B2 dark-remnant provenance-flagged (`3553144912618789504` B1, `3059728418141006336` B2); **`vari_eb` `95/153` `p_in` matches + `2151512743937824128` 3-band `7.309 d` eclipse**; **`1,745`** wide companions (**888** `≤1× v_esc`, **168** `1–2×`, **52** `>2×` in B1–B3) | Published `v1.0`: [10.5281/zenodo.25764898](https://doi.org/10.5281/zenodo.25764898) (concept: `10.5281/zenodo.25764897`) |
-| **25** | [`c025_dr4_compact_companions/`](c025_dr4_compact_companions/) | **All-Sky Multi-Survey & Orbital-Photometric Audit of Gaia DR4 `vari_compact_companion`** (`v1.0`, `N = 6,224` unique; `1.9%` overlap w/ `c011`) | `0` ZTF errors (`28` DR4 tables, `2,814` un-sat. IR-vetted, `2,679` ZTF analyzed `n≥30`, **`2`** orphans rescued, `2,223` `VSX_INDEPENDENT`, `108` NSS dyn. / `105` `nss_masses` / `15` `m2_lower≥1.2` all glare-vetoed); **130** B1, **692** B2 (**565** unlisted), **1,550** B3, **76** B4, **3,776** B5; **blind VSX contam. rej.: `88.6%` all-sky / `87.4%` ZTF**; **Trap #25** (`5,309` `vari_eb`, `3,649` NSS EB, `3,262` halos, `56` unphys. tidal amps, `95` res.-BLS eclipses, `144` Holl+23) | `v1.0` audited (ready for Zenodo) |
+| **25** | [`c025_dr4_compact_companions/`](c025_dr4_compact_companions/) | **All-Sky Multi-Survey & Orbital-Photometric Audit of Gaia DR4 `vari_compact_companion`** (`v1.0`, `N = 6,224` unique; `120` nearest DR3 / `117` unchanged IDs w/ `c011`) | `0` ZTF errors (`28` DR4 tables, exact `matched_dr3_sid` strings & arcsec `nss_resolved_pair`, `2,814` un-sat. IR-vetted, `2,679` ZTF analyzed `n≥30`, **`2`** orphans rescued, `2,223` `VSX_INDEPENDENT`, `108` NSS dyn. / `105` `nss_masses` / `15` `m2_lower≥1.2` all glare-vetoed); **130** B1, **692** B2 (**565** unlisted), **1,550** B3, **76** B4, **3,776** B5; post-blind `c025_followup_context.csv` (**`470/822`** OGLE+VSX flagged for review); **blind VSX contam. rej.: `88.6%` all-sky / `87.4%` ZTF**; **Trap #25** (`5,309` `vari_eb`, `3,649` NSS EB, `3,262` halos, `56` unphys. tidal amps, `95` res.-BLS eclipses, `144` Holl+23) | `v1.0` externally audited (ready for Zenodo) |
 | **26** | [`c026_dr4_vim_vetting/`](c026_dr4_vim_vetting/) | **All-Sky Multi-Survey & Astrometric-Photometric Audit of Gaia DR4 Variability-Induced Movers (`nss_vim_fl`)** (`v1.0`, `N = 3,775` unique: `2,841` `VIMF` + `934` `VIML`) | `0` ZTF errors (`27` DR4 tables incl. both roles of `nss_resolved_pair`, `3,236` NEOWISE-R `≥6` visits, `1,878` ZTF analyzed / **`1,876` var. confirmed** / `1,589` Gaia period matches, `3,317` `VSX_INDEPENDENT`); **2,588** B1 hierarchical EB triples (`530` `VIML` orbital incl. **`MY Ser`**), **153** B2 pulsator/LPV binaries, **124** B3 other/YSO (`2,865` clean, `295` unlisted), **740** B4 resolved/borderline, **170** B5 refuted; **Trap #26** (`85.5%` `vari_eb`, IPD PA med **`4.7°`**, `100%` `VIML` Keplerian bound / `140` `τ<1 yr`, `69` close unbound blends / `23` PA-aligned, `19` spurious, `17/17` Galactic `qso_candidates`, `1` `NON_VARIABLE`) | `v1.0` packaged (pending Zenodo & external audit) |
 
 > **Machine-readable index:** See [`catalogs_index.json`](catalogs_index.json) for structured metadata (`color`, `directory`, `version`, `sample_size`, `status`, `zenodo_doi`, `zenodo_concept_doi`, `unit_tests`) across all 26 catalogs.
@@ -78,18 +78,18 @@ Across all **249,841 unique audited stars** (**254,951** primary star-catalog au
 
 ---
 
-## Reusable Toolkit: `gaia_vetting` (`v1.1.0`) & `vetting-audit` CLI
+## Reusable Toolkit: `gaia_vetting` (`v1.2.0`) & `vetting-audit` CLI
 
-All **22 empirical anti-trap recipes** and forensic audit checks are now packaged as a standalone, **100 % offline** Python package at [`gaia_vetting/`](gaia_vetting/) (see [`gaia_vetting/README.md`](gaia_vetting/README.md)):
+All **25 externally-audited empirical anti-trap recipes** (`#1`–`#25`, `c001`–`c025`) and forensic audit checks (including secondary `*_sid` exact-string verification) are packaged as a standalone, **100 % offline** Python package at [`gaia_vetting/`](gaia_vetting/) (see [`gaia_vetting/README.md`](gaia_vetting/README.md)):
 
 ```bash
-python -m gaia_vetting traps                          # List all 22 traps (filter with --survey)
-python -m gaia_vetting audit --all --exclude c022     # Read-only forensic audit of published catalogs
-python -m gaia_vetting audit c021_dr4_bh_candidates_vetting --strict
-python -m gaia_vetting check-csv path/to/catalog.csv  # Detect float64 IDs, -1 probs, self-matches & 1-ULP
+python -m gaia_vetting traps                          # List all 25 traps (filter with --survey)
+python -m gaia_vetting audit --all                    # Read-only forensic audit of all catalogs
+python -m gaia_vetting audit c025_dr4_compact_companions --strict
+python -m gaia_vetting check-csv path/to/catalog.csv  # Detect float64 source_id/*_sid, -1 probs, self-matches & 1-ULP
 ```
 
-- **Companion standalone repositories:** [`luisbustabad-inv/gaia-vetting`](https://github.com/luisbustabad-inv/gaia-vetting) (standalone Python library) · [`luisbustabad-inv/gaia-vetting-studio`](https://github.com/luisbustabad-inv/gaia-vetting-studio) (interactive 23-trap HTML5/Canvas light-curve simulator & 100 % offline forensic CSV explorer — [**live demo**](https://luisbustabad-inv.github.io/gaia-vetting-studio/)).
+- **Companion standalone repositories:** [`luisbustabad-inv/gaia-vetting`](https://github.com/luisbustabad-inv/gaia-vetting) (`v1.2.0` standalone Python library) · [`luisbustabad-inv/gaia-vetting-studio`](https://github.com/luisbustabad-inv/gaia-vetting-studio) (`v1.2.0` interactive 25-trap HTML5/Canvas light-curve simulator & 100 % offline forensic CSV explorer — [**live demo**](https://luisbustabad-inv.github.io/gaia-vetting-studio/)).
 
 ---
 
@@ -97,8 +97,8 @@ python -m gaia_vetting check-csv path/to/catalog.csv  # Detect float64 IDs, -1 p
 
 ```text
 .
-├── SURVEY_TRAPS_GUIDE.md              # Standalone guide to all 22 empirical cross-survey traps
-├── gaia_vetting/                      # Modular offline Python library + vetting-audit CLI (74 tests)
+├── SURVEY_TRAPS_GUIDE.md              # Standalone guide to all 26 empirical cross-survey traps
+├── gaia_vetting/                      # Modular offline Python library + vetting-audit CLI (75 tests)
 ├── c001_hr_valley_eclipsers/        # Color #1: Gaia DR3 H-R valley eclipsers (13 tests)
 ├── c002_wd_ir/                      # Color #2: 100 pc WD IR excess (8 tests)
 ├── c003_gaia_eb_vetting/            # Color #3: d <= 200 pc Gaia DR3 EBs (12 tests)
@@ -123,9 +123,9 @@ python -m gaia_vetting check-csv path/to/catalog.csv  # Detect float64 IDs, -1 p
 ├── c022_dr4_microlensing_vetting/     # Color #22: 1,360 Gaia DR4 microlensing events (27 tests)
 ├── c023_dr4_nss_dark_remnants/        # Color #23: 52,289 Gaia DR4 NSS m2_lower >= 1.2 hosts (51 tests)
 ├── c024_dr4_multiple_orbits_vetting/  # Color #24: 17,667 Gaia DR4 multiple-orbit systems (45 tests)
-├── c025_dr4_compact_companions/       # Color #25: 6,224 Gaia DR4 vari_compact_companion (39 tests)
+├── c025_dr4_compact_companions/       # Color #25: 6,224 Gaia DR4 vari_compact_companion (43 tests)
 ├── c026_dr4_vim_vetting/              # Color #26: 3,775 Gaia DR4 nss_vim_fl VIMs (21 tests)
-├── pytest.ini                         # Discovers all 694 offline unit tests (library + 26 colors)
+├── pytest.ini                         # Discovers all 699 offline unit tests (library + 26 colors)
 ├── catalogs_index.json                # Machine-readable catalog series index (JSON)
 ├── CITATION.cff                 # Standard software citation metadata
 ├── CONTRIBUTING.md              # Contribution & offline test guidelines (EN/ES)
@@ -141,7 +141,7 @@ python -m gaia_vetting check-csv path/to/catalog.csv  # Detect float64 IDs, -1 p
 
 ## Quickstart & Running Unit Tests
 
-All **694 mathematical, library, and classification unit tests** across `gaia_vetting` and all 26 catalogs run completely offline:
+All **699 mathematical, library, and classification unit tests** across `gaia_vetting` and all 26 catalogs run completely offline:
 
 ```bash
 python -m venv .venv
@@ -181,5 +181,5 @@ Este repositorio reúne una serie de **26 catálogos abiertos, independientes y 
 
 - **Guía de trampas sistemáticas:** [`SURVEY_TRAPS_GUIDE.md`](SURVEY_TRAPS_GUIDE.md) recopila y cuantifica las **26 trampas reales** detectadas en **Gaia DR3**, **Gaia DR4**, **ZTF DR**, **DESI DR1**, **WISE / Legacy Survey**, **AAVSO VSX**, `pandas` (`float64` y `"NA"` → `NaN`), ponderación `1/magerr²` en BLS, batidos lunares (`1.0726 d`, `0.508 d`, `0.964 d`), triples jerárquicas / deslumbramiento de gigantes en banda RVS `860 nm` en `SB1`, ciclos de trabajo invertidos en `BLS` / *dropouts* de *dithering* a `85 s`, alineaciones por azar multi-noche en `BLS` disperso `1–30 d`, banderas `REJECTED`/`SB2`/`SPURIOUS` ocultas en `gaiadr4.vari_planetary_transit`, impostores LPV/supergigantes/`e → 0,99` + codificación UTF-8/`³ Cas` en `gaiadr4.bh_two_body_orbit`, el doble retardo de Rømer en `"mjd"` (`HMJD_UTC`) de la API de SNAD ZTF (**Trampa #21**), las épocas mixtas / huérfana / `1-ULP` en `gaiadr4.vari_microlensing` (**Trampa #22**), `ORBITAL_M1` sin `fluxratio`, *wobble* ausente, suelo ZAMS por banda y Roche en periastro en `gaiadr4.nss_masses` (**Trampa #23**), la inversión `period ≥ period2`, `PulsationSB1`, `solution_id` constante, unidades mixtas en `rv_constrained_multiple_systems` y separación MA01 vs. **Gladman (1993) Hill** en `gaiadr4.nss_multiple_orbits` (**Trampa #24**), el solapamiento eclipsante / amplitudes de marea imposibles / `clrcoeff` de SNAD en `gaiadr4.vari_compact_companion` (**Trampa #25**), y el dominio eclipsante / alineación IPD / esquema `mas` y tupla de `nss_resolved_pair` / `NON_VARIABLE` en `gaiadr4.nss_vim_fl` (**Trampa #26**).
 - El código está bajo licencia **MIT** y las tablas, informes y figuras bajo **CC-BY 4.0**.
-- Las **694 pruebas unitarias** (`74` de `gaia_vetting` + `620` de los 26 catálogos) se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
+- Las **699 pruebas unitarias** (`75` de `gaia_vetting` + `624` de los 26 catálogos) se ejecutan sin conexión con `pytest -q` (y se verifican automáticamente en GitHub Actions).
 - Las cachés crudas (`data/raw/`) y los `.zip` de Zenodo no se suben a Git para mantener el repositorio ligero; las versiones definitivas con DOI están archivadas en Zenodo.

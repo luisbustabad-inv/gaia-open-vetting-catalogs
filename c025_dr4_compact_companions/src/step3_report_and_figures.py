@@ -45,8 +45,8 @@ REPORT_MD = REP_DIR / "c025_final_report.md"
 README_MD = C25_ROOT / "README.md"
 
 BUCKET_SHORT = {
-    BUCKET_B1_CLEAN_ZTF: "B1 Clean\n(ZTF-vetted)",
-    BUCKET_B2_CLEAN_SOUTH_OR_BRIGHT: "B2 Clean\n(South/bright)",
+    BUCKET_B1_CLEAN_ZTF: "B1 Targets\n(ZTF-vetted)",
+    BUCKET_B2_CLEAN_SOUTH_OR_BRIGHT: "B2 Targets\n(no ZTF support)",
     BUCKET_B3_ECLIPSING_OR_LUMINOUS: "B3 Eclipsing/\nLuminous",
     BUCKET_B4_PULSATOR_ROTATOR_UNPHYS: "B4 Puls./Rot./\nUnphys. Tidal",
     BUCKET_B5_REFUTED_BLEND_SPURIOUS: "B5 Refuted/\nBlend/Flat",
@@ -216,7 +216,7 @@ def _plot_fig4(df: pd.DataFrame, js: dict[str, Any]) -> None:
     ra = pd.to_numeric(clean["ra"], errors="coerce")
     dec = pd.to_numeric(clean["dec"], errors="coerce")
     b1_m = clean["final_bucket"] == BUCKET_B1_CLEAN_ZTF
-    ax1.scatter(ra[~b1_m], dec[~b1_m], s=8, alpha=0.5, c="#38a169", label=f"B2 South/bright (N={int((~b1_m).sum())})")
+    ax1.scatter(ra[~b1_m], dec[~b1_m], s=8, alpha=0.5, c="#38a169", label=f"B2 without ZTF confirmation (N={int((~b1_m).sum())})")
     ax1.scatter(ra[b1_m], dec[b1_m], s=14, alpha=0.85, c="#065f46", label=f"B1 ZTF-vetted (N={int(b1_m.sum())})")
     ax1.axhline(-28.0, color="#dc2626", linestyle="--", linewidth=0.9, label="ZTF dec = -28 deg")
     ax1.set_xlim(360, 0)
@@ -236,7 +236,7 @@ def _plot_fig4(df: pd.DataFrame, js: dict[str, Any]) -> None:
         b3 = np.array([vb[g]["in_b3"] for g in grps])
         b4 = np.array([vb[g]["in_b4"] for g in grps])
         b5 = np.array([vb[g]["in_b5"] for g in grps])
-        ax2.bar(x, b12, color="#1f9d55", label="B1+B2 Clean")
+        ax2.bar(x, b12, color="#1f9d55", label="B1+B2 targets")
         ax2.bar(x, b3, bottom=b12, color="#d97706", label="B3 Ecl./Lum.")
         ax2.bar(x, b4, bottom=b12 + b3, color="#7c3aed", label="B4 Puls./Rot./Unphys.")
         ax2.bar(x, b5, bottom=b12 + b3 + b4, color="#dc2626", label="B5 Refuted/Blend/Flat")
@@ -300,7 +300,7 @@ def main() -> None:
 
 ## Executive Summary (EN)
 
-We audited **100% of `gaiadr4.vari_compact_companion` (`N = {js['n_total']:,}` unique all-sky sources)** — a virtually fresh Gaia DR4 sample (only `117 / 6,224 = 1.9%` overlapping DR3 Color #11) — combining 27 Gaia DR4 companion tables (incl. `nss_two_body_orbit`, `nss_masses`, `vari_eclipsing_binary`, `vari_rad_vel_statistics`, `rvs_two_body_orbit`, and `spurious_signal`), `<=30"` Gaia DR3 neighbor halos, AllWISE, 10.5-yr NEOWISE-R (`{t25['n_ir_vetted']:,}` un-saturated IR-vetted), unclipped dual-band ZTF DR photometry (`{js['n_ztf_analyzed_ge30']:,}` analyzed with `n >= 30`, `{js['ztf_download_errors']}` download errors, `HMJD_UTC -> BJD_TDB`), and a strictly post-blind independent AAVSO VSX validation (`{js['vsx_independent_total']:,}` matches).
+We audited **100% of `gaiadr4.vari_compact_companion` (`N = {js['n_total']:,}` unique all-sky sources)** — a virtually fresh Gaia DR4 sample (`120 / 6,224 = 1.93%` linked to DR3 Color #11 by nearest DR3 neighbour, including 117 with unchanged IDs) — combining 27 Gaia DR4 companion tables (incl. `nss_two_body_orbit`, `nss_masses`, `vari_eclipsing_binary`, `vari_rad_vel_statistics`, `rvs_two_body_orbit`, and `spurious_signal`), `<=30"` Gaia DR3 neighbor halos, AllWISE, 10.5-yr NEOWISE-R (`{t25['n_ir_vetted']:,}` un-saturated IR-vetted), unclipped dual-band ZTF DR photometry (`{js['n_ztf_analyzed_ge30']:,}` analyzed with `n >= 30`, `{js['ztf_download_errors']}` download errors, `HMJD_UTC -> BJD_TDB`), and a post-selection comparison with AAVSO VSX (`{js['vsx_independent_total']:,}` matches).
 
 - **Blind 5-bucket classification (zero VSX leakage):**
   - `B1` (`{BUCKET_B1_CLEAN_ZTF}`): **{bcs[BUCKET_B1_CLEAN_ZTF]:,}** (`{100*bcs[BUCKET_B1_CLEAN_ZTF]/js['n_total']:.1f}%`; Tier 1A `{b1tc[TIER_1A]}`, Tier 1B `{b1tc[TIER_1B]}`, Tier 1C `{b1tc[TIER_1C]}`)
@@ -308,14 +308,26 @@ We audited **100% of `gaiadr4.vari_compact_companion` (`N = {js['n_total']:,}` u
   - `B3` (`{BUCKET_B3_ECLIPSING_OR_LUMINOUS}`): **{bcs[BUCKET_B3_ECLIPSING_OR_LUMINOUS]:,}** (`{100*bcs[BUCKET_B3_ECLIPSING_OR_LUMINOUS]/js['n_total']:.1f}%`)
   - `B4` (`{BUCKET_B4_PULSATOR_ROTATOR_UNPHYS}`): **{bcs[BUCKET_B4_PULSATOR_ROTATOR_UNPHYS]:,}** (`{100*bcs[BUCKET_B4_PULSATOR_ROTATOR_UNPHYS]/js['n_total']:.1f}%`)
   - `B5` (`{BUCKET_B5_REFUTED_BLEND_SPURIOUS}`): **{bcs[BUCKET_B5_REFUTED_BLEND_SPURIOUS]:,}** (`{100*bcs[BUCKET_B5_REFUTED_BLEND_SPURIOUS]/js['n_total']:.1f}%`)
-- **Clean RV follow-up targets (`B1 + B2`):** **{js['clean_b1_b2_total']:,}** (**{js['clean_b1_b2_unlisted_vsx']:,}** unlisted in independent VSX; Tier 1A `{tc[TIER_1A]}`, Tier 1B `{tc[TIER_1B]}`, Tier 1C `{tc[TIER_1C]}`).
+- **RV follow-up candidates (`B1 + B2`):** **{js['clean_b1_b2_total']:,}** (**{js['clean_b1_b2_unlisted_vsx']:,}** unlisted in independent VSX; Tier 1A `{tc[TIER_1A]}`, Tier 1B `{tc[TIER_1B]}`, Tier 1C `{tc[TIER_1C]}`).
 - **Blind VSX contaminant rejection (`EW/EA/EB` + pulsators + rotators/LPV):**
   - All-sky: **`{rej['all_sky_rejected']:,} / {rej['all_sky_total']:,}` (`{100*rej['all_sky_rate']:.2f}%`, 95% Wilson CI `{100*rej['all_sky_wilson95_low']:.1f}%–{100*rej['all_sky_wilson95_high']:.1f}%`)**
   - ZTF-analyzed subset (`n >= 30`): **`{rej['ztf_subset_rejected']:,} / {rej['ztf_subset_total']:,}` (`{100*rej['ztf_subset_rate']:.2f}%`, 95% Wilson CI `{100*rej['ztf_subset_wilson95_low']:.1f}%–{100*rej['ztf_subset_wilson95_high']:.1f}%`)**
 
+**Scope of v1.0.** B2 includes 532 targets with zero ZTF points, 16 with 1–29 and 144 with at least 30 but inconclusive morphology. Rejection measures recovery of comparison labels. Of 822 targets, 226 have conflicting VSX labels, 446 have a Gaia-auto match and 119 have no VSX match. The tier ranks a photometric proxy. No dynamical confirmation is implied. The nearest resolved pair is selected by angular distance and separation is converted from mas to arcsec. The all-sky DR3 parent table has 365 links, including the 120 in the restricted Color #11 sample.
+
+## Follow-up context for v1.0
+
+`data/processed/c025_followup_context.csv` is a frozen post-selection supplement keyed by DR4 `source_id` (read identifiers as strings). The first four columns link DR4, DR3, bucket and tier. No flags in the supplement enter classification.
+
+The catalogue comparison uses the unpropagated DR4 coordinates, spherical separation at most 0.5 arcsec and absolute fractional period difference at most 0.02 relative to OGLE. All 388 matches are unique and meet 0.001 as well. The four OGLE fields record identifier, subtype, offset and period. Blank entries mean no match at these cuts. `ogle_eclipsing` flags C (contact, 281) and NC (non-contact, 34). ELL (73) describes ellipsoidal variability. OGLE coverage varies strongly by sky position.
+
+`vsx_conflict` marks the 226 conflicting VSX labels in the selected sample used for the rejection statistic. `followup_flag` is the union with OGLE C/NC (470 sources including 71 in both sets). These labels guide follow-up. Purity remains unknown. `radius_gt_rl` and `tidal_ratio_gt_3` are separate checks on the adopted model, with R1/RL1 above 1 and observed amplitude above three times the C025 reference respectively.
+
+Data from [Soszyński et al. 2026](https://arxiv.org/abs/2611.25024), OGLE Collection of Variable Stars [bulge](https://sirius.astrouw.edu.pl/ogle/ogle4/OCVS/blg/ecl/) and [disk](https://sirius.astrouw.edu.pl/ogle/ogle4/OCVS/gd/ecl/), ident.dat, ecl.dat and ell.dat retrieved 2026-12-30. This snapshot should be regenerated if the selection or comparison catalogues change.
+
 ## Trap #25 Empirical Findings (Gaia DR4 `vari_compact_companion`)
 
-1. **Exact 3-harmonic tuple ordering verified (`100.00%`):** across all `6,224` rows, `|a2s| < 1e-10` in `{100*t25['gaia_a2s_zero_fraction_g']:.2f}%` of G-band entries, proving `(a1c, a2c, a3c, a1s, a2s, a3s)` with `t0` locked to the ellipsoidal double wave.
+1. **Exact 3-harmonic tuple ordering verified (`100.00%`):** across all `6,224` rows, `|a2s| < 1e-10` in `{100*t25['gaia_a2s_zero_fraction_g']:.2f}%` of G-band entries, consistent with `(a1c, a2c, a3c, a1s, a2s, a3s)` with `t0` locked to the ellipsoidal double wave.
 2. **Massive `vari_eclipsing_binary` & `nss_two_body_orbit` `EclipsingBinary` overlap:** **`{t25['n_in_vari_eb']:,}`** rows appear in `gaiadr4.vari_eclipsing_binary` and **`{t25['n_in_nss_eclipsing_binary']:,}`** carry photometric `EclipsingBinary` NSS solutions (vs. `{t25['n_in_nss_dynamical']:,}` dynamical orbits, `{t25['n_in_nss_masses']:,}` `nss_masses` rows, `{t25['n_in_nss_masses_m2_ge_1p2']:,}` with `m2_lower >= 1.2 M_sun`, and `{t25['n_nss_glare_or_fluxratio_vetoed']:,}` glare/flux-ratio vetoed).
 3. **Orphans rescued:** **`{t25['n_orphans_rescued']}`** sources absent from `gaiadr4.gaia_source` recovered from `all_source_astrometry` + `all_source_photometry`.
 4. **Unphysical long-period MS tidal amplitudes:** **`{t25['n_unphysical_tidal_amplitude']:,}`** well-measured MS stars (`plx SNR >= 5`, `P > 3 d`, `R1/RL1 < 0.25`) exceed `3x` the generous radiative Morris-Naftilan tidal ceiling (`alpha = 2.0`).
@@ -328,9 +340,9 @@ We audited **100% of `gaiadr4.vari_compact_companion` (`N = {js['n_total']:,}` u
 ![Chromaticity & NSS Glare Overlap](../figures/fig3_chromaticity_and_nss_glare_overlap.png)
 ![Sky Distribution & VSX Validation](../figures/fig4_sky_distribution_and_vsx_validation.png)
 
-## Top 15 Clean Compact Companion Highlights (`B1` prioritized by `q_3sigma`)
+## First 15 B1 targets before external checks (`B1` prioritized by `q_3sigma`)
 
-| `source_id` | B | Tier | `G` | `P [d]` | `q_med` | `q_3sigma` | `A2_g` | `n_ZTF` | Host | VSX |
+| `source_id` | B | Tier | `G` | `P [d]` | `mod_min_mass_ratio` | `q_3sigma` | `A2_g` | `n_ZTF` | Host | VSX |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|
 {top_tbl}
 
@@ -344,10 +356,12 @@ We audited **100% of `gaiadr4.vari_compact_companion` (`N = {js['n_total']:,}` u
 
 ## Resumen en Español (ES)
 
-Auditoría completa y reproducible del **100 % de `gaiadr4.vari_compact_companion` (`N = {js['n_total']:,}` fuentes únicas all-sky)** — una muestra prácticamente nueva respecto a DR3 Color #11 (solo `117 / 6,224 = 1.9%` en común). Cruzamos 27 tablas compañeras de Gaia DR4, halos/vecinas Gaia DR3 `<= 30"`, AllWISE, NEOWISE-R (`{t25['n_ir_vetted']:,}` con fotometría IR no saturada), curvas ZTF DR sin recortar (`{js['n_ztf_analyzed_ge30']:,}` con `n >= 30`, `{js['ztf_download_errors']}` errores, convertidas a `BJD_TDB`) y validación externa ciega contra AAVSO VSX (`{js['vsx_independent_total']:,}` coincidencias independientes).
+El suplemento `data/processed/c025_followup_context.csv` conserva la selección ciega. De los 822 objetivos, 315 coinciden con eclipsantes OGLE y 226 tienen etiquetas VSX discordantes. Hay 71 casos comunes y 470 con algún aviso. Los avisos orientan la revisión espectroscópica. El 88,6 % mide el rechazo de las etiquetas de comparación. B2 incluye 144 curvas inconcluyentes con al menos 30 puntos. La prioridad depende de una estimación fotométrica de razón de masas. Ninguna prioridad confirma la presencia de una compañera compacta.
+
+Auditoría del **100 % de `gaiadr4.vari_compact_companion` (`N = {js['n_total']:,}` fuentes únicas all-sky)** — una muestra prácticamente nueva respecto a DR3 Color #11 (`120 / 6,224 = 1,93 %` por la correspondencia DR3 más cercana, de las que 117 conservan ID). Cruzamos 27 tablas compañeras de Gaia DR4, halos/vecinas Gaia DR3 `<= 30"`, AllWISE, NEOWISE-R (`{t25['n_ir_vetted']:,}` con fotometría IR no saturada), curvas ZTF DR sin recortar (`{js['n_ztf_analyzed_ge30']:,}` con `n >= 30`, `{js['ztf_download_errors']}` errores, convertidas a `BJD_TDB`) y validación externa ciega contra AAVSO VSX (`{js['vsx_independent_total']:,}` coincidencias independientes).
 
 - **Rechazo ciego de contaminantes VSX:** **`{rej['all_sky_rejected']:,}/{rej['all_sky_total']:,}` (`{100*rej['all_sky_rate']:.1f}%`)** all-sky y **`{rej['ztf_subset_rejected']:,}/{rej['ztf_subset_total']:,}` (`{100*rej['ztf_subset_rate']:.1f}%`)** en el subconjunto ZTF.
-- **Candidatas limpias para seguimiento RV (`B1+B2`):** **`{js['clean_b1_b2_total']:,}`** (`{bcs[BUCKET_B1_CLEAN_ZTF]:,}` en `B1` validadas con ZTF y `{bcs[BUCKET_B2_CLEAN_SOUTH_OR_BRIGHT]:,}` en `B2` sur/brillantes; `{js['clean_b1_b2_unlisted_vsx']:,}` no listadas en VSX independiente).
+- **Candidatas para seguimiento RV (`B1+B2`):** **`{js['clean_b1_b2_total']:,}`** (`{bcs[BUCKET_B1_CLEAN_ZTF]:,}` en `B1` con morfología ZTF compatible y `{bcs[BUCKET_B2_CLEAN_SOUTH_OR_BRIGHT]:,}` en `B2` sin confirmación ZTF; `{js['clean_b1_b2_unlisted_vsx']:,}` no listadas en VSX independiente).
 - **Trampa #25:** `{t25['n_in_vari_eb']:,}` solapan con `vari_eclipsing_binary`, `{t25['n_in_nss_eclipsing_binary']:,}` con `EclipsingBinary` en NSS, `{t25['n_unphysical_tidal_amplitude']:,}` exceden el límite físico de marea de Morris-Naftilan, `{t25['n_rvs_flat_refutes_compact']:,}` quedan refutadas por RVS plano y `{t25['n_orphans_rescued']}` huérfanas fueron rescatadas de `all_source_*`.
 """
     REPORT_MD.write_text(report_txt, encoding="utf-8")
@@ -358,7 +372,19 @@ Auditoría completa y reproducible del **100 % de `gaiadr4.vari_compact_companio
 **Author:** Luis Bustabad Alonso ([ORCID: 0009-0007-7015-0353](https://orcid.org/0009-0007-7015-0353))  
 **License:** Code (`src/`, `tests/`) under **MIT** · Catalogs, report & figures under **CC-BY 4.0**
 
-Complete all-sky, zero-VSX-leakage multi-survey audit of **all `{js['n_total']:,}` unique sources** in `gaiadr4.vari_compact_companion` (only `117 / 6,224 = 1.9%` overlapping DR3 Color #11), integrating 27 Gaia DR4 companion tables, `<=30"` Gaia DR3 neighbor halos, AllWISE, 10.5-yr NEOWISE-R (`{t25['n_ir_vetted']:,}` IR-vetted), unclipped dual-band ZTF DR curves (`{js['n_ztf_analyzed_ge30']:,}` analyzed, `{js['ztf_download_errors']}` errors, `HMJD_UTC -> BJD_TDB`), Morris-Naftilan tidal amplitude limits, Gaia RVS flat-RV refutations, and independent post-blind AAVSO VSX validation.
+## Follow-up context for v1.0
+
+`data/processed/c025_followup_context.csv` is a frozen post-selection supplement keyed by DR4 `source_id` (read identifiers as strings). The first four columns link DR4, DR3, bucket and tier. No flags in the supplement enter classification.
+
+The catalogue comparison uses the unpropagated DR4 coordinates, spherical separation at most 0.5 arcsec and absolute fractional period difference at most 0.02 relative to OGLE. All 388 matches are unique and meet 0.001 as well. The four OGLE fields record identifier, subtype, offset and period. Blank entries mean no match at these cuts. `ogle_eclipsing` flags C (contact, 281) and NC (non-contact, 34). ELL (73) describes ellipsoidal variability. OGLE coverage varies strongly by sky position.
+
+`vsx_conflict` marks the 226 conflicting VSX labels in the selected sample used for the rejection statistic. `followup_flag` is the union with OGLE C/NC (470 sources including 71 in both sets). These labels guide follow-up. Purity remains unknown. `radius_gt_rl` and `tidal_ratio_gt_3` are separate checks on the adopted model, with R1/RL1 above 1 and observed amplitude above three times the C025 reference respectively.
+
+Data from [Soszyński et al. 2026](https://arxiv.org/abs/2611.25024), OGLE Collection of Variable Stars [bulge](https://sirius.astrouw.edu.pl/ogle/ogle4/OCVS/blg/ecl/) and [disk](https://sirius.astrouw.edu.pl/ogle/ogle4/OCVS/gd/ecl/), ident.dat, ecl.dat and ell.dat retrieved 2026-12-30. This snapshot should be regenerated if the selection or comparison catalogues change.
+
+**v1.0 data notes.** B2 includes 144 inconclusive curves with at least 30 ZTF points. Of the 822 targets, 226 carry conflicting VSX labels. The rejection statistic does not measure purity. For resolved pairs the nearest secondary is used, with separation in arcseconds. The all-sky DR3 parent sample has 365 nearest-neighbour links.
+
+Complete all-sky, zero-VSX-leakage multi-survey audit of **all `{js['n_total']:,}` unique sources** in `gaiadr4.vari_compact_companion` (`120 / 6,224 = 1.93%` linked to DR3 Color #11 by nearest DR3 neighbour, including 117 with unchanged IDs), integrating 27 Gaia DR4 companion tables, `<=30"` Gaia DR3 neighbor halos, AllWISE, 10.5-yr NEOWISE-R (`{t25['n_ir_vetted']:,}` IR-vetted), unclipped dual-band ZTF DR curves (`{js['n_ztf_analyzed_ge30']:,}` analyzed, `{js['ztf_download_errors']}` errors, `HMJD_UTC -> BJD_TDB`), Morris-Naftilan tidal amplitude limits, Gaia RVS flat-RV refutations, and post-selection AAVSO VSX comparison.
 
 ![Color #25 5-bucket and Trap #25 forensics](figures/fig1_dr4_vcc_5bucket_and_trap25.png)
 
@@ -373,7 +399,7 @@ Complete all-sky, zero-VSX-leakage multi-survey audit of **all `{js['n_total']:,
 | `{BUCKET_B5_REFUTED_BLEND_SPURIOUS}` | **{bcs[BUCKET_B5_REFUTED_BLEND_SPURIOUS]:,}** | {100*bcs[BUCKET_B5_REFUTED_BLEND_SPURIOUS]/js['n_total']:.1f}% |
 
 - **Blind VSX contaminant rejection:** `{rej['all_sky_rejected']:,}/{rej['all_sky_total']:,} ({100*rej['all_sky_rate']:.1f}%)` all-sky · `{rej['ztf_subset_rejected']:,}/{rej['ztf_subset_total']:,} ({100*rej['ztf_subset_rate']:.1f}%)` ZTF subset
-- **Clean RV targets (`B1+B2`):** `{js['clean_b1_b2_total']:,}` (`{js['clean_b1_b2_unlisted_vsx']:,}` unlisted in independent VSX)
+- **RV follow-up candidates (`B1+B2`):** `{js['clean_b1_b2_total']:,}` (`{js['clean_b1_b2_unlisted_vsx']:,}` unlisted in independent VSX)
 - **Trap #25 highlights:** `{t25['n_orphans_rescued']}` orphans rescued · `{t25['n_in_vari_eb']:,}` `vari_eclipsing_binary` · `{t25['n_in_nss_eclipsing_binary']:,}` NSS `EclipsingBinary` · `{t25['n_unphysical_tidal_amplitude']:,}` unphysical tidal amps · `{t25['n_rvs_flat_refutes_compact']:,}` flat-RVS refutations · `{t25['n_in_nss_masses']:,}` `nss_masses` (`{t25['n_in_nss_masses_m2_ge_1p2']}` `m2_lower >= 1.2 Msun`)
 - **Full bilingual report:** [`reports/c025_final_report.md`](reports/c025_final_report.md)
 - **Offline unit tests:** `pytest c025_dr4_compact_companions/tests -q`

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import math
 import sys
 from pathlib import Path
@@ -624,3 +625,50 @@ def test_load_ztf_curve_any_snad_clrcoeff_and_dict_oid(tmp_path: Path) -> None:
     assert set(df["oid"].astype(str)) == {"824101000012345", "824201000099999"}
     assert (df["catflags"] == 0).all()
     assert set(df["filtercode"]) == {"zg", "zr"}
+
+
+def _load_c025_module(stem: str):
+    mod_name = f"_c025_{stem}"
+    if mod_name in sys.modules:
+        return sys.modules[mod_name]
+    spec = importlib.util.spec_from_file_location(mod_name, SRC_DIR / f"{stem}.py")
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[mod_name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@pytest.mark.parametrize("column", ["matched_dr3_sid", "dr3_source_id"])
+def test_missing_dr3_id_keeps_exact_digits(tmp_path: Path, column: str) -> None:
+    read_metrics = _load_c025_module("step2_classify_and_vet").read_metrics
+    path = tmp_path / "input.csv"
+    path.write_text(f"source_id,{column}\n10,4157861150955038464\n11,\n12,4157861150955038465\n", encoding="utf-8")
+    x = read_metrics(path)[column].fillna("")
+    assert x.tolist() == ["4157861150955038464", "", "4157861150955038465"]
+
+
+def test_reject_already_rounded_dr3_id(tmp_path: Path) -> None:
+    read_metrics = _load_c025_module("step2_classify_and_vet").read_metrics
+    path = tmp_path / "input.csv"
+    path.write_text("source_id,matched_dr3_sid\n10,4.1578611509550387e+18\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="matched_dr3_sid"):
+        read_metrics(path)
+
+
+def test_nearest_resolved_pair_units_and_order() -> None:
+    nearest_resolved_pairs = _load_c025_module("step1_fetch_and_sweep").nearest_resolved_pairs
+    x = pd.DataFrame({
+        "source_id": ["1", "1", "1"],
+        "source_id_secondary": ["9", "7", "8"],
+        "separation": [4100.0, 2249.851, 2249.851],
+        "separation_au": [50.0, 30.0, 10.0],
+    })
+    for pairs in (x, x.iloc[::-1]):
+        y = nearest_resolved_pairs(pairs)
+        assert len(y) == 1
+        assert y.iloc[0].separation == pytest.approx(2.249851)
+        assert y.iloc[0].separation_au == 30.0
+        assert y.iloc[0].source_id_secondary == "7"
+    assert x.iloc[1].separation == 2249.851
+    assert nearest_resolved_pairs(x.iloc[0:0]).empty

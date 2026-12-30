@@ -67,12 +67,27 @@ def _wilson_ci95(k: int, n: int) -> tuple[float, float]:
     return max(0.0, cen - half), min(1.0, cen + half)
 
 
+def read_metrics(path: Path) -> pd.DataFrame:
+    """Preserve DR3 identifiers even when a column has missing values."""
+    ids = ("source_id", "solution_id", "dr3_source_id", "matched_dr3_sid", "brightest_halo_sid")
+    df = pd.read_csv(
+        path,
+        dtype={k: str for k in ids},
+        keep_default_na=False,
+        na_values=SAFE_NA_VALUES,
+        low_memory=False,
+    )
+    for col in ("dr3_source_id", "matched_dr3_sid"):
+        if col in df.columns:
+            values = df[col].dropna().str.strip()
+            if not values.str.fullmatch(r"[0-9]+").all():
+                raise ValueError(f"{col}: invalid identifier. Regenerate from exact phase 1 IDs.")
+    return df
+
+
 def main() -> None:
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
-    id_cols = ["source_id", "solution_id", "dr3_source_id", "brightest_halo_sid"]
-    hdr = pd.read_csv(PHASE1_CSV, nrows=0).columns.tolist()
-    dtype_map = {c: str for c in id_cols if c in hdr}
-    df = pd.read_csv(PHASE1_CSV, dtype=dtype_map, keep_default_na=False, na_values=SAFE_NA_VALUES, low_memory=False)
+    df = read_metrics(PHASE1_CSV)
     df["source_id"] = df["source_id"].astype(str).str.strip()
 
     id_chk = validate_gaia_source_ids(df["source_id"].tolist(), allow_duplicates=False)

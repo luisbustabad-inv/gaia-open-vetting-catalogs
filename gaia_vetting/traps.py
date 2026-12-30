@@ -1,4 +1,4 @@
-"""Structured registry of all 22 empirical cross-survey traps documented across Colors #1–#22."""
+"""Structured registry of all 25 empirical cross-survey traps documented across Colors #1–#25."""
 
 from __future__ import annotations
 
@@ -41,11 +41,14 @@ TRAPS_REGISTRY: tuple[TrapSpec, ...] = (
     TrapSpec(20, "Unrefuted LPV/glare/WISE-sat./e->0.99 & UTF-8/'³ Cas'", ("Gaia DR4", "NEOWISE-R"), "c021", "8 impostors, 20 needing spectra, 1 e=0.990 in 55 BHs", "UTF-8 decode, W1<7 sat. guard, F2/F1>=1 (3 for M_G<0), K/K0", "gaia_vetting.neowise.compute_neowise_visit_metrics"),
     TrapSpec(21, "SNAD ZTF API 'mjd' = HMJD_UTC double-Roemer offset", ("ZTF DR",), "c016", "260 s median / <=492 s annual offset vs IRSA ZTF DR", "Subtract helio LTT (UTC) then add bary LTT (TDB)", "gaia_vetting.timescales.hmjd_utc_to_bjd_tdb"),
     TrapSpec(22, "Mixed epochs, orphan ID, 1-ULP pi_E & fake theta_E", ("Gaia DR4",), "c022", "5197.5 d offset; 1 orphan; 960/1,150 pinned pi_E; 318/380 theta_E veto", "Rescue all_source_*; err>=1e-6; Holl+23 red_chi2<=25", "gaia_vetting.astrometry.evaluate_microlens_posterior_hygiene"),
+    TrapSpec(23, "ORBITAL_M1 missing fluxratio, SB1 wobble, ZAMS floor & periastron Roche", ("Gaia DR4", "ZTF DR", "NEOWISE-R"), "c023", "1,891 ORBITAL_M1 NaN fluxratio; 24 orphans; 314 SB1 RVS outliers; 572 Holl+23", "Never veto NaN fluxratio; check m1_ref/flag; per-band ZAMS floor & periastron Roche", "gaia_vetting.binaries.compute_dual_band_glare_metrics"),
+    TrapSpec(24, "Inverted period>=period2, PulsationSB1, global solution_id & Hill vs MA01", ("Gaia DR4", "ZTF DR", "NEOWISE-R"), "c024", "962/1,102 (87.3%) inverted; 277 PulsationSB1; 8 orphans; 81 substellar RVCM pairs", "Swap to p_in<=p_out; unique solution_uid; Gladman+93 Hill for substellar vs MA01 stellar", "gaia_vetting.audit.audit_csv_file"),
+    TrapSpec(25, "EB overlap, unphysical tidal amps, crowded blends, mas pairs & SNAD clrcoeff", ("Gaia DR4", "ZTF DR"), "c025", "5,309 vari_eb; 3,649 NSS EB; 3,262 halos; 56 unphys. tidal; 95 res.-BLS; mas->arcsec pairs", "Residual -y_resid BLS after k=1,2 subtraction; Morris-Naftilan ceiling; SNAD catflags=0; str *_sid", "gaia_vetting.audit.audit_csv_file"),
 )
 
 
 def get_trap(number: int) -> TrapSpec:
-    """Return the :class:`TrapSpec` for trap ``number`` (``1``–``22``)."""
+    """Return the :class:`TrapSpec` for trap ``number`` (``1``–``25``)."""
     for t in TRAPS_REGISTRY:
         if t.number == int(number):
             return t

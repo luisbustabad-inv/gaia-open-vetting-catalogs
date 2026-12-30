@@ -32,7 +32,7 @@ from .ids_and_io import SAFE_NA_VALUES, validate_gaia_source_ids
 _LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 _CROSS_CAT_RE = re.compile(r"""["'](c0\d\d_[a-z0-9_]+/data/processed/[^"']+)["']""")
 _PRIMARY_ID_COLS = ("source_id", "dr3_source_id")
-_SECONDARY_ID_COLS = ("brightest_halo_sid", "desi_targetid", "ls_id", "ref_id")
+_SECONDARY_ID_COLS = ("brightest_halo_sid", "matched_dr3_sid", "desi_targetid", "ls_id", "ref_id")
 _SEP_COLS = ("nearest_nbr_arcsec", "halo_nb_sep_arcsec", "nearest_gaia_sep_arcsec")
 _META_REQUIRED_KEYS = ("title", "version", "description", "creators", "license")
 
@@ -86,7 +86,10 @@ def audit_csv_file(csv_path: Path) -> tuple[list[AuditFinding], list[AuditFindin
         errors.append(AuditFinding("ERROR", "CSV_READ_ERROR", label, f"Failed to read CSV header: {exc}"))
         return errors, warnings, {"rows": 0, "cols": 0}
 
-    id_cols_here = [c for c in hdr if c.lower() in _PRIMARY_ID_COLS or c.lower() in _SECONDARY_ID_COLS]
+    id_cols_here = [
+        c for c in hdr
+        if c.lower() in _PRIMARY_ID_COLS or c.lower() in _SECONDARY_ID_COLS or c.lower().endswith("_sid")
+    ]
     dtype_map = {c: str for c in id_cols_here}
     try:
         df = pd.read_csv(
@@ -104,7 +107,7 @@ def audit_csv_file(csv_path: Path) -> tuple[list[AuditFinding], list[AuditFindin
     for col in id_cols_here:
         cl = col.lower()
         vals = df[col].tolist()
-        if cl in _SECONDARY_ID_COLS:
+        if cl in _SECONDARY_ID_COLS or cl.endswith("_sid"):
             non_empty = [str(v).strip() for v in vals if not (v is None or pd.isna(v)) and str(v).strip()]
             bad = [
                 x for x in non_empty
@@ -112,6 +115,17 @@ def audit_csv_file(csv_path: Path) -> tuple[list[AuditFinding], list[AuditFindin
             ]
             if bad:
                 errors.append(AuditFinding("ERROR", "SECONDARY_ID_CORRUPT", f"{label}:{col}", f"{len(bad)} corrupt secondary ID(s), e.g. {bad[:2]}"))
+            elif non_empty:
+                sec_res = validate_gaia_source_ids(non_empty, allow_duplicates=True)
+                if sec_res["suspected_float64_rounding"]:
+                    errors.append(
+                        AuditFinding(
+                            "ERROR",
+                            "SECONDARY_ID_CORRUPT",
+                            f"{label}:{col}",
+                            "suspected IEEE-754 float64 rounding in secondary 19-digit IDs",
+                        )
+                    )
         else:
             res = validate_gaia_source_ids(vals, allow_duplicates=True)
             if res["bad_examples"] or res["suspected_float64_rounding"]:

@@ -340,11 +340,24 @@ def test_parse_dr4_exoplanet_comment_veto() -> None:
     assert gv.parse_dr4_exoplanet_comment_veto("REVIEW Gaia-1") == (False, "")
 
 
-def test_traps_registry_complete_22_and_filterable() -> None:
-    assert len(gv.TRAPS_REGISTRY) == 22
-    assert [t.number for t in gv.TRAPS_REGISTRY] == list(range(1, 23))
+def test_traps_registry_complete_25_and_filterable() -> None:
+    assert len(gv.TRAPS_REGISTRY) == 25
+    assert [t.number for t in gv.TRAPS_REGISTRY] == list(range(1, 26))
     assert gv.get_trap(21).first_catalog == "c016"
-    assert len(gv.list_traps("DR4")) >= 5
+    assert gv.get_trap(25).first_catalog == "c025"
+    assert len(gv.list_traps("DR4")) >= 8
+
+
+def test_audit_catches_matched_dr3_sid_float64_corruption(tmp_path: Path) -> None:
+    csv_p = tmp_path / "dr3_bad.csv"
+    csv_p.write_text(
+        "source_id,matched_dr3_sid,custom_partner_sid\n"
+        "4157861150955038464,4.1578611509550387e+18,4157861150955038464\n"
+        "4157861150955038592,,\n",
+        encoding="utf-8",
+    )
+    errs, _, _ = gv.audit_csv_file(csv_p)
+    assert any(f.code == "SECONDARY_ID_CORRUPT" and "matched_dr3_sid" in f.target for f in errs)
 
 
 def test_audit_detects_synthetic_corrupted_catalog(tmp_path: Path) -> None:
@@ -428,7 +441,7 @@ def test_audit_valid_synthetic_catalog_strict_and_cli_smoke(
     (cat / "zenodo_release" / "MANIFEST_SHA256.txt").write_text(mtxt, encoding="utf-8")
 
     assert cli_main(["traps", "--json"]) == 0
-    assert len(json.loads(capsys.readouterr().out)) == 22
+    assert len(json.loads(capsys.readouterr().out)) == 25
 
     assert cli_main(["check-csv", str(csv_p)]) == 0
     assert "errors=0, warnings=0" in capsys.readouterr().out

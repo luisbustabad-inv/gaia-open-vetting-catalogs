@@ -152,7 +152,7 @@ COMPANION_SPECS: list[tuple[str, str, list[str], list[str] | None]] = [
      ["source_id"]),
     ("nss_resolved_pair", "gaiadr4.nss_resolved_pair",
      ["source_id", "source_id_secondary", "separation", "separation_au"],
-     ["source_id"]),
+     None),
     ("nss_multiplicity", "gaiadr4.nss_multiplicity",
      ["source_id", "number_of_pairs", "related_sources"],
      ["source_id"]),
@@ -357,6 +357,20 @@ def _fetch_companion(
     return df
 
 
+def nearest_resolved_pairs(pairs: pd.DataFrame) -> pd.DataFrame:
+    """One deterministic pair per primary. Gaia separation is in mas."""
+    if pairs.empty:
+        return pd.DataFrame(columns=["source_id", "source_id_secondary", "separation", "separation_au"])
+    p = pairs.copy()
+    for col in ("source_id", "source_id_secondary"):
+        p[col] = p[col].astype(str).str.strip()
+    p["separation"] = pd.to_numeric(p["separation"], errors="raise") / 1000.0
+    return (
+        p.sort_values(["source_id", "separation", "source_id_secondary", "separation_au"], na_position="last")
+        .drop_duplicates("source_id")
+    )
+
+
 def _stage1_fetch_and_assemble() -> pd.DataFrame:
     ESA_DIR.mkdir(parents=True, exist_ok=True)
     if STAGE1_CSV.exists() and STAGE1_CSV.stat().st_size > 1_000_000:
@@ -501,7 +515,7 @@ def _stage1_fetch_and_assemble() -> pd.DataFrame:
                 "nss_fluxratio_lower": to_finite_float(best.get("fluxratio_lower")),
                 "nss_fluxratio_upper": to_finite_float(best.get("fluxratio_upper")),
                 "nss_m1_ref": str(best.get("m1_ref", "")).strip(),
-                "nss_mass_flag": str(best.get("flag", "")).strip(),
+                "nss_mass_flag": "" if pd.isna(best.get("flag")) else str(best.get("flag")).strip(),
             }
     df["in_nss_masses"] = df["source_id"].isin(nm_map)
     for col in ("nss_combination_method", "nss_m1", "nss_m1_lower", "nss_m1_upper", "nss_m2", "nss_m2_lower",
@@ -533,6 +547,7 @@ def _stage1_fetch_and_assemble() -> pd.DataFrame:
                           {"period": "rvs2b_period_d", "semi_amplitude_primary": "rvs2b_k1_kms", "mass_ratio": "rvs2b_q"})
     _attach_flag_and_cols("nss_acceleration_astro", "in_nss_acceleration", {"solution_type": "nss_acc_type"})
     _attach_flag_and_cols("nss_vim_fl", "in_nss_vim_fl", {"solution_type": "nss_vim_type"})
+    tables["nss_resolved_pair"] = nearest_resolved_pairs(tables["nss_resolved_pair"])
     _attach_flag_and_cols("nss_resolved_pair", "in_nss_resolved_pair", {"separation": "nss_rp_sep_arcsec", "separation_au": "nss_rp_sep_au"})
     _attach_flag_and_cols("nss_multiplicity", "in_nss_multiplicity", {"number_of_pairs": "nss_mult_n_pairs"})
     _attach_flag_and_cols("nss_non_linear_spectro", "in_nss_non_linear_spectro", {"solution_type": "nss_nls_type"})

@@ -5,6 +5,7 @@ Author: Bustabad Alonso, Luis (ORCID: 0009-0007-7015-0353)
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import shutil
@@ -37,6 +38,18 @@ def main() -> None:
     js = json.loads(PHASE2_JSON.read_text(encoding="utf-8"))
     bcs = js["bucket_counts"]
 
+    # A frozen follow-up supplement is valid for this target list only.
+    def key_pairs(name: str) -> dict[str, str]:
+        with (C25_ROOT / "data" / "processed" / name).open(encoding="utf-8", newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        pairs = {r["source_id"]: r.get("dr3_source_id", r.get("matched_dr3_sid", "")) for r in rows}
+        if len(pairs) != len(rows) or len(pairs) != 822:
+            raise ValueError("Check v1.0 follow-up context uniqueness and size")
+        return pairs
+
+    if key_pairs("c025_clean_compact_candidates_targets.csv") != key_pairs("c025_followup_context.csv"):
+        raise ValueError("Rebuild follow-up context for these target IDs")
+
     # Ensure report links work inside standalone ZIP too (no escaping links inside README).
     include_rel = [
         "zenodo_release/README.md",
@@ -45,6 +58,7 @@ def main() -> None:
         "data/processed/c025_clean_compact_candidates_targets.csv",
         "data/processed/c025_nss_orbit_and_rvs_overlap_audit.csv",
         "data/processed/phase1_summary.json",
+        "data/processed/c025_followup_context.csv",
         "reports/c025_final_report.md",
         "reports/c025_phase2_summary.json",
         "figures/fig1_dr4_vcc_5bucket_and_trap25.png",
@@ -90,10 +104,10 @@ def main() -> None:
             "version": "1.0",
             "description": (
                 f"Complete all-sky zero-VSX-leakage multi-survey vetting of all {js['n_total']:,} unique sources in "
-                f"gaiadr4.vari_compact_companion (1.9% overlap with DR3 Color #11), integrating 27 Gaia DR4 companion "
+                f"gaiadr4.vari_compact_companion (120 nearest DR3 links to Color #11, 117 unchanged IDs), integrating 27 Gaia DR4 companion "
                 f"tables, <=30 arcsec Gaia DR3 neighbor halos, AllWISE, 10.5-yr NEOWISE-R, unclipped dual-band ZTF DR "
                 f"curves (HMJD_UTC -> BJD_TDB), Morris-Naftilan tidal amplitude limits, Gaia RVS flat-RV refutations, "
-                f"and independent post-blind AAVSO VSX validation. Buckets: {bcs}."
+                f"and a post-selection comparison with VSX and OGLE. A supplement marks 470 of 822 targets for review. Buckets: {bcs}."
             ),
             "creators": [{"name": "Bustabad Alonso, Luis", "orcid": "0009-0007-7015-0353"}],
             "license": "cc-by-4.0",
