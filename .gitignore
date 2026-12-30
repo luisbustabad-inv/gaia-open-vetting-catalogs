@@ -66,6 +66,8 @@ c024_dr4_multiple_orbits_vetting/data/processed/c024_phase1_raw_metrics.csv
 c024_dr4_multiple_orbits_vetting/data/processed/color24_dr4_multiple_orbits_master.csv
 c024_dr4_multiple_orbits_vetting/data/processed/c024_unique_systems_summary.csv
 c024_dr4_multiple_orbits_vetting/data/processed/sweep_progress.log
+c026_dr4_vim_vetting/data/processed/c026_phase1_raw_metrics.csv
+c026_dr4_vim_vetting/data/processed/sweep_progress.log
 dr4_staging/
 
 # OS / IDE artifacts

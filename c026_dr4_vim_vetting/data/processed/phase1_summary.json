@@ -1,0 +1,21 @@
+{
+  "n_total": 3775,
+  "n_unique_source_id": 3775,
+  "n_vimf": 2841,
+  "n_viml": 934,
+  "n_in_gaia_source": 3775,
+  "n_ztf_dl_errors": 0,
+  "n_ztf_visible_ge12p5": 1964,
+  "n_ztf_analyzed_ge30": 1878,
+  "n_ztf_var_confirmed": 1872,
+  "n_ztf_flat_refutation": 0,
+  "n_neowise_ge6_visits": 3236,
+  "n_allwise_matches": 3535,
+  "n_vsx_matches": 3317,
+  "n_vsx_independent": 3317,
+  "n_halo_flagged": 783,
+  "n_close_unbound_blend": 69,
+  "n_close_pa_aligned_blend": 23,
+  "n_spurious_vim": 19,
+  "n_viml_unbound": 0
+}
