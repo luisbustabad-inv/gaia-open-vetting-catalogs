@@ -6,13 +6,13 @@
   "license_code": "MIT",
   "license_data": "CC-BY-4.0",
   "total_catalogs": 26,
-  "catalog_unit_tests": 624,
+  "catalog_unit_tests": 630,
   "library_unit_tests": 75,
-  "total_unit_tests": 699,
+  "total_unit_tests": 705,
   "unique_audited_stars": 249841,
   "star_catalog_audits": 254951,
   "traps_documented": 26,
-  "notes": "c001-c024 verified published on Zenodo with exact Concept + latest Version DOIs (c001 v1.2, c002-c018 v1.1, c019-c024 v1.0; c021 v1.0: 10.5281/zenodo.25651021, concept 10.5281/zenodo.25651020; c022 v1.0: 10.5281/zenodo.25712229, concept 10.5281/zenodo.25712228; c023 v1.0: 10.5281/zenodo.25745976, concept 10.5281/zenodo.25745975; c024 v1.0: 10.5281/zenodo.25764898, concept 10.5281/zenodo.25764897); c025 v1.0 (6,224 unique sources across gaiadr4.vari_compact_companion, 120 nearest DR3 / 117 unchanged IDs overlap w/ c011, 88.6% all-sky / 87.4% ZTF blind VSX contam. rejection; externally audited & patched with exact matched_dr3_sid strings, exact arcsec nss_resolved_pair + 8 nearest pairs, and 822-row c025_followup_context.csv OGLE+VSX supplement; ready for Zenodo upload); c026 v1.0 (3,775 unique sources across gaiadr4.nss_vim_fl, 2,841 VIMF + 934 VIML, 85.5% vari_eclipsing_binary, IPD PA alignment med 4.7 deg, 100% VIML Keplerian bound at 3sigma, 17/17 Galactic qso_candidates; packaged pending Zenodo & external audit); gaia_vetting v1.2.0 modular offline Python library & vetting-audit CLI (25 traps + *_sid secondary ID check).",
+  "notes": "c001-c024 verified published on Zenodo with exact Concept + latest Version DOIs (c001 v1.2, c002-c018 v1.1, c019-c024 v1.0; c021 v1.0: 10.5281/zenodo.25651021, concept 10.5281/zenodo.25651020; c022 v1.0: 10.5281/zenodo.25712229, concept 10.5281/zenodo.25712228; c023 v1.0: 10.5281/zenodo.25745976, concept 10.5281/zenodo.25745975; c024 v1.0: 10.5281/zenodo.25764898, concept 10.5281/zenodo.25764897); c025 v1.0 (6,224 unique sources across gaiadr4.vari_compact_companion, 120 nearest DR3 / 117 unchanged IDs overlap w/ c011; B1=8, B2=77, B3=2,078, B4=144, B5=3,917; blind VSX contam. rej. 99.4% all-sky / 98.9% isolated / 99.7% ZTF; active gaia_source flat-RVS 224, Roche overflow 5,138, tidal ceiling 350, phot_g_scanangle 273, 35 bound/69 marginal wide companions, exact matched_dr3_sid & arcsec nss_resolved_pair, reproducible PM-propagated OGLE-IV followup context; Zenodo draft 25788470 ready for update); c026 v1.0 (3,775 unique sources across gaiadr4.nss_vim_fl, 2,841 VIMF + 934 VIML, 85.5% vari_eclipsing_binary, IPD PA alignment med 4.7 deg, 100% VIML Keplerian bound at 3sigma, 17/17 Galactic qso_candidates; packaged pending Zenodo & external audit); gaia_vetting v1.2.0 modular offline Python library & vetting-audit CLI (25 traps + *_sid secondary ID check).",
   "catalogs": [
     {
       "color": 1,
@@ -348,7 +348,7 @@
       "status": "audited_ready_for_zenodo",
       "zenodo_doi": null,
       "zenodo_concept_doi": null,
-      "unit_tests": 43,
+      "unit_tests": 49,
       "readme_path": "c025_dr4_compact_companions/README.md"
     },
     {

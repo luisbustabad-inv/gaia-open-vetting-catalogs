@@ -3,7 +3,9 @@
     "title": "All-Sky Multi-Survey and Orbital-Photometric Audit of Gaia DR4 Compact Companion Candidates (v1.0)",
     "upload_type": "dataset",
     "version": "1.0",
-    "description": "Complete all-sky zero-VSX-leakage multi-survey vetting of all 6,224 unique sources in gaiadr4.vari_compact_companion (120 nearest DR3 links to Color #11, 117 unchanged IDs), integrating 27 Gaia DR4 companion tables, <=30 arcsec Gaia DR3 neighbor halos, AllWISE, 10.5-yr NEOWISE-R, unclipped dual-band ZTF DR curves (HMJD_UTC -> BJD_TDB), Morris-Naftilan tidal amplitude limits, Gaia RVS flat-RV refutations, and a post-selection comparison with VSX and OGLE. A supplement marks 470 of 822 targets for review. Buckets: {'CLEAN_ELLIPSOIDAL_COMPACT_CANDIDATE_ZTF_VETTED': 130, 'CLEAN_ELLIPSOIDAL_COMPACT_CANDIDATE_SOUTH_OR_BRIGHT': 692, 'CONTACT_OR_ECLIPSING_BINARY_EW_EA_EB': 1550, 'PULSATOR_ROTATOR_OR_UNPHYSICAL_ELLIPSOIDAL': 76, 'REFUTED_BLEND_HALO_SPURIOUS_ALIAS_OR_FLAT': 3776}.",
+    "publication_date": "2026-12-30",
+    "access_right": "open",
+    "description": "Complete all-sky zero-VSX/OGLE-leakage multi-survey vetting of all 6,224 unique sources in gaiadr4.vari_compact_companion (120 nearest DR3 links to Color #11, 117 unchanged IDs), integrating 27 Gaia DR4 companion tables, gaia_source flat-RV checks, astrometric+photometric spurious_signal, <=30 arcsec Gaia DR3 neighbor halos & best-tier wide-companion kinematics, AllWISE, 10.5-yr NEOWISE-R, unclipped dual-band ZTF DR curves (HMJD_UTC -> BJD_TDB), Roche-lobe overflow & Morris-Naftilan tidal amplitude ceilings, and reproducible post-selection comparison with VSX (blind contaminant rejection 99.4% all-sky / 98.9% isolated / 99.7% ZTF) and PM-propagated OGLE-IV OCVS (32/85 targets flagged for spectroscopic review). Buckets: {'CLEAN_ELLIPSOIDAL_COMPACT_CANDIDATE_ZTF_VETTED': 8, 'CLEAN_ELLIPSOIDAL_COMPACT_CANDIDATE_SOUTH_OR_BRIGHT': 77, 'CONTACT_OR_ECLIPSING_BINARY_EW_EA_EB': 2078, 'PULSATOR_ROTATOR_OR_UNPHYSICAL_ELLIPSOIDAL': 144, 'REFUTED_BLEND_HALO_SPURIOUS_ALIAS_OR_FLAT': 3917}.",
     "creators": [
       {
         "name": "Bustabad Alonso, Luis",
@@ -20,7 +22,15 @@
       "white dwarfs",
       "ZTF",
       "NEOWISE-R",
+      "OGLE",
       "open data"
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs",
+        "relation": "isSupplementedBy",
+        "resource_type": "software"
+      }
     ]
   }
 }

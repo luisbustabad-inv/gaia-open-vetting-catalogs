@@ -201,3 +201,68 @@ Cannot parse query 'SELECT COUNT(*) AS n FROM gaiadr4.dr3_neighbourhood t INNER 
 [2026-12-30 03:24:43]   [Stage 6] 20/25 chunks done (1463.0s)
 [2026-12-30 03:26:01]   [Stage 6] 25/25 chunks done (1541.1s)
 [2026-12-30 03:26:03] === Color #25 Phase 1 COMPLETE in 1544.5s (ztf_err=0) ===
+[2026-12-30 12:06:25] === Starting Color #25 (gaiadr4.vari_compact_companion, N=6,224) Phase 1 ===
+[2026-12-30 12:06:25] [Stage 1/6] Fetching Gaia DR4 vari_compact_companion + 27 companion tables...
+[2026-12-30 12:06:37]   [Stage 1] Verified seed parity: 6,224/6,224 unique source_ids=6,224
+[2026-12-30 12:06:37]   [Stage 1 cache] gaia_source: 6,222 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] all_source_astrometry: 6,224 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] all_source_photometry: 6,224 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] nss_two_body_orbit: 3,759 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] nss_masses: 105 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] nss_masses_supp: 0 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] rvs_two_body_orbit: 2 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] nss_acceleration_astro: 42 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] nss_vim_fl: 1 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] nss_resolved_pair: 338 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] nss_multiplicity: 2,762 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] nss_non_linear_spectro: 0 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] vari_eclipsing_binary: 5,309 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] vari_rrlyrae: 0 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] vari_cepheid: 3 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] vari_long_period_variable: 9 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] vari_yso: 0 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] vari_flaring_star: 0 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] vari_agn: 0 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] qso_candidates: 10 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] vari_rad_vel_statistics: 1,263 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] spurious_signal: 6,224 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] ap_xp: 6,224 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] ap_hot: 578 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] ap_rvs: 908 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] ap_emission: 913 rows
+[2026-12-30 12:06:37]   [Stage 1 cache] dr3_neighbourhood: 8,092 rows
+[2026-12-30 12:06:38] [Stage 1] Saved c025_stage1_rows_base.csv: 6,224 rows, orphans=2, in_nss_eb=3649, in_vari_eb=5309, in_nss_masses=105
+[2026-12-30 12:06:38] [Stage 2/6] Querying IRSA gaia_dr3_source <= 30" neighbor cones via TAP_UPLOAD (batch=250, 2 workers)...
+[2026-12-30 12:07:32]   [Stage 2] 5/25 halo batches done
+[2026-12-30 12:08:04]   [Stage 2] 10/25 halo batches done
+[2026-12-30 12:09:00]   [Stage 2] 15/25 halo batches done
+[2026-12-30 12:09:38]   [Stage 2] 20/25 halo batches done
+[2026-12-30 12:10:37]   [Stage 2] 25/25 halo batches done
+[2026-12-30 12:10:38] [Stage 2] Saved gaia_dr3_halos_c025.csv: 6,224 rows, halo_flagged=3262
+[2026-12-30 12:10:38] [Stage 3A] Using cached allwise_matches_c025.csv: 3,187 rows
+[2026-12-30 12:10:38] [Stage 3B] Using cached vsx_matches_c025.csv: 5,410 matches
+[2026-12-30 12:10:38] [Stage 3C] Running PM-propagated (2017.5 -> J2000) OGLE-IV OCVS (blg+gd) cross-match...
+[2026-12-30 12:10:43] [Stage 3C] Saved ogle_matches_c025.csv: 3,935 PM-propagated matches ({'C': 2209, 'NC': 1264, 'ELL': 462})
+[2026-12-30 12:10:43] [Stage 4] Using cached neowise_metrics_c025.csv: 6,224 rows
+[2026-12-30 12:10:43] [Stage 5/6] ZTF DR download for 3,040 visible (dec > -28, G >= 12.5) stars (8 workers)...
+[2026-12-30 12:10:43]   [Stage 5] 250/3040 (dl=0, cached=250, empty=0, err=0)
+[2026-12-30 12:10:43]   [Stage 5] 500/3040 (dl=0, cached=500, empty=0, err=0)
+[2026-12-30 12:10:43]   [Stage 5] 750/3040 (dl=0, cached=750, empty=0, err=0)
+[2026-12-30 12:10:43]   [Stage 5] 1000/3040 (dl=0, cached=1000, empty=0, err=0)
+[2026-12-30 12:10:43]   [Stage 5] 1250/3040 (dl=0, cached=1250, empty=0, err=0)
+[2026-12-30 12:10:43]   [Stage 5] 1500/3040 (dl=0, cached=1500, empty=0, err=0)
+[2026-12-30 12:10:43]   [Stage 5] 1750/3040 (dl=0, cached=1750, empty=0, err=0)
+[2026-12-30 12:10:43]   [Stage 5] 2000/3040 (dl=0, cached=2000, empty=0, err=0)
+[2026-12-30 12:10:43]   [Stage 5] 2250/3040 (dl=0, cached=2250, empty=0, err=0)
+[2026-12-30 12:10:43]   [Stage 5] 2500/3040 (dl=0, cached=2500, empty=0, err=0)
+[2026-12-30 12:10:43]   [Stage 5] 2750/3040 (dl=0, cached=2750, empty=0, err=0)
+[2026-12-30 12:10:43]   [Stage 5] 3000/3040 (dl=0, cached=3000, empty=0, err=0)
+[2026-12-30 12:10:43]   [Stage 5] 3040/3040 (dl=0, cached=3040, empty=0, err=0)
+[2026-12-30 12:10:43] [Stage 5] Complete: dl=0, cached=3040, empty=0, err=0
+[2026-12-30 12:10:44] [Stage 6/6] Reusing cached ztf_metrics_c025.csv (6,224 rows); recomputing Gaia/RVS/tidal/NSS/Holl23 physics...
+[2026-12-30 12:10:51]   [Stage 6] 5/25 chunks done (7.1s)
+[2026-12-30 12:10:51]   [Stage 6] 10/25 chunks done (7.3s)
+[2026-12-30 12:10:51]   [Stage 6] 15/25 chunks done (7.5s)
+[2026-12-30 12:10:51]   [Stage 6] 20/25 chunks done (7.5s)
+[2026-12-30 12:10:52]   [Stage 6] 25/25 chunks done (7.6s)
+[2026-12-30 12:10:55] === Color #25 Phase 1 COMPLETE in 270.1s (ztf_err=0) ===

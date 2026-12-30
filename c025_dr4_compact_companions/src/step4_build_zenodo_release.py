@@ -37,18 +37,22 @@ def main() -> None:
 
     js = json.loads(PHASE2_JSON.read_text(encoding="utf-8"))
     bcs = js["bucket_counts"]
+    fu = js.get("followup_context_summary", {})
+    rej = js["blind_vsx_contam_rejection"]
 
-    # A frozen follow-up supplement is valid for this target list only.
+    # Verify exact dynamic key parity between B1+B2 targets and reproducible follow-up context.
     def key_pairs(name: str) -> dict[str, str]:
         with (C25_ROOT / "data" / "processed" / name).open(encoding="utf-8", newline="") as stream:
             rows = list(csv.DictReader(stream))
-        pairs = {r["source_id"]: r.get("dr3_source_id", r.get("matched_dr3_sid", "")) for r in rows}
-        if len(pairs) != len(rows) or len(pairs) != 822:
-            raise ValueError("Check v1.0 follow-up context uniqueness and size")
+        pairs = {r["source_id"]: r.get("matched_dr3_sid", r.get("dr3_source_id", "")) for r in rows}
+        if len(pairs) != len(rows):
+            raise ValueError(f"{name}: duplicate source_id rows detected")
         return pairs
 
-    if key_pairs("c025_clean_compact_candidates_targets.csv") != key_pairs("c025_followup_context.csv"):
-        raise ValueError("Rebuild follow-up context for these target IDs")
+    tgt_pairs = key_pairs("c025_clean_compact_candidates_targets.csv")
+    fu_pairs = key_pairs("c025_followup_context.csv")
+    if len(tgt_pairs) != int(js["clean_b1_b2_total"]) or tgt_pairs != fu_pairs:
+        raise ValueError("Follow-up context key parity mismatch with B1+B2 targets")
 
     # Ensure report links work inside standalone ZIP too (no escaping links inside README).
     include_rel = [
@@ -102,18 +106,30 @@ def main() -> None:
             "title": "All-Sky Multi-Survey and Orbital-Photometric Audit of Gaia DR4 Compact Companion Candidates (v1.0)",
             "upload_type": "dataset",
             "version": "1.0",
+            "publication_date": "2026-12-30",
+            "access_right": "open",
             "description": (
-                f"Complete all-sky zero-VSX-leakage multi-survey vetting of all {js['n_total']:,} unique sources in "
+                f"Complete all-sky zero-VSX/OGLE-leakage multi-survey vetting of all {js['n_total']:,} unique sources in "
                 f"gaiadr4.vari_compact_companion (120 nearest DR3 links to Color #11, 117 unchanged IDs), integrating 27 Gaia DR4 companion "
-                f"tables, <=30 arcsec Gaia DR3 neighbor halos, AllWISE, 10.5-yr NEOWISE-R, unclipped dual-band ZTF DR "
-                f"curves (HMJD_UTC -> BJD_TDB), Morris-Naftilan tidal amplitude limits, Gaia RVS flat-RV refutations, "
-                f"and a post-selection comparison with VSX and OGLE. A supplement marks 470 of 822 targets for review. Buckets: {bcs}."
+                f"tables, gaia_source flat-RV checks, astrometric+photometric spurious_signal, <=30 arcsec Gaia DR3 neighbor halos "
+                f"& best-tier wide-companion kinematics, AllWISE, 10.5-yr NEOWISE-R, unclipped dual-band ZTF DR "
+                f"curves (HMJD_UTC -> BJD_TDB), Roche-lobe overflow & Morris-Naftilan tidal amplitude ceilings, "
+                f"and reproducible post-selection comparison with VSX (blind contaminant rejection {100*rej['all_sky_rate']:.1f}% all-sky / "
+                f"{100*rej['isolated_rate']:.1f}% isolated / {100*rej['ztf_subset_rate']:.1f}% ZTF) and PM-propagated OGLE-IV OCVS "
+                f"({fu.get('n_followup_flagged', 0)}/{fu.get('n_targets', 0)} targets flagged for spectroscopic review). Buckets: {bcs}."
             ),
             "creators": [{"name": "Bustabad Alonso, Luis", "orcid": "0009-0007-7015-0353"}],
             "license": "cc-by-4.0",
             "keywords": [
                 "Gaia DR4", "ellipsoidal variables", "compact companions", "black holes",
-                "neutron stars", "white dwarfs", "ZTF", "NEOWISE-R", "open data",
+                "neutron stars", "white dwarfs", "ZTF", "NEOWISE-R", "OGLE", "open data",
+            ],
+            "related_identifiers": [
+                {
+                    "identifier": "https://github.com/luisbustabad-inv/gaia-open-vetting-catalogs",
+                    "relation": "isSupplementedBy",
+                    "resource_type": "software",
+                }
             ],
         }
     }

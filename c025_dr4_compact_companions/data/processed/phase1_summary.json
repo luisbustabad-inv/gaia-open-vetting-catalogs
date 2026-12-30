@@ -10,12 +10,15 @@
   "n_neowise_vetted_ge6": 2818,
   "n_halo_flagged": 3262,
   "n_vsx_independent": 2223,
+  "n_ogle_matches": 3935,
   "n_in_nss_eclipsing_binary": 3649,
   "n_in_nss_dynamical": 108,
   "n_in_nss_masses": 105,
   "n_in_vari_eb": 5309,
-  "n_unphysical_tidal": 56,
-  "n_rvs_flat_refutes": 0,
-  "n_holl23_spurious": 144,
-  "elapsed_seconds": 1544.5
+  "n_roche_lobe_overflow": 5138,
+  "n_unphysical_tidal": 350,
+  "n_rvs_flat_refutes": 224,
+  "n_rvs_gaia_source_flat": 224,
+  "n_holl23_spurious": 273,
+  "elapsed_seconds": 270.1
 }

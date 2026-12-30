@@ -52,6 +52,7 @@ PHASE1_JSON = PROC_DIR / "phase1_summary.json"
 MASTER_CSV = PROC_DIR / "color25_dr4_compact_companions_master.csv"
 LEDGER_CSV = PROC_DIR / "c025_all_6224_ledger.csv"
 TARGETS_CSV = PROC_DIR / "c025_clean_compact_candidates_targets.csv"
+FOLLOWUP_CSV = PROC_DIR / "c025_followup_context.csv"
 OVERLAP_CSV = PROC_DIR / "c025_nss_orbit_and_rvs_overlap_audit.csv"
 PHASE2_JSON = REPORTS_DIR / "c025_phase2_summary.json"
 
@@ -138,11 +139,13 @@ def main() -> None:
             "source_id", "matched_dr3_sid", "ra", "dec", "phot_g_mean_mag", "bp_rp", "parallax",
             "period", "mod_min_mass_ratio", "mod_min_mass_ratio_one_sigma", "mod_min_mass_ratio_three_sigma",
             "gaia_a2_g", "gaia_a1_over_a2_g", "gaia_amp_bp_over_rp", "host_type", "r1_over_rl1_vcc",
-            "unphysical_tidal_amplitude", "in_nss_eclipsing_binary", "nss_dyn_type", "nss_m2_lower",
-            "in_vari_eb", "rvs_flat_refutes_compact", "holl23_spurious_flag",
+            "roche_lobe_overflow", "unphysical_tidal_amplitude", "in_nss_eclipsing_binary",
+            "nss_dyn_type", "nss_m2_lower", "in_vari_eb", "rvs_flat_refutes_compact",
+            "rvs_flat_source", "radial_velocity_error", "rv_nb_transits", "holl23_spurious_flag",
             "n_ztf_tot", "ztf_morph_class", "ztf_period_doubled", "bls_narrow_eclipse_flag",
             "halo_reason", "n_neowise_visits", "ir_vetted",
             "vsx_name", "vsx_type", "vsx_provenance", "vsx_class_group",
+            "ogle_id", "ogle_subtype",
             "final_bucket", "bucket_reason", "compact_tier",
         ] if c in df.columns
     ]
@@ -165,6 +168,27 @@ def main() -> None:
     ]
     df_tgt[target_cols].to_csv(TARGETS_CSV, index=False, encoding="utf-8")
 
+    # Reproducible post-selection follow-up context table (unified column schema, zero leakage).
+    contam_grps = ("VSX_INDEP_EW_EA_EB", "VSX_INDEP_PULSATOR", "VSX_INDEP_ROTATOR_LPV")
+    fu = pd.DataFrame(index=df_tgt.index)
+    fu["source_id"] = df_tgt["source_id"].astype(str)
+    fu["matched_dr3_sid"] = df_tgt["matched_dr3_sid"].fillna("").astype(str) if "matched_dr3_sid" in df_tgt.columns else ""
+    fu["final_bucket"] = df_tgt["final_bucket"].astype(str)
+    fu["compact_tier"] = df_tgt["compact_tier"].astype(str)
+    fu["vsx_conflict"] = (
+        (df_tgt["vsx_provenance"].astype(str) == "VSX_INDEPENDENT")
+        & df_tgt["vsx_class_group"].astype(str).isin(contam_grps)
+    )
+    fu["ogle_id"] = df_tgt["ogle_id"].fillna("").astype(str).str.strip() if "ogle_id" in df_tgt.columns else ""
+    fu["ogle_subtype"] = df_tgt["ogle_subtype"].fillna("").astype(str).str.strip() if "ogle_subtype" in df_tgt.columns else ""
+    fu["ogle_sep_arcsec"] = pd.to_numeric(df_tgt["ogle_sep_arcsec"], errors="coerce") if "ogle_sep_arcsec" in df_tgt.columns else float("nan")
+    fu["ogle_period_d"] = pd.to_numeric(df_tgt["ogle_period_d"], errors="coerce") if "ogle_period_d" in df_tgt.columns else float("nan")
+    fu["ogle_eclipsing"] = fu["ogle_subtype"].isin(["C", "NC"])
+    fu["followup_flag"] = fu["vsx_conflict"] | fu["ogle_eclipsing"]
+    fu["radius_gt_rl"] = pd.to_numeric(df_tgt["r1_over_rl1_vcc"], errors="coerce") > 1.0
+    fu["tidal_ratio_gt_3"] = pd.to_numeric(df_tgt["obs_over_max_tidal"], errors="coerce") > 3.0
+    fu.to_csv(FOLLOWUP_CSV, index=False, encoding="utf-8")
+
     # NSS dynamical orbit & RVS overlap table.
     has_dyn_or_rvs = (
         (df["nss_dyn_type"].fillna("").astype(str).str.strip() != "")
@@ -181,9 +205,11 @@ def main() -> None:
             "nss_fluxratio", "nss_f_ratio_eff_single", "nss_glare_luminous_veto",
             "nss_fluxratio_luminous_veto", "nss_roche_periastron_warn",
             "in_rvs_two_body_orbit", "rvs2b_period_d", "rvs2b_k1_kms",
+            "radial_velocity", "radial_velocity_error", "rv_nb_transits", "rv_renormalised_gof",
             "num_selected_rv", "trimmed_range_rv", "range_rv", "std_dev_over_rms_err_rv",
             "rvs_span_used_kms", "rvs_expected_2k1_i30_kms",
-            "rvs_flat_refutes_compact", "vsx_name", "vsx_type", "final_bucket", "bucket_reason",
+            "rvs_flat_refutes_compact", "rvs_flat_source",
+            "vsx_name", "vsx_type", "final_bucket", "bucket_reason",
         ] if c in df_ov.columns
     ]
     df_ov[ov_cols].to_csv(OVERLAP_CSV, index=False, encoding="utf-8")
@@ -196,21 +222,51 @@ def main() -> None:
         t: int((df_tgt["compact_tier"] == t).sum()) for t in (TIER_1A, TIER_1B, TIER_1C)
     }
     b1_df = df[df["final_bucket"] == BUCKET_B1_CLEAN_ZTF]
+    b2_df = df[df["final_bucket"] == BUCKET_B2_CLEAN_SOUTH_OR_BRIGHT]
     b1_tier_counts = {t: int((b1_df["compact_tier"] == t).sum()) for t in (TIER_1A, TIER_1B, TIER_1C)}
 
-    # Blind post-hoc VSX validation benchmark.
+    # Blind post-hoc VSX validation benchmark (all-sky, ZTF-analyzed, AND isolated CLEAN_ISOLATED).
     vsx_ind = df[df["vsx_provenance"] == "VSX_INDEPENDENT"].copy()
-    contam_grps = ("VSX_INDEP_EW_EA_EB", "VSX_INDEP_PULSATOR", "VSX_INDEP_ROTATOR_LPV")
     vsx_contam = vsx_ind[vsx_ind["vsx_class_group"].isin(contam_grps)]
     n_contam_tot = int(len(vsx_contam))
     n_contam_rej = int((~vsx_contam["final_bucket"].isin([BUCKET_B1_CLEAN_ZTF, BUCKET_B2_CLEAN_SOUTH_OR_BRIGHT])).sum())
     rej_ci_lo, rej_ci_hi = _wilson_ci95(n_contam_rej, n_contam_tot)
 
-    # Also measure ZTF-subset blind contaminant rejection (where full photometric vetting acts).
+    # ZTF-subset blind contaminant rejection (where full photometric vetting acts).
     vsx_contam_ztf = vsx_contam[pd.to_numeric(vsx_contam["n_ztf_tot"], errors="coerce").fillna(0) >= 30]
     n_cz_tot = int(len(vsx_contam_ztf))
     n_cz_rej = int((~vsx_contam_ztf["final_bucket"].isin([BUCKET_B1_CLEAN_ZTF, BUCKET_B2_CLEAN_SOUTH_OR_BRIGHT])).sum())
     cz_ci_lo, cz_ci_hi = _wilson_ci95(n_cz_rej, n_cz_tot)
+
+    # Isolated-star morphological/physical contaminant rejection (excluding <=30" halo blends).
+    vsx_contam_iso = vsx_contam[vsx_contam["halo_reason"].astype(str) == "CLEAN_ISOLATED"]
+    n_ci_tot = int(len(vsx_contam_iso))
+    n_ci_rej = int((~vsx_contam_iso["final_bucket"].isin([BUCKET_B1_CLEAN_ZTF, BUCKET_B2_CLEAN_SOUTH_OR_BRIGHT])).sum())
+    ci_ci_lo, ci_ci_hi = _wilson_ci95(n_ci_rej, n_ci_tot)
+
+    fu_b1 = fu[fu["final_bucket"] == BUCKET_B1_CLEAN_ZTF]
+    fu_b2 = fu[fu["final_bucket"] == BUCKET_B2_CLEAN_SOUTH_OR_BRIGHT]
+    b2_ztf_n = pd.to_numeric(b2_df["n_ztf_tot"], errors="coerce").fillna(0)
+    followup_summary = {
+        "n_targets": int(len(fu)),
+        "n_ogle_matched": int((fu["ogle_id"] != "").sum()),
+        "n_ogle_c": int((fu["ogle_subtype"] == "C").sum()),
+        "n_ogle_nc": int((fu["ogle_subtype"] == "NC").sum()),
+        "n_ogle_ell": int((fu["ogle_subtype"] == "ELL").sum()),
+        "n_ogle_eclipsing": int(fu["ogle_eclipsing"].sum()),
+        "n_vsx_conflict": int(fu["vsx_conflict"].sum()),
+        "n_both_vsx_and_ogle_ecl": int((fu["vsx_conflict"] & fu["ogle_eclipsing"]).sum()),
+        "n_followup_flagged": int(fu["followup_flag"].sum()),
+        "n_b1_ogle_matched": int((fu_b1["ogle_id"] != "").sum()),
+        "n_b1_ogle_eclipsing": int(fu_b1["ogle_eclipsing"].sum()),
+        "n_b1_ogle_ell": int((fu_b1["ogle_subtype"] == "ELL").sum()),
+        "n_b2_ogle_matched": int((fu_b2["ogle_id"] != "").sum()),
+        "n_b2_ogle_eclipsing": int(fu_b2["ogle_eclipsing"].sum()),
+        "n_b2_ogle_ell": int((fu_b2["ogle_subtype"] == "ELL").sum()),
+        "n_b2_ztf_zero": int((b2_ztf_n == 0).sum()),
+        "n_b2_ztf_1_29": int(((b2_ztf_n >= 1) & (b2_ztf_n < 30)).sum()),
+        "n_b2_ztf_ge30": int((b2_ztf_n >= 30).sum()),
+    }
 
     vsx_group_breakdown: dict[str, dict[str, int]] = {}
     for grp, gdf in vsx_ind.groupby("vsx_class_group"):
@@ -259,9 +315,13 @@ def main() -> None:
         "n_nss_glare_or_fluxratio_vetoed": int((df["nss_glare_luminous_veto"].astype(bool) | df["nss_fluxratio_luminous_veto"].astype(bool)).sum()),
         "n_in_rvs_two_body_orbit": int(df["in_rvs_two_body_orbit"].astype(bool).sum()),
         "n_in_nss_acceleration": int(df["in_nss_acceleration"].astype(bool).sum()),
+        "n_roche_lobe_overflow": int(df["roche_lobe_overflow"].astype(bool).sum()) if "roche_lobe_overflow" in df.columns else 0,
         "n_unphysical_tidal_amplitude": int(df["unphysical_tidal_amplitude"].astype(bool).sum()),
         "n_rvs_flat_refutes_compact": int(df["rvs_flat_refutes_compact"].astype(bool).sum()),
+        "n_rvs_gaia_source_flat": int((df["rvs_flat_source"].astype(str) == "GAIA_SOURCE_FLAT_RV").sum()) if "rvs_flat_source" in df.columns else 0,
         "n_holl23_spurious": int(df["holl23_spurious_flag"].astype(bool).sum()),
+        "n_phot_g_scanangle_spurious": int((pd.to_numeric(df["phot_g_scanangle_sig24"], errors="coerce") >= 5.0).sum()) if "phot_g_scanangle_sig24" in df.columns else 0,
+        "n_ztf_irregular_moved_b5": int((df["bucket_reason"].astype(str) == "ZTF_IRREGULAR_OR_UNCONFIRMED").sum()),
         "n_ztf_bls_narrow_eclipse": int(df["bls_narrow_eclipse_flag"].astype(bool).sum()),
         "n_ztf_period_doubled": int(df["ztf_period_doubled"].astype(bool).sum()),
         "n_halo_flagged": int((~df["halo_reason"].astype(str).isin(["", "CLEAN", "CLEAN_ISOLATED"])).sum()),
@@ -269,6 +329,7 @@ def main() -> None:
         "n_wide_marginal_1_2x_vesc": int((df["wide_companion_kinematic_tier"].astype(str) == "MARGINAL_1_TO_2X_VESC").sum()),
         "n_wise_saturated": int(df["wise_saturated"].astype(bool).sum()),
         "n_ir_vetted": int(df["ir_vetted"].astype(bool).sum()),
+        "n_ogle_all_6224_matches": int((df["ogle_id"].fillna("").astype(str).str.strip() != "").sum()) if "ogle_id" in df.columns else 0,
         "gaia_a2s_zero_fraction_g": float((pd.to_numeric(df["gaia_a2s_abs_g"], errors="coerce") < 1e-10).mean()),
     }
 
@@ -299,17 +360,24 @@ def main() -> None:
             "ztf_subset_rate": float(n_cz_rej / n_cz_tot) if n_cz_tot > 0 else 0.0,
             "ztf_subset_wilson95_low": float(cz_ci_lo),
             "ztf_subset_wilson95_high": float(cz_ci_hi),
+            "isolated_rejected": n_ci_rej,
+            "isolated_total": n_ci_tot,
+            "isolated_rate": float(n_ci_rej / n_ci_tot) if n_ci_tot > 0 else 0.0,
+            "isolated_wilson95_low": float(ci_ci_lo),
+            "isolated_wilson95_high": float(ci_ci_hi),
         },
+        "followup_context_summary": followup_summary,
         "vsx_group_breakdown": vsx_group_breakdown,
         "trap25_stats": trap25_stats,
         "top_bucket_reasons": reason_counts,
         "top_highlights": top_highlights,
     }
     PHASE2_JSON.write_text(dumps_strict_json(sanitize_json(summary)), encoding="utf-8")
-    print(f"[Phase 2] Saved master={len(df):,}, targets={len(df_tgt):,}, overlaps={len(df_ov):,}")
+    print(f"[Phase 2] Saved master={len(df):,}, targets={len(df_tgt):,}, followup={len(fu):,}, overlaps={len(df_ov):,}")
     print(f"  Buckets: {bucket_counts}")
     print(f"  Blind VSX contam rej (all): {n_contam_rej}/{n_contam_tot} ({100*summary['blind_vsx_contam_rejection']['all_sky_rate']:.1f}%)")
     print(f"  Blind VSX contam rej (ZTF): {n_cz_rej}/{n_cz_tot} ({100*summary['blind_vsx_contam_rejection']['ztf_subset_rate']:.1f}%)")
+    print(f"  Blind VSX contam rej (iso): {n_ci_rej}/{n_ci_tot} ({100*summary['blind_vsx_contam_rejection']['isolated_rate']:.1f}%)")
 
 
 if __name__ == "__main__":

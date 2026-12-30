@@ -37,6 +37,7 @@ from dr4_vcc_math import (
     is_holl23_spurious_astrometric_scanangle,
     parse_gaia_vcc_harmonics,
     parse_six_tuple,
+    select_best_wide_companion,
 )
 
 
@@ -571,16 +572,8 @@ def test_classifier_wise_saturation_guard() -> None:
     assert b == BUCKET_B2_CLEAN_SOUTH_OR_BRIGHT
 
 
-def test_classifier_gaia_vari_eb_overruled_by_clean_ztf_ellipsoidal() -> None:
-    row = {
-        "mod_min_mass_ratio_three_sigma": 0.8,
-        "halo_reason": "CLEAN",
-        "ztf_morph_class": "CLEAN_ELLIPSOIDAL",
-        "in_vari_eb": True,
-        "vari_eb_model_type": "ELLIPSOIDAL_ON_COSINE",
-        "in_nss_eclipsing_binary": True,
-    }
-    b, _, _ = classify_c025_row({
+def test_classifier_gaia_vari_eb_not_overruled_by_clean_ztf_ellipsoidal() -> None:
+    b_ecl, r_ecl, _ = classify_c025_row({
         "mod_min_mass_ratio_three_sigma": 0.8,
         "halo_reason": "CLEAN_ISOLATED",
         "ztf_morph_class": "CLEAN_ELLIPSOIDAL",
@@ -588,7 +581,150 @@ def test_classifier_gaia_vari_eb_overruled_by_clean_ztf_ellipsoidal() -> None:
         "vari_eb_model_type": "TWOGAUSSIANS_WITH_ELLIPSOIDAL_ON_ECLIPSE1",
         "in_nss_eclipsing_binary": True,
     })
-    assert b == BUCKET_B1_CLEAN_ZTF
+    assert b_ecl == BUCKET_B3_ECLIPSING_OR_LUMINOUS
+    assert r_ecl == "DR4_VARI_EB_TWOGAUSSIANS_WITH_ELLIPSOIDAL_ON_ECLIPSE1"
+
+    b_ell, _, _ = classify_c025_row({
+        "mod_min_mass_ratio_three_sigma": 0.8,
+        "halo_reason": "CLEAN_ISOLATED",
+        "ztf_morph_class": "CLEAN_ELLIPSOIDAL",
+        "in_vari_eb": True,
+        "vari_eb_model_type": "ELLIPSOIDAL",
+        "in_nss_eclipsing_binary": True,
+    })
+    assert b_ell == BUCKET_B1_CLEAN_ZTF
+
+
+def test_roche_lobe_overflow_vetoes_contact_binary_only_at_high_plx_snr() -> None:
+    b_ov, r_ov, _ = classify_c025_row({
+        "mod_min_mass_ratio_three_sigma": 0.7,
+        "halo_reason": "CLEAN_ISOLATED",
+        "ztf_morph_class": "CLEAN_ELLIPSOIDAL",
+        "parallax_snr": 12.0,
+        "r1_over_rl1_vcc": 1.28,
+        "roche_lobe_overflow": True,
+    })
+    assert b_ov == BUCKET_B3_ECLIPSING_OR_LUMINOUS
+    assert r_ov == "ROCHE_LOBE_OVERFLOW_CONTACT"
+
+    b_low, _, _ = classify_c025_row({
+        "mod_min_mass_ratio_three_sigma": 0.7,
+        "halo_reason": "CLEAN_ISOLATED",
+        "ztf_morph_class": "CLEAN_ELLIPSOIDAL",
+        "parallax_snr": 3.2,
+        "r1_over_rl1_vcc": 1.28,
+        "roche_lobe_overflow": False,
+    })
+    assert b_low == BUCKET_B1_CLEAN_ZTF
+
+
+def test_tidal_physics_flags_unphysical_without_r1_rl1_cap_and_giants() -> None:
+    # Mimics 6026003321478365952 (r1/rl1 ~ 0.32 >= 0.25, obs/max >> 3x)
+    res_ms = evaluate_vcc_host_and_tidal_physics(
+        phot_g=14.5,
+        bp_rp=0.85,
+        parallax_mas=1.2,
+        parallax_error_mas=0.15,
+        ag_est=0.2,
+        teff_ap=5600.0,
+        radius_flame=2.3,
+        mass_flame=1.1,
+        m1_nss=float("nan"),
+        period_vcc_d=6.41,
+        q_med=1.5,
+        q_3sig=1.1,
+        gaia_a2_g=0.133,
+    )
+    assert res_ms["r1_over_rl1_vcc"] > 0.25
+    assert res_ms["obs_over_max_tidal"] > 3.0
+    assert res_ms["unphysical_tidal_amplitude"] is True
+
+    res_rg = evaluate_vcc_host_and_tidal_physics(
+        phot_g=11.0,
+        bp_rp=1.35,
+        parallax_mas=2.0,
+        parallax_error_mas=0.05,
+        ag_est=0.0,
+        teff_ap=4300.0,
+        radius_flame=10.0,
+        mass_flame=1.4,
+        m1_nss=float("nan"),
+        period_vcc_d=45.0,
+        q_med=1.0,
+        q_3sig=0.5,
+        gaia_a2_g=0.08,
+    )
+    assert res_rg["host_type"] == "RED_GIANT_OR_SUBGIANT"
+    assert res_rg["obs_over_max_tidal"] > 3.0
+    assert res_rg["unphysical_tidal_amplitude"] is True
+
+
+def test_rvs_consistency_flags_gaia_source_flat_rv() -> None:
+    res = evaluate_rvs_consistency(
+        num_selected_rv=float("nan"),
+        trimmed_range_rv=float("nan"),
+        m1_est_msun=1.0,
+        q_3sig=0.6,
+        period_vcc_d=0.40,
+        in_vari_rv_stats=False,
+        radial_velocity_error=5.8,
+        rv_nb_transits=24,
+        rv_renormalised_gof=float("nan"),
+    )
+    assert res["rvs_flat_refutes_compact"] is True
+    assert res["rvs_flat_source"] == "GAIA_SOURCE_FLAT_RV"
+
+    res_var = evaluate_rvs_consistency(
+        num_selected_rv=float("nan"),
+        trimmed_range_rv=float("nan"),
+        m1_est_msun=1.0,
+        q_3sig=0.6,
+        period_vcc_d=0.40,
+        in_vari_rv_stats=True,
+        radial_velocity_error=5.8,
+        rv_nb_transits=24,
+    )
+    assert res_var["rvs_flat_refutes_compact"] is False
+
+
+def test_holl23_spurious_catches_phot_g_scanangle_sig24() -> None:
+    assert is_holl23_spurious_astrometric_scanangle(
+        gof=1.2, significance=25.0, astro_scanangle_red_chi2=2.0, phot_g_scanangle_sig24=5.4
+    ) is True
+    assert is_holl23_spurious_astrometric_scanangle(
+        gof=1.2, significance=25.0, astro_scanangle_red_chi2=2.0, phot_g_scanangle_sig24=2.1
+    ) is False
+
+
+def test_select_best_wide_companion_prefers_bound_over_first_unbound() -> None:
+    cands = [
+        {"wide_companion_kinematic_tier": "UNBOUND_GT_2X_VESC", "bound_wide_dv_over_vesc": 18.0, "bound_wide_sep_au": 8000.0},
+        {"wide_companion_kinematic_tier": "MARGINAL_1_TO_2X_VESC", "bound_wide_dv_over_vesc": 1.4, "bound_wide_sep_au": 3000.0},
+        {"wide_companion_kinematic_tier": "BOUND_LE_1X_VESC", "bound_wide_dv_over_vesc": 0.42, "bound_wide_sep_au": 2100.0},
+    ]
+    best = select_best_wide_companion(cands)
+    assert best["wide_companion_kinematic_tier"] == "BOUND_LE_1X_VESC"
+    assert best["bound_wide_dv_over_vesc"] == pytest.approx(0.42)
+    assert select_best_wide_companion([])["wide_companion_kinematic_tier"] == "NONE"
+
+
+def test_classifier_ztf_irregular_ge30_routes_to_b5_not_b2() -> None:
+    b, rsn, _ = classify_c025_row({
+        "mod_min_mass_ratio_three_sigma": 0.6,
+        "halo_reason": "CLEAN_ISOLATED",
+        "ztf_morph_class": "IRREGULAR_OR_UNCONFIRMED",
+        "n_ztf_tot": 240,
+    })
+    assert b == BUCKET_B5_REFUTED_BLEND_SPURIOUS
+    assert rsn == "ZTF_IRREGULAR_OR_UNCONFIRMED"
+
+    b2, _, _ = classify_c025_row({
+        "mod_min_mass_ratio_three_sigma": 0.6,
+        "halo_reason": "CLEAN_ISOLATED",
+        "ztf_morph_class": "INSUFFICIENT_ZTF",
+        "n_ztf_tot": 12,
+    })
+    assert b2 == BUCKET_B2_CLEAN_SOUTH_OR_BRIGHT
 
 
 def test_classifier_spurious_and_agn_and_flat_quiet() -> None:

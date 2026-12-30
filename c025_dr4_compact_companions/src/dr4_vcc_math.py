@@ -239,10 +239,14 @@ def is_holl23_spurious_astrometric_scanangle(
     significance: Any,
     astro_scanangle_red_chi2: Any = float("nan"),
     astro_scanangle_sig35: Any = float("nan"),
+    phot_g_scanangle_sig24: Any = float("nan"),
 ) -> bool:
-    """Flag Holl et al. (2023) scan-angle spurious astrometric artifacts."""
+    """Flag Holl et al. (2023) scan-angle spurious astrometric or photometric artifacts."""
     sc = to_finite_float(astro_scanangle_red_chi2)
     if math.isfinite(sc) and sc >= 25.0:
+        return True
+    ps24 = to_finite_float(phot_g_scanangle_sig24)
+    if math.isfinite(ps24) and ps24 >= 5.0:
         return True
     s35 = to_finite_float(astro_scanangle_sig35)
     sig = to_finite_float(significance)
@@ -366,15 +370,21 @@ def evaluate_vcc_host_and_tidal_physics(
             if math.isfinite(a2g) and a2_max_tidal > 1e-8:
                 obs_over_max_tidal = a2g / a2_max_tidal
 
-    # Conservative Trap #25 unphysical tidal amplitude veto:
-    # Only fire on well-measured MS stars at P > 3 d where Roche filling is impossible (f < 0.25)
-    # and the observed double-wave amplitude exceeds 3x the generous radiative tidal ceiling.
+    # Trap #25 Roche-lobe overflow veto (contact / W UMa binaries with reliable parallax):
+    # A detached star orbiting a dark compact object cannot exceed R1 / RL1 > 1.05.
+    roche_lobe_overflow = bool(
+        math.isfinite(plx_snr) and plx_snr >= 5.0
+        and math.isfinite(r1_over_rl1) and r1_over_rl1 > 1.05
+    )
+
+    # Trap #25 unphysical tidal amplitude veto:
+    # Any non-degenerate star with reliable parallax whose observed double-wave amplitude
+    # (A2_g >= 0.025 mag) exceeds 3x the generous radiative Morris-Naftilan ceiling
+    # cannot be driven by pure tidal ellipsoidal distortion (no arbitrary r1/rl1 < 0.25 cap).
     unphysical_tidal = bool(
-        host_type == "MAIN_SEQUENCE"
-        and math.isfinite(per) and per > 3.0
+        host_type in ("MAIN_SEQUENCE", "RED_GIANT_OR_SUBGIANT", "SUPERGIANT_OR_BRIGHT_GIANT", "LUMINOUS_OB_STAR")
         and math.isfinite(plx_snr) and plx_snr >= 5.0
-        and math.isfinite(r1_over_rl1) and r1_over_rl1 < 0.25
-        and math.isfinite(a2_max_tidal) and a2_max_tidal < 0.008
+        and math.isfinite(a2_max_tidal) and a2_max_tidal > 0.0
         and math.isfinite(a2g) and a2g >= 0.025
         and a2g > 3.0 * a2_max_tidal
     )
@@ -396,6 +406,7 @@ def evaluate_vcc_host_and_tidal_physics(
         "r1_over_rl1_vcc": float(r1_over_rl1) if math.isfinite(r1_over_rl1) else float("nan"),
         "a2_max_tidal_mag": float(a2_max_tidal) if math.isfinite(a2_max_tidal) else float("nan"),
         "obs_over_max_tidal": float(obs_over_max_tidal) if math.isfinite(obs_over_max_tidal) else float("nan"),
+        "roche_lobe_overflow": roche_lobe_overflow,
         "unphysical_tidal_amplitude": unphysical_tidal,
     }
 
@@ -409,11 +420,16 @@ def evaluate_rvs_consistency(
     m1_est_msun: float,
     q_3sig: float,
     period_vcc_d: float,
+    in_vari_rv_stats: bool = False,
+    radial_velocity_error: float = float("nan"),
+    rv_nb_transits: float = float("nan"),
+    rv_renormalised_gof: float = float("nan"),
 ) -> dict[str, Any]:
-    """Check whether Gaia DR4 RVS time-series flatness refutes a massive close companion.
+    """Check whether Gaia DR4 RVS flatness refutes a massive close companion.
 
-    Uses live ``gaiadr4.vari_rad_vel_statistics`` columns: ``num_selected_rv``,
-    ``trimmed_range_rv`` (fallback ``range_rv``), and ``std_dev_over_rms_err_rv``.
+    Combines (1) ``gaiadr4.vari_rad_vel_statistics`` (RV-variable subset) and
+    (2) ``gaiadr4.gaia_source`` (``radial_velocity_error``, ``rv_nb_transits``,
+    ``rv_renormalised_gof``) for sources absent from ``vari_rad_vel_statistics``.
     """
     n_rv = to_finite_float(num_selected_rv)
     span_t = to_finite_float(trimmed_range_rv)
@@ -423,6 +439,9 @@ def evaluate_rvs_consistency(
     m1 = to_finite_float(m1_est_msun)
     q3 = to_finite_float(q_3sig)
     per = to_finite_float(period_vcc_d)
+    rv_err = to_finite_float(radial_velocity_error)
+    rv_ntr = to_finite_float(rv_nb_transits)
+    rv_gof = to_finite_float(rv_renormalised_gof)
 
     expected_2k_i30 = float("nan")
     expected_2k_i60 = float("nan")
@@ -432,18 +451,32 @@ def evaluate_rvs_consistency(
         expected_2k_i30 = 2.0 * k_edge * math.sin(math.radians(30.0))
         expected_2k_i60 = 2.0 * k_edge * math.sin(math.radians(60.0))
 
-    rvs_flat_refutes = bool(
+    rvs_stats_flat = bool(
         math.isfinite(n_rv) and n_rv >= 6.0
         and math.isfinite(rv_span) and rv_span >= 0.0
         and math.isfinite(expected_2k_i30) and expected_2k_i30 >= 60.0
         and rv_span < 0.25 * expected_2k_i30
         and ((not math.isfinite(sd_over_err)) or sd_over_err < 2.5)
     )
+    rvs_gaia_source_flat = bool(
+        (not bool(in_vari_rv_stats))
+        and math.isfinite(rv_ntr) and rv_ntr >= 6.0
+        and math.isfinite(rv_err) and 0.0 < rv_err <= 10.0
+        and math.isfinite(expected_2k_i30) and expected_2k_i30 >= 60.0
+        and rv_err < 0.15 * expected_2k_i30
+        and ((not math.isfinite(rv_gof)) or rv_gof < 4.0)
+    )
+    rvs_flat_refutes = bool(rvs_stats_flat or rvs_gaia_source_flat)
+    rvs_flat_source = (
+        "VARI_RV_STATS" if rvs_stats_flat
+        else ("GAIA_SOURCE_FLAT_RV" if rvs_gaia_source_flat else "NONE")
+    )
     return {
         "rvs_expected_2k1_i30_kms": float(expected_2k_i30) if math.isfinite(expected_2k_i30) else float("nan"),
         "rvs_expected_2k1_i60_kms": float(expected_2k_i60) if math.isfinite(expected_2k_i60) else float("nan"),
         "rvs_span_used_kms": float(rv_span) if math.isfinite(rv_span) else float("nan"),
         "rvs_flat_refutes_compact": rvs_flat_refutes,
+        "rvs_flat_source": rvs_flat_source,
     }
 
 
@@ -645,6 +678,48 @@ def evaluate_resolved_bound_wide_companion(
         "bound_wide_dv_over_vesc": float(ratio),
         "wide_companion_kinematic_tier": tier,
     }
+
+
+_WIDE_TIER_RANK: dict[str, int] = {
+    "BOUND_LE_1X_VESC": 0,
+    "MARGINAL_1_TO_2X_VESC": 1,
+    "UNBOUND_GT_2X_VESC": 2,
+    "NONE": 3,
+}
+
+
+def select_best_wide_companion(candidates: list[dict[str, Any]]) -> dict[str, Any]:
+    """Select the physically strongest wide-companion match across all 2–30\" neighbors.
+
+    Ranks ``BOUND_LE_1X_VESC`` > ``MARGINAL_1_TO_2X_VESC`` > ``UNBOUND_GT_2X_VESC`` > ``NONE``,
+    breaking ties by lowest ``bound_wide_dv_over_vesc`` and then smallest ``bound_wide_sep_au``.
+    """
+    empty = {
+        "bound_wide_sep_au": float("nan"),
+        "bound_wide_dplx_sig": float("nan"),
+        "bound_wide_dv_kms": float("nan"),
+        "bound_wide_v_esc_kms": float("nan"),
+        "bound_wide_dv_over_vesc": float("nan"),
+        "wide_companion_kinematic_tier": "NONE",
+    }
+    best: dict[str, Any] | None = None
+    best_key: tuple[int, float, float] = (99, float("inf"), float("inf"))
+    for cand in candidates:
+        tier = str(cand.get("wide_companion_kinematic_tier", "NONE") or "NONE")
+        rank = _WIDE_TIER_RANK.get(tier, 3)
+        if rank >= 3:
+            continue
+        dv_r = to_finite_float(cand.get("bound_wide_dv_over_vesc"))
+        sep_au = to_finite_float(cand.get("bound_wide_sep_au"))
+        key = (
+            rank,
+            dv_r if math.isfinite(dv_r) else float("inf"),
+            sep_au if math.isfinite(sep_au) else float("inf"),
+        )
+        if key < best_key:
+            best_key = key
+            best = cand
+    return best if best is not None else empty
 
 
 def load_ztf_curve_any(path: Path) -> pd.DataFrame | None:
@@ -1298,13 +1373,13 @@ def classify_c025_row(row: dict[str, Any]) -> tuple[str, str, str]:
     if mcls in ("CHROMATIC_PULSATOR_OR_SINGLE_HUMP", "DRIFTING_SPOTTED_ROTATOR"):
         return BUCKET_B4_PULSATOR_ROTATOR_UNPHYS, f"ZTF_{mcls}", tier
 
-    # Gaia DR4 all-sky 3-harmonic & chromaticity vetoes (when ZTF didn't clear it as clean ellipsoidal).
+    # Gaia DR4 all-sky 3-harmonic & chromaticity vetoes (never bypassed by ZTF smoothness).
     gaia_a12 = to_finite_float(row.get("gaia_a1_over_a2_g"))
     gaia_bprp = to_finite_float(row.get("gaia_amp_bp_over_rp"))
     gaia_csig = to_finite_float(row.get("gaia_chromatic_sig"))
-    if math.isfinite(gaia_bprp) and math.isfinite(gaia_csig) and gaia_bprp > 1.50 and gaia_csig >= 3.0 and mcls != "CLEAN_ELLIPSOIDAL":
+    if math.isfinite(gaia_bprp) and math.isfinite(gaia_csig) and gaia_bprp > 1.50 and gaia_csig >= 3.0:
         return BUCKET_B4_PULSATOR_ROTATOR_UNPHYS, "GAIA_CHROMATIC_BP_GT_RP", tier
-    if math.isfinite(gaia_a12) and gaia_a12 >= 0.60 and mcls != "CLEAN_ELLIPSOIDAL":
+    if math.isfinite(gaia_a12) and gaia_a12 >= 0.60:
         return BUCKET_B4_PULSATOR_ROTATOR_UNPHYS, "GAIA_SINGLE_HUMP_A1_DOMINANT", tier
 
     # 3. Eclipsing / contact / luminous companion binaries -> B3.
@@ -1313,8 +1388,8 @@ def classify_c025_row(row: dict[str, Any]) -> tuple[str, str, str]:
     if mcls == "ECLIPSING_SHARP_MINIMA":
         return BUCKET_B3_ECLIPSING_OR_LUMINOUS, "ZTF_ECLIPSING_SHARP_MINIMA", tier
 
-    # Gaia DR4 vari_eclipsing_binary overlap using exact live DR4 model_type values:
-    # NEVER veto pure "ELLIPSOIDAL" just for appearing in vari_eclipsing_binary.
+    # Gaia DR4 vari_eclipsing_binary & nss_two_body_orbit EclipsingBinary vetoes:
+    # NEVER bypassed by ZTF CLEAN_ELLIPSOIDAL; only pure model_type == "ELLIPSOIDAL" is exempt.
     eb_model = str(row.get("vari_eb_model_type", "") or "").strip().upper()
     gaia_asym = to_finite_float(row.get("gaia_minima_asym_frac"))
     gaia_a32 = to_finite_float(row.get("gaia_a3_over_a2_g"))
@@ -1324,7 +1399,7 @@ def classify_c025_row(row: dict[str, Any]) -> tuple[str, str, str]:
     d_max = max(d_vals) if d_vals else float("nan")
     d_asym = (abs(d1 - d2) / max(d1, d2)) if (math.isfinite(d1) and math.isfinite(d2) and max(d1, d2) > 1e-4) else float("nan")
 
-    if is_true_flag(row.get("in_vari_eb")) and mcls != "CLEAN_ELLIPSOIDAL" and eb_model != "ELLIPSOIDAL":
+    if is_true_flag(row.get("in_vari_eb")) and eb_model != "ELLIPSOIDAL":
         if eb_model in (
             "ONEGAUSSIAN_WITH_ELLIPSOIDAL",
             "TWOGAUSSIANS_WITH_ELLIPSOIDAL_ON_ECLIPSE1",
@@ -1332,14 +1407,14 @@ def classify_c025_row(row: dict[str, Any]) -> tuple[str, str, str]:
         ):
             return BUCKET_B3_ECLIPSING_OR_LUMINOUS, f"DR4_VARI_EB_{eb_model}", tier
         if eb_model == "TWOGAUSSIANS" and (
-            (math.isfinite(d_max) and d_max >= 0.30)
+            (math.isfinite(d_max) and d_max >= 0.25)
             or (math.isfinite(d_asym) and d_asym >= 0.12)
             or (math.isfinite(gaia_asym) and gaia_asym >= 0.12)
             or (math.isfinite(gaia_a32) and gaia_a32 >= 0.15)
         ):
             return BUCKET_B3_ECLIPSING_OR_LUMINOUS, "DR4_VARI_EB_TWOGAUSSIANS_DEEP_OR_ASYM", tier
 
-    if is_true_flag(row.get("in_nss_eclipsing_binary")) and mcls != "CLEAN_ELLIPSOIDAL" and eb_model != "ELLIPSOIDAL":
+    if is_true_flag(row.get("in_nss_eclipsing_binary")) and eb_model != "ELLIPSOIDAL":
         if (
             (math.isfinite(gaia_asym) and gaia_asym >= 0.10)
             or (math.isfinite(d_max) and d_max >= 0.25)
@@ -1347,8 +1422,25 @@ def classify_c025_row(row: dict[str, Any]) -> tuple[str, str, str]:
         ):
             return BUCKET_B3_ECLIPSING_OR_LUMINOUS, "DR4_NSS_EB_DEEP_OR_ASYM", tier
 
+    # Roche-lobe overflow veto (reliable parallax_snr >= 5 and R1 / RL1 > 1.05):
+    # Separates contact / W UMa binaries from detached stars orbiting dark compact objects.
+    roche_ov = is_true_flag(row.get("roche_lobe_overflow"))
+    if not roche_ov:
+        plx_s = to_finite_float(row.get("parallax_snr"))
+        r1_rl = to_finite_float(row.get("r1_over_rl1_vcc"))
+        if math.isfinite(plx_s) and plx_s >= 5.0 and math.isfinite(r1_rl) and r1_rl > 1.05:
+            roche_ov = True
+    if roche_ov:
+        return BUCKET_B3_ECLIPSING_OR_LUMINOUS, "ROCHE_LOBE_OVERFLOW_CONTACT", tier
+
     # 4. Clean ellipsoidal compact companion candidates -> B1 (ZTF-vetted) or B2 (South/bright/low-ZTF).
     if mcls == "CLEAN_ELLIPSOIDAL":
         return BUCKET_B1_CLEAN_ZTF, "ZTF_CLEAN_ELLIPSOIDAL", tier
+
+    # Northern unsaturated stars well-observed by ZTF (n >= 30) that failed ellipsoidal confirmation
+    # do NOT belong in B2 ("South or bright"); route them to B5.
+    n_ztf = to_finite_float(row.get("n_ztf_tot"))
+    if mcls == "IRREGULAR_OR_UNCONFIRMED" and math.isfinite(n_ztf) and n_ztf >= 30.0:
+        return BUCKET_B5_REFUTED_BLEND_SPURIOUS, "ZTF_IRREGULAR_OR_UNCONFIRMED", tier
 
     return BUCKET_B2_CLEAN_SOUTH_OR_BRIGHT, "GAIA_ELLIPSOIDAL_NO_ZTF_VETO", tier

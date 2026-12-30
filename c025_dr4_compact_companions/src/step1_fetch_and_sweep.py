@@ -42,6 +42,8 @@ import requests
 from astropy.table import Table
 from astropy.utils import iers
 
+from scipy.spatial import cKDTree
+
 iers.conf.auto_download = False
 iers.conf.auto_max_age = None
 
@@ -75,6 +77,7 @@ from dr4_vcc_math import (
     propagate_ra_dec,
     repair_utf8_mojibake,
     sanitize_json,
+    select_best_wide_companion,
     to_finite_float,
 )
 
@@ -82,6 +85,7 @@ C25_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = C25_ROOT.parent
 RAW_DIR = C25_ROOT / "data" / "raw"
 ESA_DIR = RAW_DIR / "esa"
+OGLE_DIR = RAW_DIR / "ogle"
 HALO_CHUNKS_DIR = RAW_DIR / "halos_chunks"
 VSX_CHUNKS_DIR = RAW_DIR / "vsx_chunks"
 NEO_CHUNKS_DIR = RAW_DIR / "neowise_chunks"
@@ -93,12 +97,14 @@ ESA_ASYNC_URL = "https://gea.esac.esa.int/tap-server/tap/async"
 IRSA_TAP_URL = "https://irsa.ipac.caltech.edu/TAP/sync"
 HEASARC_TAP_URL = "https://heasarc.gsfc.nasa.gov/xamin/vo/tap/sync"
 SNAD_ZTF_URL = "https://db.ztf.snad.space/api/v3/data/latest/circle/full/json"
+OGLE_OCVS_BASE = "https://sirius.astrouw.edu.pl/ogle/ogle4/OCVS"
 
 PROGRESS_LOG = PROC_DIR / "sweep_progress.log"
 STAGE1_CSV = RAW_DIR / "c025_stage1_rows_base.csv"
 HALOS_CSV = RAW_DIR / "gaia_dr3_halos_c025.csv"
 ALLWISE_CSV = RAW_DIR / "allwise_matches_c025.csv"
 VSX_CSV = RAW_DIR / "vsx_matches_c025.csv"
+OGLE_CSV = RAW_DIR / "ogle_matches_c025.csv"
 NEO_METRICS_CSV = RAW_DIR / "neowise_metrics_c025.csv"
 ZTF_METRICS_CSV = RAW_DIR / "ztf_metrics_c025.csv"
 PHASE1_CSV = PROC_DIR / "c025_phase1_raw_metrics.csv"
@@ -115,6 +121,7 @@ COMPANION_SPECS: list[tuple[str, str, list[str], list[str] | None]] = [
      ["source_id", "ref_epoch", "ra", "dec", "l", "b", "parallax", "parallax_error",
       "pmra", "pmdec", "pm", "phot_g_mean_mag", "phot_bp_mean_mag", "phot_rp_mean_mag",
       "bp_rp", "ruwe", "radial_velocity", "radial_velocity_error",
+      "rv_nb_transits", "rv_renormalised_gof", "rv_expected_sig_to_noise", "rv_assumed_sb2",
       "astrometric_excess_noise_sig"],
      ["source_id"]),
     ("all_source_astrometry", "gaiadr4.all_source_astrometry",
@@ -673,6 +680,31 @@ def _stage2_gaia_dr3_halos(df_base: pd.DataFrame) -> pd.DataFrame:
             to_finite_float(r.get("pmra")), to_finite_float(r.get("pmdec")),
             from_epoch_yr=GAIA_DR4_EPOCH_YEAR, to_epoch_yr=GAIA_DR3_EPOCH_YEAR,
         )
+        ag_e = to_finite_float(r.get("ag_esphs"))
+        if not math.isfinite(ag_e):
+            ag_e = to_finite_float(r.get("ag_gspphot"))
+        if not math.isfinite(ag_e):
+            ag_e = to_finite_float(r.get("ag_gspspec"))
+        te_e = to_finite_float(r.get("teff_esphs"))
+        if not math.isfinite(te_e):
+            te_e = to_finite_float(r.get("teff_gspphot"))
+        if not math.isfinite(te_e):
+            te_e = to_finite_float(r.get("teff_gspspec"))
+        p_est = evaluate_vcc_host_and_tidal_physics(
+            phot_g=to_finite_float(r.get("phot_g_mean_mag")),
+            bp_rp=to_finite_float(r.get("bp_rp")),
+            parallax_mas=to_finite_float(r.get("parallax")),
+            parallax_error_mas=to_finite_float(r.get("parallax_error")),
+            ag_est=ag_e,
+            teff_ap=te_e,
+            radius_flame=to_finite_float(r.get("radius_flame")),
+            mass_flame=to_finite_float(r.get("mass_flame")),
+            m1_nss=to_finite_float(r.get("nss_m1")),
+            period_vcc_d=to_finite_float(r.get("period")),
+            q_med=to_finite_float(r.get("mod_min_mass_ratio")),
+            q_3sig=to_finite_float(r.get("mod_min_mass_ratio_three_sigma")),
+            gaia_a2_g=float("nan"),
+        )
         meta[sid] = {
             "ra16": float(r16) if math.isfinite(r16) else float("nan"),
             "dec16": float(d16) if math.isfinite(d16) else float("nan"),
@@ -681,6 +713,7 @@ def _stage2_gaia_dr3_halos(df_base: pd.DataFrame) -> pd.DataFrame:
             "plx_err": to_finite_float(r.get("parallax_error")),
             "pmra": to_finite_float(r.get("pmra")),
             "pmdec": to_finite_float(r.get("pmdec")),
+            "m1_est": p_est["m1_est_msun"],
             "dr3_sid": str(r.get("dr3_source_id", "") or "").strip(),
         }
         if math.isfinite(r16) and math.isfinite(d16):
@@ -714,11 +747,7 @@ def _stage2_gaia_dr3_halos(df_base: pd.DataFrame) -> pd.DataFrame:
             brightest_sid = ""
             brightest_g = 99.0
             n_nbr = 0
-            wide_best: dict[str, Any] = {
-                "bound_wide_sep_au": float("nan"), "bound_wide_dplx_sig": float("nan"),
-                "bound_wide_dv_kms": float("nan"), "bound_wide_v_esc_kms": float("nan"),
-                "bound_wide_dv_over_vesc": float("nan"), "wide_companion_kinematic_tier": "NONE",
-            }
+            wide_candidates: list[dict[str, Any]] = []
             if grp is not None and len(grp) > 0:
                 for nr_r in grp.to_dict("records"):
                     nb_sid = str(nr_r.get("nb_sid", "") or "").strip().replace(".0", "")
@@ -737,19 +766,19 @@ def _stage2_gaia_dr3_halos(df_base: pd.DataFrame) -> pd.DataFrame:
                     rsn = classify_bright_halo_contamination(g_t, sep, ng)
                     if rank_map.get(rsn, 0) > best_rank:
                         best_rank, best_reason = rank_map.get(rsn, 0), rsn
-                    if wide_best["wide_companion_kinematic_tier"] == "NONE":
-                        wc = evaluate_resolved_bound_wide_companion(
-                            target_plx_mas=m["plx"], target_plx_err_mas=m["plx_err"],
-                            target_pmra=m["pmra"], target_pmdec=m["pmdec"],
-                            target_m1_msun=1.0, nbr_sep_arcsec=sep,
-                            nbr_plx_mas=to_finite_float(nr_r.get("nb_plx")),
-                            nbr_plx_err_mas=to_finite_float(nr_r.get("nb_plx_err")),
-                            nbr_pmra=to_finite_float(nr_r.get("nb_pmra")),
-                            nbr_pmdec=to_finite_float(nr_r.get("nb_pmdec")),
-                            nbr_gmag=ng,
-                        )
-                        if wc["wide_companion_kinematic_tier"] != "NONE":
-                            wide_best = wc
+                    wc = evaluate_resolved_bound_wide_companion(
+                        target_plx_mas=m["plx"], target_plx_err_mas=m["plx_err"],
+                        target_pmra=m["pmra"], target_pmdec=m["pmdec"],
+                        target_m1_msun=m["m1_est"], nbr_sep_arcsec=sep,
+                        nbr_plx_mas=to_finite_float(nr_r.get("nb_plx")),
+                        nbr_plx_err_mas=to_finite_float(nr_r.get("nb_plx_err")),
+                        nbr_pmra=to_finite_float(nr_r.get("nb_pmra")),
+                        nbr_pmdec=to_finite_float(nr_r.get("nb_pmdec")),
+                        nbr_gmag=ng,
+                    )
+                    if wc["wide_companion_kinematic_tier"] != "NONE":
+                        wide_candidates.append(wc)
+            wide_best = select_best_wide_companion(wide_candidates)
             res_rows.append({
                 "source_id": sid0, "halo_reason": best_reason, "n_neighbors_30arc": n_nbr,
                 "nearest_nbr_arcsec": nearest_sep, "brightest_halo_sid": brightest_sid,
@@ -989,6 +1018,119 @@ def _stage3_allwise_and_vsx(df_base: pd.DataFrame) -> tuple[pd.DataFrame, pd.Dat
         _log(f"[Stage 3B] Saved {VSX_CSV.name}: {len(df_vsx):,} matches (indep={(df_vsx['vsx_provenance']=='VSX_INDEPENDENT').sum()})")
 
     return df_aw, df_vsx
+
+
+def _parse_ogle_hms_deg(tok: bytes) -> float:
+    a, b, c = tok.split(b":")
+    sign = -1.0 if a.startswith(b"-") else 1.0
+    return sign * (abs(float(a)) + float(b) / 60.0 + float(c) / 3600.0)
+
+
+def _stage3c_ogle_ocvs(df_base: pd.DataFrame) -> pd.DataFrame:
+    """Reproducible PM-propagated (2017.5 -> J2000) post-blind cross-match with OGLE-IV OCVS.
+
+    Cross-matches all 6,224 sources against Soszynski et al. (2026) OGLE-IV Galactic Bulge
+    and Disk eclipsing/ellipsoidal binary catalogs (``sep <= 0.5"`` and ``|P_Gaia/P_OGLE - 1| <= 0.02``).
+    Strictly post-blind validation / follow-up context — NEVER used by ``classify_c025_row``.
+    """
+    cols = ["source_id", "ogle_id", "ogle_subtype", "ogle_sep_arcsec", "ogle_period_d", "ogle_region"]
+    if OGLE_CSV.exists() and OGLE_CSV.stat().st_size > 100:
+        df_og = pd.read_csv(OGLE_CSV, dtype={"source_id": str, "ogle_id": str, "ogle_subtype": str, "ogle_region": str}, keep_default_na=False, na_values=SAFE_NA_VALUES)
+        _log(f"[Stage 3C] Using cached {OGLE_CSV.name}: {len(df_og):,} matches")
+        return df_og
+
+    OGLE_DIR.mkdir(parents=True, exist_ok=True)
+    _log("[Stage 3C] Running PM-propagated (2017.5 -> J2000) OGLE-IV OCVS (blg+gd) cross-match...")
+    for region in ("blg", "gd"):
+        for fn in ("ident.dat", "ecl.dat", "ell.dat"):
+            dst = OGLE_DIR / f"{region}_{fn}"
+            if dst.exists() and dst.stat().st_size > 1000:
+                continue
+            url = f"{OGLE_OCVS_BASE}/{region}/ecl/{fn}"
+            _log(f"  [Stage 3C] Downloading {url}...")
+            resp = requests.get(url, timeout=240)
+            resp.raise_for_status()
+            if resp.content.startswith(b"<"):
+                raise RuntimeError(f"OGLE returned HTML for {url}")
+            dst.write_bytes(resp.content)
+
+    ra_g = pd.to_numeric(df_base["ra"], errors="coerce").to_numpy(dtype=np.float64)
+    dec_g = pd.to_numeric(df_base["dec"], errors="coerce").to_numpy(dtype=np.float64)
+    pmra_g = pd.to_numeric(df_base.get("pmra"), errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
+    pmdec_g = pd.to_numeric(df_base.get("pmdec"), errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
+    per_g = pd.to_numeric(df_base["period"], errors="coerce").to_numpy(dtype=np.float64)
+    sids = df_base["source_id"].astype(str).str.strip().to_numpy()
+
+    ra2000, dec2000 = propagate_ra_dec(
+        ra_g, dec_g, pmra_g, pmdec_g,
+        from_epoch_yr=GAIA_DR4_EPOCH_YEAR, to_epoch_yr=J2000_EPOCH_YEAR,
+    )
+
+    def _to_xyz(ra_arr: np.ndarray, dec_arr: np.ndarray) -> np.ndarray:
+        a = np.radians(ra_arr)
+        b = np.radians(dec_arr)
+        return np.column_stack([np.cos(a) * np.cos(b), np.sin(a) * np.cos(b), np.sin(b)])
+
+    q_xyz = _to_xyz(ra2000, dec2000)
+    q_ok = np.isfinite(q_xyz).all(axis=1)
+    ok_idx = np.flatnonzero(q_ok)
+    best: dict[str, dict[str, Any]] = {}
+
+    for region in ("blg", "gd"):
+        names: list[bytes] = []
+        types: list[bytes] = []
+        ras: list[float] = []
+        decs: list[float] = []
+        with (OGLE_DIR / f"{region}_ident.dat").open("rb") as fh:
+            for line in fh:
+                parts = line.split()
+                if len(parts) < 4:
+                    continue
+                names.append(parts[0])
+                types.append(parts[1])
+                ras.append(15.0 * _parse_ogle_hms_deg(parts[2]))
+                decs.append(_parse_ogle_hms_deg(parts[3]))
+        tr = cKDTree(_to_xyz(np.array(ras, dtype=np.float64), np.array(decs, dtype=np.float64)))
+        ix = tr.query_ball_point(q_xyz[q_ok], r=2.0 * math.sin(math.radians(1.0 / 3600.0) / 2.0))
+        wanted = {names[j] for ids in ix for j in ids}
+        periods: dict[bytes, float] = {}
+        for fn in ("ecl.dat", "ell.dat"):
+            with (OGLE_DIR / f"{region}_{fn}").open("rb") as fh:
+                for line in fh:
+                    parts = line.split()
+                    if parts and parts[0] in wanted and len(parts) >= 4:
+                        try:
+                            periods[parts[0]] = float(parts[3])
+                        except ValueError:
+                            pass
+        for k, ids in enumerate(ix):
+            if not ids:
+                continue
+            row_i = int(ok_idx[k])
+            sid = str(sids[row_i])
+            pg = float(per_g[row_i])
+            if not (math.isfinite(pg) and pg > 0.0):
+                continue
+            for j in ids:
+                ds = float(np.linalg.norm(q_xyz[row_i] - tr.data[j]))
+                sep = 2.0 * math.degrees(math.asin(min(1.0, ds / 2.0))) * 3600.0
+                p_og = periods.get(names[j], float("nan"))
+                if sep <= 0.5 and math.isfinite(p_og) and p_og > 0.0 and abs(pg / p_og - 1.0) <= 0.02:
+                    prev = best.get(sid)
+                    if prev is None or sep < prev["ogle_sep_arcsec"]:
+                        best[sid] = {
+                            "source_id": sid,
+                            "ogle_id": names[j].decode("ascii", errors="replace"),
+                            "ogle_subtype": types[j].decode("ascii", errors="replace"),
+                            "ogle_sep_arcsec": round(sep, 4),
+                            "ogle_period_d": p_og,
+                            "ogle_region": region,
+                        }
+
+    df_og = pd.DataFrame(list(best.values()), columns=cols) if best else pd.DataFrame(columns=cols)
+    df_og.to_csv(OGLE_CSV, index=False, encoding="utf-8")
+    _log(f"[Stage 3C] Saved {OGLE_CSV.name}: {len(df_og):,} PM-propagated matches ({df_og['ogle_subtype'].value_counts().to_dict() if len(df_og) else {}})")
+    return df_og
 
 
 def _stage4_neowise(df_base: pd.DataFrame) -> pd.DataFrame:
@@ -1232,6 +1374,10 @@ def _process_cpu_chunk(chunk_rows: list[dict[str, Any]]) -> list[dict[str, Any]]
             m1_est_msun=phys["m1_est_msun"],
             q_3sig=to_finite_float(r.get("mod_min_mass_ratio_three_sigma")),
             period_vcc_d=to_finite_float(r.get("period")),
+            in_vari_rv_stats=is_true_flag(r.get("in_vari_rv_stats")),
+            radial_velocity_error=to_finite_float(r.get("radial_velocity_error")),
+            rv_nb_transits=to_finite_float(r.get("rv_nb_transits")),
+            rv_renormalised_gof=to_finite_float(r.get("rv_renormalised_gof")),
         )
         nss_e = evaluate_nss_dynamical_orbit(
             nss_dyn_type=str(r.get("nss_dyn_type", "") or ""),
@@ -1255,17 +1401,7 @@ def _process_cpu_chunk(chunk_rows: list[dict[str, Any]]) -> list[dict[str, Any]]
             significance=to_finite_float(r.get("nss_dyn_sig")),
             astro_scanangle_red_chi2=to_finite_float(r.get("astro_scanangle_red_chi2")),
             astro_scanangle_sig35=to_finite_float(r.get("astro_scanangle_sig35")),
-        )
-        zp = ZTF_DIR / f"{sid}.json"
-        df_ztf = load_ztf_curve_any(zp) if zp.exists() else None
-        zmet = analyze_ztf_vcc_lightcurve(
-            df_ztf,
-            ra_g=to_finite_float(r.get("ra")),
-            dec_g=to_finite_float(r.get("dec")),
-            period_vcc_d=to_finite_float(r.get("period")),
-            pmra=to_finite_float(r.get("pmra")),
-            pmdec=to_finite_float(r.get("pmdec")),
-            is_hmjd_utc=True,
+            phot_g_scanangle_sig24=to_finite_float(r.get("phot_g_scanangle_sig24")),
         )
         rec = dict(r)
         rec["holl23_spurious_flag"] = holl23
@@ -1273,14 +1409,58 @@ def _process_cpu_chunk(chunk_rows: list[dict[str, Any]]) -> list[dict[str, Any]]
         rec.update(phys)
         rec.update(rvs_c)
         rec.update(nss_e)
-        rec.update(zmet)
+        if not bool(r.get("_use_cached_ztf", False)):
+            zp = ZTF_DIR / f"{sid}.json"
+            df_ztf = load_ztf_curve_any(zp) if zp.exists() else None
+            zmet = analyze_ztf_vcc_lightcurve(
+                df_ztf,
+                ra_g=to_finite_float(r.get("ra")),
+                dec_g=to_finite_float(r.get("dec")),
+                period_vcc_d=to_finite_float(r.get("period")),
+                pmra=to_finite_float(r.get("pmra")),
+                pmdec=to_finite_float(r.get("pmdec")),
+                is_hmjd_utc=True,
+            )
+            rec.update(zmet)
+        rec.pop("_use_cached_ztf", None)
         out.append(rec)
     return out
 
 
+_ZTF_METRIC_COLS: tuple[str, ...] = (
+    "n_ztf_tot", "n_ztf_g", "n_ztf_r", "ztf_max_oid_offset_mag",
+    "ztf_chi2_red", "ztf_chi2_red_trim", "ztf_n_sig_dip_nights",
+    "ztf_ls_period_d", "ztf_ls_power", "ztf_ls_band_agree",
+    "ztf_period_match", "ztf_p_eval_d", "ztf_period_doubled",
+    "ztf_lono_log10_fap", "ztf_is_alias", "ztf_r2_harm",
+    "ztf_amp_1", "ztf_amp_2", "ztf_amp_3", "ztf_amp_4",
+    "ztf_a1_over_a2", "ztf_a4_over_a2", "ztf_minima_diff_mag",
+    "ztf_minima_diff_sig", "ztf_amp_pp_model", "ztf_skewness",
+    "ztf_amp_drift_frac", "ztf_phase_drift_cycles", "ztf_amp_g_over_r",
+    "bls_narrow_eclipse_flag", "bls_best_period_d", "bls_depth_mag",
+    "bls_snr", "bls_n_in", "bls_n_dip_nights", "bls_dur_over_p",
+    "ztf_morph_class",
+)
+
+
 def _stage6_cpu_sweep(df_merged: pd.DataFrame) -> pd.DataFrame:
-    _log(f"[Stage 6/6] Running {CPU_WORKERS}-worker CPU sweep over {len(df_merged):,} rows...")
-    rows = df_merged.to_dict(orient="records")
+    df_work = df_merged.copy()
+    use_cached_ztf = False
+    if ZTF_METRICS_CSV.exists() and ZTF_METRICS_CSV.stat().st_size > 1000:
+        zdf = pd.read_csv(ZTF_METRICS_CSV, dtype={"source_id": str}, keep_default_na=False, na_values=SAFE_NA_VALUES, low_memory=False)
+        zdf["source_id"] = zdf["source_id"].astype(str).str.strip()
+        if len(zdf) == len(df_work) and set(zdf["source_id"]) == set(df_work["source_id"].astype(str).str.strip()):
+            keep_z = ["source_id"] + [c for c in _ZTF_METRIC_COLS if c in zdf.columns]
+            drop_existing = [c for c in keep_z if c != "source_id" and c in df_work.columns]
+            if drop_existing:
+                df_work = df_work.drop(columns=drop_existing)
+            df_work = df_work.merge(zdf[keep_z], on="source_id", how="left")
+            df_work["_use_cached_ztf"] = True
+            use_cached_ztf = True
+            _log(f"[Stage 6/6] Reusing cached {ZTF_METRICS_CSV.name} ({len(zdf):,} rows); recomputing Gaia/RVS/tidal/NSS/Holl23 physics...")
+    if not use_cached_ztf:
+        _log(f"[Stage 6/6] Running {CPU_WORKERS}-worker CPU sweep over {len(df_work):,} rows...")
+    rows = df_work.to_dict(orient="records")
     chunks = [rows[i:i + 250] for i in range(0, len(rows), 250)]
     results: list[dict[str, Any]] = []
     t0 = time.monotonic()
@@ -1297,6 +1477,10 @@ def _stage6_cpu_sweep(df_merged: pd.DataFrame) -> pd.DataFrame:
     df_out = df_out.sort_values("_ord").drop(columns=["_ord"]).reset_index(drop=True)
     if "dr3_source_id" in df_out.columns:
         df_out = df_out.rename(columns={"dr3_source_id": "matched_dr3_sid"})
+    if not use_cached_ztf:
+        z_save_cols = ["source_id"] + [c for c in _ZTF_METRIC_COLS if c in df_out.columns]
+        df_out[z_save_cols].to_csv(ZTF_METRICS_CSV, index=False, encoding="utf-8")
+        _log(f"[Stage 6] Cached {ZTF_METRICS_CSV.name} ({len(df_out):,} rows)")
     df_out.to_csv(PHASE1_CSV, index=False, encoding="utf-8")
     return df_out
 
@@ -1308,13 +1492,14 @@ def main() -> None:
     df_base = _stage1_fetch_and_assemble()
     df_halo = _stage2_gaia_dr3_halos(df_base)
     df_aw, df_vsx = _stage3_allwise_and_vsx(df_base)
+    df_ogle = _stage3c_ogle_ocvs(df_base)
     df_neo = _stage4_neowise(df_base)
     ztf_err = _stage5_download_ztf(df_base)
 
     # Merge everything strictly as string IDs.
     df_m = df_base.copy()
     df_m["source_id"] = df_m["source_id"].astype(str).str.strip()
-    for d in (df_halo, df_aw, df_vsx, df_neo):
+    for d in (df_halo, df_aw, df_vsx, df_ogle, df_neo):
         if len(d) > 0:
             dc = d.copy()
             dc["source_id"] = dc["source_id"].astype(str).str.strip()
@@ -1327,6 +1512,10 @@ def main() -> None:
         df_m["vsx_class_group"] = "NOT_IN_VSX"
     df_m["vsx_provenance"] = df_m["vsx_provenance"].replace("", "NOT_IN_VSX").fillna("NOT_IN_VSX")
     df_m["vsx_class_group"] = df_m["vsx_class_group"].replace("", "NOT_IN_VSX").fillna("NOT_IN_VSX")
+    for og_c in ("ogle_id", "ogle_subtype", "ogle_region"):
+        if og_c not in df_m.columns:
+            df_m[og_c] = ""
+        df_m[og_c] = df_m[og_c].fillna("").astype(str).str.strip()
 
     df_out = _stage6_cpu_sweep(df_m)
     summary = {
@@ -1341,12 +1530,15 @@ def main() -> None:
         "n_neowise_vetted_ge6": int((pd.to_numeric(df_out["n_neowise_visits"], errors="coerce") >= 6).sum()),
         "n_halo_flagged": int((~df_out["halo_reason"].astype(str).isin(["", "CLEAN", "CLEAN_ISOLATED"])).sum()),
         "n_vsx_independent": int((df_out["vsx_provenance"].astype(str) == "VSX_INDEPENDENT").sum()),
+        "n_ogle_matches": int((df_out["ogle_id"].fillna("").astype(str).str.strip() != "").sum()),
         "n_in_nss_eclipsing_binary": int(df_out["in_nss_eclipsing_binary"].astype(bool).sum()),
         "n_in_nss_dynamical": int((df_out["nss_dyn_type"].fillna("").astype(str).str.strip() != "").sum()),
         "n_in_nss_masses": int(df_out["in_nss_masses"].astype(bool).sum()),
         "n_in_vari_eb": int(df_out["in_vari_eb"].astype(bool).sum()),
+        "n_roche_lobe_overflow": int(df_out["roche_lobe_overflow"].astype(bool).sum()),
         "n_unphysical_tidal": int(df_out["unphysical_tidal_amplitude"].astype(bool).sum()),
         "n_rvs_flat_refutes": int(df_out["rvs_flat_refutes_compact"].astype(bool).sum()),
+        "n_rvs_gaia_source_flat": int((df_out["rvs_flat_source"].astype(str) == "GAIA_SOURCE_FLAT_RV").sum()),
         "n_holl23_spurious": int(df_out["holl23_spurious_flag"].astype(bool).sum()),
         "elapsed_seconds": round(time.monotonic() - t_start, 1),
     }
