@@ -36,6 +36,7 @@ from dr4_vim_math import (
     SAFE_NA_VALUES,
     classify_c026_vim,
     classify_vsx_vim,
+    classify_ztf_gaia_period_relation,
     dumps_strict_json,
     evaluate_nss_resolved_pair_kinematics,
     is_true_flag,
@@ -59,7 +60,8 @@ PHASE2_JSON = REP_DIR / "c026_phase2_summary.json"
 
 STR_ID_COLS = (
     "source_id", "solution_id", "matched_dr3_sid",
-    "brightest_halo_sid", "nearest_nb_sid", "closest_blend_sid", "nss_rp_partner_sid",
+    "brightest_halo_sid", "nearest_nb_sid", "closest_blend_sid",
+    "ambiguous_blend_sid", "nss_rp_partner_sid", "nss_rp_partner_dr3_sid",
 )
 
 
@@ -131,7 +133,7 @@ def main() -> None:
     df["nss_rp_kinematic_status"] = [x["nss_rp_kinematic_status"] for x in rp_kin_rows]
 
     # 2b. Parse DR4 nss_resolved_pair.physical_flags tuples cleanly and sync resolved physical pair
-    # & ambiguous close <=2.5" neighbor blend flags from cached DR3 halo metrics.
+    # & full-cone close_ambiguous_blend_flag (computed across all <=2.5" neighbors in Stage 2).
     rp_parsed_list = [parse_nss_rp_physical_flags(v) for v in df.get("nss_rp_physical_flag", pd.Series([""] * len(df)))]
     df["nss_rp_physical_bool"] = ["" if p["scalar_bool"] is None else p["scalar_bool"] for p in rp_parsed_list]
     df["nss_rp_any_param_flag"] = [bool(p["any_flag_true"]) for p in rp_parsed_list]
@@ -141,22 +143,31 @@ def main() -> None:
     rp_bound_close = in_rp_b & df["nss_rp_kinematic_status"].isin(["BOUND_FIXED", "BOUND_LINEAR"]) & (rp_sep_v.isna() | (rp_sep_v <= 2.5))
     df["resolved_physical_vim_pair_flag"] = df["resolved_physical_vim_pair_flag"].map(is_true_flag) | rp_bound_close
 
-    nb_sep = pd.to_numeric(df.get("nearest_nb_sep_arcsec"), errors="coerce")
-    nb_g = pd.to_numeric(df.get("nearest_nb_g"), errors="coerce")
-    g0_v = pd.to_numeric(df.get("phot_g_mean_mag"), errors="coerce")
-    nb_dg = nb_g - g0_v
-    nb_pad = pd.to_numeric(df.get("nearest_nb_vim_pa_diff_deg"), errors="coerce")
-    nb_comov = df.get("nearest_nb_comoving_physical", pd.Series([False] * len(df))).map(is_true_flag)
     close_unb_b = df["close_unbound_blend_flag"].map(is_true_flag)
-    close_ambig_prev = df.get("close_ambiguous_blend_flag", pd.Series([False] * len(df))).map(is_true_flag)
-    close_ambig_sync = (
-        (~close_unb_b)
-        & (~nb_comov)
-        & (nb_sep <= 2.5)
-        & (nb_dg <= 4.0)
-        & ((nb_pad <= 25.0) | (nb_dg <= 2.5))
-    )
-    df["close_ambiguous_blend_flag"] = (close_ambig_prev | close_ambig_sync) & (~close_unb_b)
+    df["close_ambiguous_blend_flag"] = df.get("close_ambiguous_blend_flag", pd.Series([False] * len(df))).map(is_true_flag) & (~close_unb_b)
+
+    # 2b2. Compute explicit ZTF-Gaia period match relation (DIRECT_1X vs HALF_0P5X vs DOUBLE_2X).
+    p_rels = []
+    for r in df.to_dict(orient="records"):
+        if not is_true_flag(r.get("ztf_analyzed")):
+            p_rels.append("NOT_ANALYZED")
+            continue
+        gaia_ps: list[float] = []
+        eb_f = to_finite_float(r.get("vari_eb_freq"))
+        if math.isfinite(eb_f) and eb_f > 0.0:
+            gaia_ps.append(1.0 / eb_f)
+        no_p = to_finite_float(r.get("nss_orb_period_d"))
+        if math.isfinite(no_p) and no_p > 0.0:
+            gaia_ps.append(no_p)
+        for pc in ("vari_rr_pf", "vari_rr_p1o", "vari_cep_pf", "vari_cep_p1o"):
+            pv = to_finite_float(r.get(pc))
+            if math.isfinite(pv) and pv > 0.0:
+                gaia_ps.append(pv)
+        lpv_f = to_finite_float(r.get("vari_lpv_freq"))
+        if math.isfinite(lpv_f) and lpv_f > 0.0:
+            gaia_ps.append(1.0 / lpv_f)
+        p_rels.append(classify_ztf_gaia_period_relation(to_finite_float(r.get("ztf_best_period_d")), gaia_ps))
+    df["ztf_period_match_relation"] = p_rels
 
     # 2c. Re-apply post-blind VSX classification regexes (NEVER used in blind classifier)
     # so cached vsx_matches_c026.csv always reflects clean word-boundary groupings.
@@ -178,15 +189,28 @@ def main() -> None:
 
     # Strictly blind classification (ZERO VSX leakage).
     df = df.copy()
-    cls_rows = [classify_c026_vim(r) for r in df.to_dict(orient="records")]
+    rec_list = df.to_dict(orient="records")
+    cls_rows = [classify_c026_vim(r) for r in rec_list]
+    # Also run covariance sensitivity pass (substituting vim_r_snr_cov & dvim_r_snr_cov without altering primary buckets).
+    cls_cov_rows = []
+    for r in rec_list:
+        rc = dict(r)
+        if math.isfinite(to_finite_float(r.get("vim_r_snr_cov"))):
+            rc["vim_r_snr"] = r["vim_r_snr_cov"]
+        if math.isfinite(to_finite_float(r.get("dvim_r_snr_cov"))):
+            rc["dvim_r_snr"] = r["dvim_r_snr_cov"]
+        cls_cov_rows.append(classify_c026_vim(rc))
+
     df = pd.concat(
         [
-            df.drop(columns=[c for c in ("final_bucket", "sub_tier", "veto_reasons", "priority_score") if c in df.columns]),
+            df.drop(columns=[c for c in ("final_bucket", "sub_tier", "veto_reasons", "observational_interpretation", "b1_eb_evidence_source", "priority_score") if c in df.columns]),
             pd.DataFrame(
                 {
                     "final_bucket": [c["final_bucket"] for c in cls_rows],
                     "sub_tier": [c["sub_tier"] for c in cls_rows],
                     "veto_reasons": [c["veto_reasons"] for c in cls_rows],
+                    "observational_interpretation": [c["observational_interpretation"] for c in cls_rows],
+                    "b1_eb_evidence_source": [c["b1_eb_evidence_source"] for c in cls_rows],
                 },
                 index=df.index,
             ),
@@ -212,19 +236,21 @@ def main() -> None:
     ledger_cols = [
         "source_id", "solution_type", "ra", "dec", "b", "phot_g_mean_mag", "bp_rp",
         "mg0_mag", "bp_rp0_mag", "parallax", "parallax_error", "plx_snr",
-        "vim_r_mas", "vim_r_snr", "vim_pa_deg", "a_min_au",
-        "dvim_r_masyr", "dvim_r_snr", "m_vim_min_3sig_msun", "viml_unbound_flag",
+        "vim_r_mas", "vim_r_snr", "vim_r_snr_cov", "vim_pa_deg", "a_min_au",
+        "dvim_r_masyr", "dvim_r_snr", "dvim_r_snr_cov", "m_vim_min_3sig_msun", "viml_unbound_flag",
         "significance", "tuwe", "efficiency", "flags", "phot_variable_flag",
-        "in_vari_eb", "in_nss_two_body_orbit", "in_nss_resolved_pair", "nss_rp_sep_arcsec",
+        "dr3_match_sep_arcsec",
+        "in_vari_eb", "in_nss_two_body_orbit", "in_nss_two_body_orbit_supp", "in_nss_resolved_pair", "nss_rp_sep_arcsec",
         "nss_rp_kinematic_status", "in_nss_masses",
         "in_vari_lpv", "in_vari_cepheid", "in_vari_rrlyrae", "in_vari_yso", "in_qso_candidates",
         "spurious_vim_flag", "halo_reason", "halo_is_physical_wide_companion",
-        "close_unbound_blend_flag", "close_pa_aligned_blend_flag", "close_ambiguous_blend_flag", "nearest_nb_sep_arcsec",
+        "close_unbound_blend_flag", "close_pa_aligned_blend_flag", "close_ambiguous_blend_flag",
+        "ambiguous_blend_sid", "ambiguous_blend_kin_state", "nearest_nb_sep_arcsec",
         "nearest_nb_vim_pa_diff_deg", "n_neowise_visits", "neowise_ir_lpv_flag",
         "ztf_analyzed", "ztf_n_total", "ztf_var_confirmed", "ztf_flat_refutation",
-        "ztf_amp_g_over_r", "ztf_chromatic_class", "ztf_period_matches_gaia",
+        "ztf_amp_g_over_r", "ztf_chromatic_class", "ztf_period_matches_gaia", "ztf_period_match_relation",
         "vsx_name", "vsx_type", "vsx_provenance", "vsx_class_group",
-        "final_bucket", "sub_tier", "veto_reasons", "priority_score",
+        "final_bucket", "sub_tier", "observational_interpretation", "b1_eb_evidence_source", "veto_reasons", "priority_score",
     ]
     ledger_keep = [c for c in ledger_cols if c in df.columns]
     df[ledger_keep].to_csv(LEDGER_CSV, index=False, encoding="utf-8", lineterminator="\n")
@@ -240,8 +266,8 @@ def main() -> None:
     viml_mask = df["solution_type"].astype(str).str.upper() == "VIML"
     viml_cols = [
         "source_id", "ra", "dec", "phot_g_mean_mag", "bp_rp", "plx_used_mas", "plx_snr",
-        "vim_r_mas", "vim_r_err_mas", "vim_r_snr", "vim_pa_deg", "a_min_au",
-        "dvim_r_masyr", "dvim_r_err_masyr", "dvim_r_snr", "viml_angle_deg", "viml_timescale_yr",
+        "vim_r_mas", "vim_r_err_mas", "vim_r_snr", "vim_r_err_cov_mas", "vim_r_snr_cov", "vim_pa_deg", "a_min_au",
+        "dvim_r_masyr", "dvim_r_err_masyr", "dvim_r_snr", "dvim_r_err_cov_masyr", "dvim_r_snr_cov", "viml_angle_deg", "viml_timescale_yr",
         "m_vim_min_msun", "m_vim_min_3sig_msun", "viml_unbound_flag", "viml_linear_breakdown_flag",
         "tuwe", "significance", "flags", "in_vari_eb", "in_vari_lpv", "in_nss_resolved_pair",
         "spurious_vim_flag", "close_unbound_blend_flag", "ztf_chromatic_class",
@@ -293,9 +319,26 @@ def main() -> None:
     dvim_snr_v = pd.to_numeric(viml_df["dvim_r_snr"], errors="coerce")
     m3_v = pd.to_numeric(viml_df["m_vim_min_3sig_msun"], errors="coerce")
 
-    # Clean unlisted in independent VSX.
+    # Clean unlisted in independent VSX (split transparently into Gaia-named VSX vs no VSX match).
     clean_df = df[clean_mask].copy()
     n_clean_unlisted_vsx = int((clean_df["vsx_provenance"].fillna("") != "VSX_INDEPENDENT").sum())
+    n_clean_vsx_gaia_derived = int(clean_df["vsx_provenance"].fillna("").isin(["VSX_GAIA_AUTO", "VSX_GAIA_ALERT", "VSX_GAIA_DERIVED"]).sum())
+    n_clean_no_vsx_match = int(n_clean_unlisted_vsx - n_clean_vsx_gaia_derived)
+
+    # Covariance sensitivity summary (diagnostic comparison without changing primary buckets).
+    clean_set = {BUCKET_B1_TRIPLE_EB, BUCKET_B2_PULS_LPV, BUCKET_B3_OTHER_YSO}
+    n_cov_bucket_diff = sum(1 for a, b in zip(cls_rows, cls_cov_rows) if a["final_bucket"] != b["final_bucket"])
+    n_cov_subtier_diff = sum(1 for a, b in zip(cls_rows, cls_cov_rows) if a["sub_tier"] != b["sub_tier"])
+    cov_bucket_counts = {b: sum(1 for c in cls_cov_rows if c["final_bucket"] == b) for b in ALL_BUCKETS}
+    n_cov_clean_enter = sum(1 for a, b in zip(cls_rows, cls_cov_rows) if (a["final_bucket"] not in clean_set) and (b["final_bucket"] in clean_set))
+    n_cov_clean_exit = sum(1 for a, b in zip(cls_rows, cls_cov_rows) if (a["final_bucket"] in clean_set) and (b["final_bucket"] not in clean_set))
+
+    # Breakdown of GAIA_NEIGHBOR_BLEND_2P5ARC rows by brightest neighbor Delta G.
+    h25 = df[df["halo_reason"].fillna("").astype(str) == "GAIA_NEIGHBOR_BLEND_2P5ARC"]
+    h25_dg = pd.to_numeric(h25.get("brightest_halo_g"), errors="coerce") - pd.to_numeric(h25.get("phot_g_mean_mag"), errors="coerce")
+    b1_eb_src_counts = {str(k): int(v) for k, v in df.loc[df["final_bucket"] == BUCKET_B1_TRIPLE_EB, "b1_eb_evidence_source"].value_counts().to_dict().items()}
+    ztf_rel_counts = {str(k): int(v) for k, v in ztf_sub["ztf_period_match_relation"].fillna("NO_GAIA_PERIOD").value_counts().to_dict().items()}
+    dr3_sep_s = pd.to_numeric(df.get("dr3_match_sep_arcsec"), errors="coerce").dropna()
 
     # nss_masses overlap stats.
     nm_sub = df[df["in_nss_masses"].map(is_true_flag)].copy()
@@ -317,8 +360,22 @@ def main() -> None:
         "sub_tier_counts": sub_tier_counts,
         "n_clean_total": int(clean_mask.sum()),
         "n_clean_unlisted_vsx_indep": n_clean_unlisted_vsx,
+        "n_clean_vsx_gaia_derived": n_clean_vsx_gaia_derived,
+        "n_clean_no_vsx_match": n_clean_no_vsx_match,
+        "b1_eb_evidence_source_counts": b1_eb_src_counts,
         "b5_veto_reason_counts": b5_reason_counts,
         "b4_reason_counts": b4_reason_counts,
+        "covariance_sensitivity": {
+            "n_vim_snr_ge5_diag": int((pd.to_numeric(df["vim_r_snr"], errors="coerce") >= 5.0).sum()),
+            "n_vim_snr_ge5_cov": int((pd.to_numeric(df.get("vim_r_snr_cov"), errors="coerce") >= 5.0).sum()),
+            "n_dvim_snr_ge5_diag": int((pd.to_numeric(viml_df["dvim_r_snr"], errors="coerce") >= 5.0).sum()),
+            "n_dvim_snr_ge5_cov": int((pd.to_numeric(viml_df.get("dvim_r_snr_cov"), errors="coerce") >= 5.0).sum()),
+            "n_bucket_changes_with_cov": int(n_cov_bucket_diff),
+            "n_subtier_changes_with_cov": int(n_cov_subtier_diff),
+            "n_clean_enter_with_cov": int(n_cov_clean_enter),
+            "n_clean_exit_with_cov": int(n_cov_clean_exit),
+            "cov_bucket_counts": cov_bucket_counts,
+        },
         "trap26_stats": {
             "n_in_vari_eb": int(df["in_vari_eb"].map(is_true_flag).sum()),
             "pct_in_vari_eb": round(100.0 * float(df["in_vari_eb"].map(is_true_flag).sum()) / len(df), 2),
@@ -332,7 +389,13 @@ def main() -> None:
             "n_close_pa_aligned_blend": int(df["close_pa_aligned_blend_flag"].map(is_true_flag).sum()),
             "n_close_ambiguous_blend": int(df["close_ambiguous_blend_flag"].map(is_true_flag).sum()),
             "n_halo_flagged_raw": int(df["halo_reason"].fillna("CLEAN_ISOLATED").astype(str).isin(["GAIA_WING_BLEND_6ARC", "BRIGHT_STAR_HALO_GLARE_30ARC", "BRIGHT_HALO_10ARCSEC"]).sum()),
-            "n_halo_2p5_raw": int((df["halo_reason"].fillna("CLEAN_ISOLATED").astype(str) == "GAIA_NEIGHBOR_BLEND_2P5ARC").sum()),
+            "n_halo_2p5_raw": int(len(h25)),
+            "n_halo_2p5_dg_le_4": int((h25_dg <= 4.0).sum()),
+            "n_halo_2p5_dg_gt_4": int((h25_dg > 4.0).sum()),
+            "n_halo_2p5_dg_unknown": int(h25_dg.isna().sum()),
+            "dr3_match_sep_arcsec_median": float(dr3_sep_s.median()) if len(dr3_sep_s) > 0 else None,
+            "dr3_match_sep_arcsec_max": float(dr3_sep_s.max()) if len(dr3_sep_s) > 0 else None,
+            "n_in_nss_two_body_orbit_supp": int(df.get("in_nss_two_body_orbit_supp", pd.Series([False] * len(df))).map(is_true_flag).sum()),
             "n_halo_rescued_physical_wide": int((df["halo_reason"].fillna("CLEAN_ISOLATED").astype(str).isin(["GAIA_WING_BLEND_6ARC", "BRIGHT_STAR_HALO_GLARE_30ARC", "BRIGHT_HALO_10ARCSEC"]) & df["halo_is_physical_wide_companion"].map(is_true_flag)).sum()),
             "n_halo_2p5_comoving_physical": int(((df["halo_reason"].fillna("CLEAN_ISOLATED").astype(str) == "GAIA_NEIGHBOR_BLEND_2P5ARC") & df["halo_is_physical_wide_companion"].map(is_true_flag)).sum()),
             "n_in_nss_resolved_pair": int(len(rp_sub)),
@@ -364,6 +427,7 @@ def main() -> None:
         "viml_stats": {
             "n_viml": int(len(viml_df)),
             "n_dvim_snr_ge_5": int((dvim_snr_v >= 5.0).sum()),
+            "n_dvim_snr_lt_5": int((~(dvim_snr_v >= 5.0)).sum()),
             "n_dvim_snr_ge_10": int((dvim_snr_v >= 10.0).sum()),
             "n_viml_unbound_flag": int(viml_df["viml_unbound_flag"].map(is_true_flag).sum()),
             "n_viml_linear_breakdown": int(viml_df["viml_linear_breakdown_flag"].map(is_true_flag).sum()),
@@ -381,6 +445,7 @@ def main() -> None:
             "n_ztf_var_confirmed": int(ztf_sub["ztf_var_confirmed"].map(is_true_flag).sum()),
             "n_ztf_flat_refutation": int(ztf_sub["ztf_flat_refutation"].map(is_true_flag).sum()),
             "n_ztf_period_matches_gaia": int(ztf_sub["ztf_period_matches_gaia"].map(is_true_flag).sum()),
+            "ztf_period_match_relation_counts": ztf_rel_counts,
             "ztf_chromatic_counts_all": chrom_counts,
             "ztf_chromatic_counts_clean": chrom_clean_counts,
             "n_allwise_matches": int(pd.to_numeric(df.get("allwise_w1"), errors="coerce").notna().sum()),

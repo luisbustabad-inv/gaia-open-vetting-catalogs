@@ -6,13 +6,13 @@
   "license_code": "MIT",
   "license_data": "CC-BY-4.0",
   "total_catalogs": 27,
-  "catalog_unit_tests": 646,
+  "catalog_unit_tests": 648,
   "library_unit_tests": 75,
-  "total_unit_tests": 721,
+  "total_unit_tests": 723,
   "unique_audited_stars": 269004,
   "star_catalog_audits": 274290,
   "traps_documented": 27,
-  "notes": "c001-c024 verified published on Zenodo with exact Concept + latest Version DOIs (c001 v1.2, c002-c018 v1.1, c019-c024 v1.0; c021 v1.0: 10.5281/zenodo.25651021, concept 10.5281/zenodo.25651020; c022 v1.0: 10.5281/zenodo.25712229, concept 10.5281/zenodo.25712228; c023 v1.0: 10.5281/zenodo.25745976, concept 10.5281/zenodo.25745975; c024 v1.0: 10.5281/zenodo.25764898, concept 10.5281/zenodo.25764897); c025 v1.0 (6,224 unique sources across gaiadr4.vari_compact_companion, Zenodo draft 25788470 ready for update); c026 v1.0 (3,775 unique sources across gaiadr4.nss_vim_fl, packaged pending Zenodo & external audit); c027 v1.0 (19,339 unique sources across gaiadr4.vari_cepheid: 14,839 DCEP, 3,119 T2CEP, 1,381 ACEP; 9,425 MW + 5,025 LMC + 4,889 SMC; 21 orphans rescued; B1=12,841, B2=5,129, B3=708, B4=513, B5=148; 99.2% OGLE-IV CEP / 100.0% ACEP / 98.4% VSX DCEP recall in B1+B2; packaged pending Zenodo & external audit); gaia_vetting v1.2.0 modular offline Python library & vetting-audit CLI (25 traps + *_sid secondary ID check).",
+  "notes": "c001-c024 verified published on Zenodo with exact Concept + latest Version DOIs (c001 v1.2, c002-c018 v1.1, c019-c024 v1.0; c021 v1.0: 10.5281/zenodo.25651021, concept 10.5281/zenodo.25651020; c022 v1.0: 10.5281/zenodo.25712229, concept 10.5281/zenodo.25712228; c023 v1.0: 10.5281/zenodo.25745976, concept 10.5281/zenodo.25745975; c024 v1.0: 10.5281/zenodo.25764898, concept 10.5281/zenodo.25764897); c025 v1.0 (6,224 unique sources across gaiadr4.vari_compact_companion, Zenodo draft 25788470 ready for update); c026 v1.0 (3,775 unique sources across gaiadr4.nss_vim_fl, dual-audited after external audit with fresh DR3 cones, full-cov S/R, true-arcsec dr3_match_sep_arcsec, B1=2,581, B2=117, B3=163, B4=762, B5=152; ready for Zenodo); c027 v1.0 (19,339 unique sources across gaiadr4.vari_cepheid: 14,839 DCEP, 3,119 T2CEP, 1,381 ACEP; 9,425 MW + 5,025 LMC + 4,889 SMC; 21 orphans rescued; true-arcsec dr3_match_sep_arcsec; B1=12,841, B2=5,129, B3=708, B4=513, B5=148; 99.2% OGLE-IV CEP / 100.0% ACEP / 98.4% VSX DCEP recall in B1+B2; packaged pending Zenodo & external audit); gaia_vetting v1.2.0 modular offline Python library & vetting-audit CLI (25 traps + *_sid secondary ID check).",
   "catalogs": [
     {
       "color": 1,
@@ -358,10 +358,10 @@
       "title": "All-Sky Multi-Survey and Astrometric-Photometric Audit of Gaia DR4 Variability-Induced Movers (nss_vim_fl)",
       "version": "1.0",
       "sample_size": 3775,
-      "status": "packaged_v1.0_pending_zenodo",
+      "status": "audited_ready_for_zenodo",
       "zenodo_doi": null,
       "zenodo_concept_doi": null,
-      "unit_tests": 27,
+      "unit_tests": 28,
       "readme_path": "c026_dr4_vim_vetting/README.md"
     },
     {
@@ -374,7 +374,7 @@
       "status": "packaged_v1.0_pending_zenodo",
       "zenodo_doi": null,
       "zenodo_concept_doi": null,
-      "unit_tests": 10,
+      "unit_tests": 11,
       "readme_path": "c027_dr4_cepheid_vetting/README.md"
     }
   ]

@@ -153,6 +153,34 @@ def compute_position_angle_deg(ra0_deg: float, dec0_deg: float, ra1_deg: float, 
     return float(math.degrees(math.atan2(x, y)) % 360.0)
 
 
+def parse_vim_correlations(corr_val: Any) -> tuple[float, float]:
+    """Extract Gaia DR4 ``nss_vim_fl`` component correlations ``(rho_D, rho_dD)``.
+
+    Per Gaia DR4 data model §25.10.14, ``correlations`` packs the lower triangle
+    of the parameter correlation matrix: 21 entries for ``VIMF`` (7 parameters;
+    index 20 = ``corr(vim_d_ra, vim_d_dec)``) and 36 entries for ``VIML``
+    (9 parameters; index 20 = ``corr(vim_d_ra, vim_d_dec)``,
+    index 35 = ``corr(derivative_vim_d_ra, derivative_vim_d_dec)``).
+    """
+    if corr_val is None or (isinstance(corr_val, float) and math.isnan(corr_val)):
+        return float("nan"), float("nan")
+    if isinstance(corr_val, (list, tuple, np.ndarray)):
+        vals = [to_finite_float(x) for x in corr_val]
+    else:
+        s = str(corr_val).strip()
+        if not s or s.lower() in ("nan", "none"):
+            return float("nan"), float("nan")
+        toks = [t.strip() for t in s.strip("()[] ").split(",") if t.strip()]
+        vals = [to_finite_float(t) for t in toks]
+    rho_d = vals[20] if (len(vals) > 20 and math.isfinite(vals[20]) and abs(vals[20]) <= 1.0001) else float("nan")
+    rho_dd = vals[35] if (len(vals) > 35 and math.isfinite(vals[35]) and abs(vals[35]) <= 1.0001) else float("nan")
+    if math.isfinite(rho_d):
+        rho_d = float(max(-1.0, min(1.0, rho_d)))
+    if math.isfinite(rho_dd):
+        rho_dd = float(max(-1.0, min(1.0, rho_dd)))
+    return rho_d, rho_dd
+
+
 def compute_vim_geometry_and_kinematics(
     *,
     solution_type: str,
@@ -164,6 +192,7 @@ def compute_vim_geometry_and_kinematics(
     derivative_vim_d_ra_error: float = float("nan"),
     derivative_vim_d_dec: float = float("nan"),
     derivative_vim_d_dec_error: float = float("nan"),
+    correlations: Any = None,
     vim_parallax: float = float("nan"),
     vim_parallax_error: float = float("nan"),
     gs_parallax: float = float("nan"),
@@ -174,14 +203,16 @@ def compute_vim_geometry_and_kinematics(
     ipd_gof_harmonic_amplitude: float = float("nan"),
     ipd_gof_harmonic_phase: float = float("nan"),
 ) -> dict[str, Any]:
-    """Compute VIM vector geometry, IPD alignment, and VIML Keplerian bound-orbit mass limit."""
+    """Compute VIM vector geometry, covariance-propagated S/R, IPD alignment, and VIML mass indicator."""
     sol_t = str(solution_type or "").strip().upper()
     dra = to_finite_float(vim_d_ra)
     edra = to_finite_float(vim_d_ra_error)
     ddec = to_finite_float(vim_d_dec)
     eddec = to_finite_float(vim_d_dec_error)
+    rho_d, rho_dd = parse_vim_correlations(correlations)
 
     vim_r = vim_r_err = vim_r_snr = vim_pa = vim_pa180 = float("nan")
+    vim_r_err_cov = vim_r_snr_cov = float("nan")
     if math.isfinite(dra) and math.isfinite(ddec):
         vim_r = float(math.hypot(dra, ddec))
         vim_pa = float(math.degrees(math.atan2(dra, ddec)) % 360.0)
@@ -189,10 +220,17 @@ def compute_vim_geometry_and_kinematics(
         if math.isfinite(edra) and math.isfinite(eddec) and edra >= 0.0 and eddec >= 0.0:
             if vim_r > 1e-12:
                 vim_r_err = float(math.hypot(dra * edra, ddec * eddec) / vim_r)
+                if math.isfinite(rho_d):
+                    var_cov = max(0.0, (dra * edra) ** 2 + (ddec * eddec) ** 2 + 2.0 * rho_d * dra * ddec * edra * eddec)
+                    vim_r_err_cov = float(math.sqrt(var_cov) / vim_r)
             else:
                 vim_r_err = float(math.hypot(edra, eddec))
+                if math.isfinite(rho_d):
+                    vim_r_err_cov = vim_r_err
             if vim_r_err > 0.0:
                 vim_r_snr = float(vim_r / vim_r_err)
+            if math.isfinite(vim_r_err_cov) and vim_r_err_cov > 0.0:
+                vim_r_snr_cov = float(vim_r / vim_r_err_cov)
 
     vplx = to_finite_float(vim_parallax)
     evplx = to_finite_float(vim_parallax_error)
@@ -227,6 +265,7 @@ def compute_vim_geometry_and_kinematics(
 
     has_deriv = bool(math.isfinite(ddra) and math.isfinite(dddec))
     dvim_r = dvim_r_err = dvim_r_snr = float("nan")
+    dvim_r_err_cov = dvim_r_snr_cov = float("nan")
     viml_angle_deg = viml_timescale_yr = float("nan")
     m_vim_min = m_vim_min_3sig = float("nan")
     viml_unbound = False
@@ -237,10 +276,17 @@ def compute_vim_geometry_and_kinematics(
         if math.isfinite(eddra) and math.isfinite(edddec) and eddra >= 0.0 and edddec >= 0.0:
             if dvim_r > 1e-12:
                 dvim_r_err = float(math.hypot(ddra * eddra, dddec * edddec) / dvim_r)
+                if math.isfinite(rho_dd):
+                    dvar_cov = max(0.0, (ddra * eddra) ** 2 + (dddec * edddec) ** 2 + 2.0 * rho_dd * ddra * dddec * eddra * edddec)
+                    dvim_r_err_cov = float(math.sqrt(dvar_cov) / dvim_r)
             else:
                 dvim_r_err = float(math.hypot(eddra, edddec))
+                if math.isfinite(rho_dd):
+                    dvim_r_err_cov = dvim_r_err
             if dvim_r_err > 0.0:
                 dvim_r_snr = float(dvim_r / dvim_r_err)
+            if math.isfinite(dvim_r_err_cov) and dvim_r_err_cov > 0.0:
+                dvim_r_snr_cov = float(dvim_r / dvim_r_err_cov)
 
         if math.isfinite(vim_r) and vim_r > 0.0 and dvim_r > 0.0:
             dot_abs = abs(dra * ddra + ddec * dddec)
@@ -272,6 +318,9 @@ def compute_vim_geometry_and_kinematics(
         "vim_r_mas": vim_r,
         "vim_r_err_mas": vim_r_err,
         "vim_r_snr": vim_r_snr,
+        "vim_d_corr": rho_d,
+        "vim_r_err_cov_mas": vim_r_err_cov,
+        "vim_r_snr_cov": vim_r_snr_cov,
         "vim_pa_deg": vim_pa,
         "vim_pa_mod180_deg": vim_pa180,
         "plx_used_mas": plx_use,
@@ -285,6 +334,9 @@ def compute_vim_geometry_and_kinematics(
         "dvim_r_masyr": dvim_r,
         "dvim_r_err_masyr": dvim_r_err,
         "dvim_r_snr": dvim_r_snr,
+        "dvim_d_corr": rho_dd,
+        "dvim_r_err_cov_masyr": dvim_r_err_cov,
+        "dvim_r_snr_cov": dvim_r_snr_cov,
         "viml_angle_deg": viml_angle_deg,
         "viml_timescale_yr": viml_timescale_yr,
         "m_vim_min_msun": m_vim_min,
@@ -517,6 +569,11 @@ def evaluate_vim_neighbor_and_halo(
     closest_blend_sep = float("nan")
     closest_blend_g = float("nan")
     closest_blend_sid = ""
+    ambiguous_blend_sid = ""
+    ambiguous_blend_sep = float("nan")
+    ambiguous_blend_g = float("nan")
+    ambiguous_blend_pa_diff = float("nan")
+    ambiguous_blend_kin_state = ""
 
     rp_parsed = parse_nss_rp_physical_flags(nss_rp_physical_flag)
     rp_phys_bool: bool | None = rp_parsed["scalar_bool"]
@@ -537,11 +594,15 @@ def evaluate_vim_neighbor_and_halo(
         if nb["is_comoving_physical"] and sep <= 2.5 and math.isfinite(pad) and pad <= 30.0:
             resolved_physical_pair = True
 
-        # Unbound close optical blend test.
+        # Unbound close optical blend test: require EXPLICIT kinematic disagreement
+        # (parallax > 3sigma or proper motion > max(5sigma, 4 mas/yr)) for hard B5 refutation;
+        # close <=2.5" neighbors with indeterminate or incomplete DR3 astrometry route cleanly
+        # to close_ambiguous_blend_flag (B4) with full culprit provenance recorded.
         if math.isfinite(dg) and (not nb["is_comoving_physical"]):
             cond_disagree = (sep <= 2.5 and dg <= 4.0 and nb["kinematics_disagree"])
-            cond_missing = (sep <= 2.0 and dg <= 3.0 and (not nb["is_comoving_physical"]))
-            if cond_disagree or cond_missing:
+            cond_uncertain_tight = (sep <= 2.0 and dg <= 3.0 and (not nb["kinematics_disagree"]))
+            cond_uncertain_wide = (sep <= 2.5 and dg <= 4.0 and (not nb["kinematics_disagree"]) and ((math.isfinite(pad) and pad <= 25.0) or dg <= 2.5))
+            if cond_disagree:
                 if not close_unbound_blend:
                     close_unbound_blend = True
                     closest_blend_sep = sep
@@ -554,10 +615,19 @@ def evaluate_vim_neighbor_and_halo(
                     closest_blend_g = g_nb
                     closest_blend_sid = nb["source_id"]
                     closest_blend_pa_diff = pad
-            elif sep <= 2.5 and dg <= 4.0 and ((math.isfinite(pad) and pad <= 25.0) or dg <= 2.5):
-                # Ambiguous-kinematics neighbor within Gaia's 2.5" VIM sensitivity window
-                # that is either PA-aligned with the VIM vector or bright (DeltaG <= 2.5).
-                close_ambiguous_blend = True
+            elif cond_uncertain_tight or cond_uncertain_wide:
+                has_nb_astrom = all(
+                    math.isfinite(to_finite_float(nb.get(k)))
+                    for k in ("parallax", "parallax_error", "pmra", "pmdec")
+                )
+                kin_lbl = "INDETERMINATE" if has_nb_astrom else "INCOMPLETE"
+                if not close_ambiguous_blend:
+                    close_ambiguous_blend = True
+                    ambiguous_blend_sid = nb["source_id"]
+                    ambiguous_blend_sep = sep
+                    ambiguous_blend_g = g_nb
+                    ambiguous_blend_pa_diff = pad
+                    ambiguous_blend_kin_state = kin_lbl
 
     vim_rp_pa_diff = pa_diff_mod180_deg(vpa, to_finite_float(nss_rp_pa_deg)) if in_nss_resolved_pair else float("nan")
 
@@ -582,6 +652,11 @@ def evaluate_vim_neighbor_and_halo(
         "closest_blend_sep_arcsec": closest_blend_sep,
         "closest_blend_g": closest_blend_g,
         "closest_blend_vim_pa_diff_deg": closest_blend_pa_diff,
+        "ambiguous_blend_sid": ambiguous_blend_sid,
+        "ambiguous_blend_sep_arcsec": ambiguous_blend_sep,
+        "ambiguous_blend_g": ambiguous_blend_g,
+        "ambiguous_blend_vim_pa_diff_deg": ambiguous_blend_pa_diff,
+        "ambiguous_blend_kin_state": ambiguous_blend_kin_state,
         "resolved_physical_vim_pair_flag": resolved_physical_pair,
         "vim_rp_pa_diff_deg": vim_rp_pa_diff,
         "nss_rp_physical_bool": "" if rp_phys_bool is None else rp_phys_bool,
@@ -800,16 +875,21 @@ def _fit_sin_amp(t: np.ndarray, y: np.ndarray, dy: np.ndarray, period_d: float) 
     return float(2.0 * math.hypot(beta[1], beta[2]))
 
 
+def classify_ztf_gaia_period_relation(p_ztf: float, gaia_periods: list[float], tol: float = 0.02) -> str:
+    """Classify ZTF period agreement with Gaia DR4 periods (preferring DIRECT_1X over harmonics)."""
+    valid_g = [float(p) for p in gaia_periods if math.isfinite(to_finite_float(p)) and float(p) > 0.0]
+    if (not valid_g) or (not (math.isfinite(to_finite_float(p_ztf)) and float(p_ztf) > 0.0)):
+        return "NO_GAIA_PERIOD"
+    pz = float(p_ztf)
+    for mult, lbl in ((1.0, "DIRECT_1X"), (0.5, "HALF_0P5X"), (2.0, "DOUBLE_2X")):
+        for pg in valid_g:
+            if abs(pz / (pg * mult) - 1.0) <= tol:
+                return lbl
+    return "NO_MATCH"
+
+
 def _period_matches_gaia(p_ztf: float, gaia_periods: list[float], tol: float = 0.02) -> bool:
-    if not (math.isfinite(p_ztf) and p_ztf > 0.0):
-        return False
-    for pg in gaia_periods:
-        if not (math.isfinite(pg) and pg > 0.0):
-            continue
-        for mult in (0.5, 1.0, 2.0):
-            if abs(p_ztf / (pg * mult) - 1.0) <= tol:
-                return True
-    return False
+    return classify_ztf_gaia_period_relation(p_ztf, gaia_periods, tol=tol) in ("DIRECT_1X", "HALF_0P5X", "DOUBLE_2X")
 
 
 def _phase_folded_dip_snr(t: np.ndarray, y_rel: np.ndarray, dy: np.ndarray, period_d: float) -> float:
@@ -859,6 +939,7 @@ def analyze_ztf_vim_lightcurve(
         "ztf_best_amp_mag": float("nan"),
         "ztf_is_alias": False,
         "ztf_period_matches_gaia": False,
+        "ztf_period_match_relation": "NO_GAIA_PERIOD",
         "ztf_amp_g_over_r": float("nan"),
         "ztf_chromatic_class": "NO_DUAL_BAND",
         "ztf_var_confirmed": False,
@@ -1002,7 +1083,8 @@ def analyze_ztf_vim_lightcurve(
     dip_vals = [v["dip_snr"] for v in band_data.values() if math.isfinite(v["dip_snr"])]
     best_dip_snr = max(dip_vals) if dip_vals else float("nan")
 
-    p_match_gaia = _period_matches_gaia(best_p, g_per_clean)
+    p_match_rel = classify_ztf_gaia_period_relation(best_p, g_per_clean)
+    p_match_gaia = p_match_rel in ("DIRECT_1X", "HALF_0P5X", "DOUBLE_2X")
     # Pass frequency (1 / best_p in c/d), NOT period in days!
     # A period independently confirmed by space-based Gaia DR4 is astrophysical, not a diurnal alias.
     freq_in_alias_comb = bool(
@@ -1067,6 +1149,7 @@ def analyze_ztf_vim_lightcurve(
         "ztf_best_amp_mag": best_amp,
         "ztf_is_alias": is_alias,
         "ztf_period_matches_gaia": p_match_gaia,
+        "ztf_period_match_relation": p_match_rel,
         "ztf_amp_g_over_r": amp_ratio,
         "ztf_chromatic_class": chrom_class,
         "ztf_var_confirmed": var_confirmed,
@@ -1153,10 +1236,19 @@ def classify_c026_vim(row: dict[str, Any]) -> dict[str, Any]:
     )
     has_gaia_major_var = bool(in_eb or in_lpv or in_rrl or in_ceph)
 
-    # Protect bound visual binaries (e.g., DK Tau A+B) when DR3 close blend matches bound nss_resolved_pair.
+    # Protect bound visual binaries (e.g., DK Tau A+B) ONLY when the DR3 close-blend culprit
+    # actually matches the bound nss_resolved_pair partner (by exact partner DR3/DR4 ID whenever
+    # both IDs are available, plus <= 0.5" separation consistency).
     cb_sep = to_finite_float(row.get("closest_blend_sep_arcsec"))
+    cb_sid = str(row.get("closest_blend_sid", "") or "").strip()
+    rp_partner_dr3 = str(row.get("nss_rp_partner_dr3_sid", "") or "").strip()
+    rp_partner_dr4 = str(row.get("nss_rp_partner_sid", "") or "").strip()
+    partner_ids = {x for x in (rp_partner_dr3, rp_partner_dr4) if x and x.lower() not in ("nan", "none")}
+    id_matches_partner = (not cb_sid) or (not partner_ids) or (cb_sid in partner_ids)
     blend_is_bound_rp = bool(
-        in_rp and rp_is_bound and math.isfinite(rp_sep) and math.isfinite(cb_sep) and abs(cb_sep - rp_sep) <= 0.5
+        in_rp and rp_is_bound
+        and math.isfinite(rp_sep) and math.isfinite(cb_sep) and abs(cb_sep - rp_sep) <= 0.5
+        and id_matches_partner
     )
     if blend_is_bound_rp:
         close_unbound = False
@@ -1189,6 +1281,8 @@ def classify_c026_vim(row: dict[str, Any]) -> dict[str, Any]:
             "final_bucket": BUCKET_B5_REFUTED,
             "sub_tier": "REFUTED",
             "veto_reasons": "|".join(veto_reasons),
+            "observational_interpretation": "REFUTED_VIM_BLEND_HALO_SPURIOUS_OR_NONVAR",
+            "b1_eb_evidence_source": "",
         }
 
     # 2. Resolved physical pairs (close <=2.5") or borderline astrometric/discordant quality -> B4
@@ -1197,7 +1291,11 @@ def classify_c026_vim(row: dict[str, Any]) -> dict[str, Any]:
         b4_reasons.append("RESOLVED_PHYSICAL_PAIR")
     if in_rp and (not rp_is_unbound_close) and ((not math.isfinite(rp_sep)) or rp_sep <= 2.5):
         b4_reasons.append("CLOSE_RESOLVED_PAIR_PSF_WING")
-    if is_true_flag(row.get("close_ambiguous_blend_flag")) and (not blend_is_bound_rp):
+    ambig_sid = str(row.get("ambiguous_blend_sid", "") or "").strip()
+    ambig_is_bound_rp = bool(
+        in_rp and rp_is_bound and ambig_sid and partner_ids and (ambig_sid in partner_ids)
+    )
+    if is_true_flag(row.get("close_ambiguous_blend_flag")) and (not blend_is_bound_rp) and (not ambig_is_bound_rp):
         b4_reasons.append("CLOSE_AMBIGUOUS_NEIGHBOR_BLEND")
 
     vim_snr = to_finite_float(row.get("vim_r_snr"))
@@ -1222,6 +1320,8 @@ def classify_c026_vim(row: dict[str, Any]) -> dict[str, Any]:
             "final_bucket": BUCKET_B4_RESOLVED_OR_BORDERLINE,
             "sub_tier": "RESOLVED_OR_BORDERLINE",
             "veto_reasons": "|".join(b4_reasons),
+            "observational_interpretation": "RESOLVED_PAIR_AMBIGUOUS_BLEND_OR_BORDERLINE_VIM",
+            "b1_eb_evidence_source": "",
         }
 
     sol_type = str(row.get("solution_type", "") or "").strip().upper()
@@ -1230,8 +1330,18 @@ def classify_c026_vim(row: dict[str, Any]) -> dict[str, Any]:
     n_rv = to_finite_float(row.get("num_selected_rv"))
     rvs_var = math.isfinite(n_rv) and n_rv >= 3.0
 
-    # 3. Confirmed hierarchical triple (EB + VIM companion) -> B1
-    if in_eb or nss_orb_type in ("EclipsingBinary", "EclipsingSpectroSB1") or (clf_best == "ECL" and math.isfinite(clf_prob) and clf_prob >= 0.70):
+    # 3. Eclipsing-binary VIM hierarchical-triple candidates -> B1
+    nss_is_eb = nss_orb_type in ("EclipsingBinary", "EclipsingSpectroSB1")
+    clf_is_ecl = (clf_best == "ECL" and math.isfinite(clf_prob) and clf_prob >= 0.70)
+    if in_eb or nss_is_eb or clf_is_ecl:
+        if in_eb and nss_is_eb:
+            eb_src = "VARI_EB_AND_NSS_EB"
+        elif in_eb:
+            eb_src = "VARI_EB_TABLE"
+        elif nss_is_eb:
+            eb_src = "NSS_EB_ORBIT"
+        else:
+            eb_src = "CLASSIFIER_ECL_ONLY"
         if sol_type == "VIML" and math.isfinite(dvim_snr) and dvim_snr >= 5.0:
             sub = TIER_B1_VIML_ORBITAL
         elif ztf_conf or rvs_var:
@@ -1242,9 +1352,11 @@ def classify_c026_vim(row: dict[str, Any]) -> dict[str, Any]:
             "final_bucket": BUCKET_B1_TRIPLE_EB,
             "sub_tier": sub,
             "veto_reasons": "",
+            "observational_interpretation": "EB_WITH_VIM_PHOTOCENTRE_SHIFT_TRIPLE_CANDIDATE",
+            "b1_eb_evidence_source": eb_src,
         }
 
-    # 4. Clean pulsator or LPV binary VIM -> B2
+    # 4. Clean pulsator or LPV binary VIM candidate -> B2
     if in_lpv or in_rrl or in_ceph or (clf_best in PULS_LPV_CLF_CLASSES) or neo_lpv_red_giant_ok:
         if in_lpv or neo_lpv_red_giant_ok or clf_best in ("LPV", "M", "SYST"):
             sub = TIER_B2_LPV_SYMBIOTIC
@@ -1258,13 +1370,17 @@ def classify_c026_vim(row: dict[str, Any]) -> dict[str, Any]:
             "final_bucket": BUCKET_B2_PULS_LPV,
             "sub_tier": sub,
             "veto_reasons": "",
+            "observational_interpretation": "PULSATOR_OR_LPV_WITH_VIM_COMPANION_CANDIDATE",
+            "b1_eb_evidence_source": "",
         }
 
-    # 5. Clean other / YSO / compact / active variable VIM -> B3
+    # 5. Clean other / YSO / compact / active variable VIM candidate -> B3
     return {
         "final_bucket": BUCKET_B3_OTHER_YSO,
         "sub_tier": "CLEAN_OTHER_YSO",
         "veto_reasons": "",
+        "observational_interpretation": "OTHER_OR_YSO_VARIABLE_WITH_VIM_CANDIDATE",
+        "b1_eb_evidence_source": "",
     }
 
 
@@ -1295,9 +1411,11 @@ __all__ = [
     "classify_bright_halo_contamination",
     "classify_c026_vim",
     "classify_vsx_vim",
+    "classify_ztf_gaia_period_relation",
     "compute_neowise_visit_metrics",
     "compute_position_angle_deg",
     "compute_vim_geometry_and_kinematics",
+    "parse_vim_correlations",
     "dumps_strict_json",
     "evaluate_nss_masses_glare_overlap",
     "evaluate_nss_resolved_pair_kinematics",

@@ -100,7 +100,7 @@ OGLE_BASE_URL = "https://www.astrouw.edu.pl/ogle/ogle4/OCVS"
 
 PROGRESS_LOG = PROC_DIR / "sweep_progress.log"
 SEED_CSV = ESA_DIR / "vari_cepheid.csv"
-STAGE1_CSV = RAW_DIR / "c027_stage1_rows_base.csv"
+STAGE1_CSV = RAW_DIR / "c027_stage1_rows_base_v2.csv"
 HALOS_CSV = RAW_DIR / "gaia_dr3_halos_c027.csv"
 ALLWISE_CSV = RAW_DIR / "allwise_matches_c027.csv"
 VSX_CSV = RAW_DIR / "vsx_matches_c027.csv"
@@ -466,6 +466,7 @@ def _stage1_esa_dr4() -> pd.DataFrame:
                         df.loc[idx, c] = op.loc[sid, c]
 
     # Attach dr3_neighbourhood -> matched_dr3_sid.
+    # Note: gaiadr4.dr3_neighbourhood.angular_distance is stored in milliarcseconds (mas) -> divide by 1000.0!
     dr3n = comps["dr3_neighbourhood"].copy()
     if len(dr3n) > 0:
         dr3n["source_id"] = dr3n["source_id"].astype(str).str.strip()
@@ -474,7 +475,7 @@ def _stage1_esa_dr4() -> pd.DataFrame:
         dr3n = dr3n.rename(columns={"dr3_source_id": "matched_dr3_sid", "angular_distance": "dr3_match_sep_arcsec", "magnitude_difference": "dr3_match_dmag"})
         m_d3 = df[["source_id"]].merge(dr3n[["source_id", "matched_dr3_sid", "dr3_match_sep_arcsec", "dr3_match_dmag"]], on="source_id", how="left")
         df["matched_dr3_sid"] = m_d3["matched_dr3_sid"].fillna("").astype(str).str.strip()
-        df["dr3_match_sep_arcsec"] = m_d3["dr3_match_sep_arcsec"].values
+        df["dr3_match_sep_arcsec"] = pd.to_numeric(m_d3["dr3_match_sep_arcsec"], errors="coerce").values / 1000.0
         df["dr3_match_dmag"] = m_d3["dr3_match_dmag"].values
     else:
         df["matched_dr3_sid"] = ""
@@ -675,7 +676,7 @@ def _irsa_tap_upload_with_split(
                 _irsa_tap_upload_with_split(chunk[mid:], adql, has_g_col=has_g_col, maxrec=maxrec, split_threshold=split_threshold, label=f"{label}_R", timeout_s=timeout_s),
             ], ignore_index=True)
         raise RuntimeError(f"[{label}] IRSA failed irreducibly: {last_exc}")
-    df = pd.read_csv(io.StringIO(csv_txt), dtype={"sid_str": str}, keep_default_na=False, na_values=SAFE_NA_VALUES, low_memory=False)
+    df = pd.read_csv(io.StringIO(csv_txt), dtype={"sid_str": str, "nb_sid": str}, keep_default_na=False, na_values=SAFE_NA_VALUES, low_memory=False)
     df["sid_str"] = df["sid_str"].astype(str).str.strip()
     if len(df) >= split_threshold and len(chunk) > 1:
         mid = len(chunk) // 2

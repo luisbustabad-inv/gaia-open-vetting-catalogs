@@ -222,6 +222,12 @@ def classify_host_environment(
     }
 
 
+def dr3_neighbourhood_mas_to_arcsec(angular_distance_mas: Any) -> float:
+    """Convert ``gaiadr4.dr3_neighbourhood.angular_distance`` (stored in mas) to arcseconds."""
+    v = to_finite_float(angular_distance_mas)
+    return float(v / 1000.0) if (math.isfinite(v) and v >= 0.0) else float("nan")
+
+
 def predict_leavitt_mwg(cep_type: str, cep_mode: str, period_d: float) -> float:
     """Predict LMC-anchored Gaia Wesenheit ``M_{W,G}`` (``W_G = G - 1.90*(BP-RP)``, Ripepi+23)."""
     p = to_finite_float(period_d)

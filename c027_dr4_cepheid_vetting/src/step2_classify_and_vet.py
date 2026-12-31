@@ -37,6 +37,7 @@ from dr4_cepheid_math import (
     classify_c027_cepheid,
     classify_host_environment,
     classify_vsx_cepheid,
+    dr3_neighbourhood_mas_to_arcsec,
     dumps_strict_json,
     evaluate_leavitt_pl_consistency,
     evaluate_nss_resolved_pair_kinematics,
@@ -101,6 +102,19 @@ def main() -> None:
     df["halo_reason"] = df["halo_reason"].fillna("CLEAN_ISOLATED").astype(str).map(
         lambda x: "CLEAN_ISOLATED" if x.strip() in ("", "CLEAN", "UNKNOWN_NEIGHBOR_DATA") else x.strip()
     )
+
+    # Idempotently enforce true arcseconds for dr3_match_sep_arcsec (gaiadr4.dr3_neighbourhood.angular_distance is in mas).
+    dr3n_raw = C27_ROOT / "data" / "raw" / "esa" / "dr3_neighbourhood.csv"
+    if dr3n_raw.exists() and dr3n_raw.stat().st_size > 20:
+        dr3n = pd.read_csv(dr3n_raw, dtype={"source_id": str, "dr3_source_id": str}, keep_default_na=False, na_values=SAFE_NA_VALUES, low_memory=False)
+        dr3n["source_id"] = dr3n["source_id"].astype(str).str.strip()
+        dr3n["ang_num"] = pd.to_numeric(dr3n["angular_distance"], errors="coerce").fillna(1e9)
+        dr3n = dr3n.sort_values(["source_id", "ang_num", "dr3_source_id"]).drop_duplicates("source_id", keep="first")
+        sep_map = {
+            sid: dr3_neighbourhood_mas_to_arcsec(v)
+            for sid, v in zip(dr3n["source_id"], dr3n["angular_distance"])
+        }
+        df["dr3_match_sep_arcsec"] = df["source_id"].map(lambda s: sep_map.get(s, float("nan")))
 
     # Recompute host environment (with RUWE < 1.4 foreground guard) & calibrated Leavitt PL consistency.
     env_rows = []
@@ -304,6 +318,8 @@ def main() -> None:
         "n_total": int(len(df)),
         "n_unique_source_id": int(df["source_id"].nunique()),
         "n_orphans_rescued": int((~df["in_gaia_source"].map(is_true_flag)).sum()),
+        "dr3_match_sep_arcsec_median": _median_or_none(df.get("dr3_match_sep_arcsec", pd.Series(dtype=float))),
+        "dr3_match_sep_arcsec_max": float(pd.to_numeric(df.get("dr3_match_sep_arcsec", pd.Series(dtype=float)), errors="coerce").dropna().max()) if pd.to_numeric(df.get("dr3_match_sep_arcsec", pd.Series(dtype=float)), errors="coerce").notna().any() else None,
         "environment_counts": env_counts,
         "bucket_counts": bucket_counts,
         "sub_tier_counts": sub_tier_counts,

@@ -82,7 +82,7 @@ from dr4_vim_math import (
 C26_ROOT = Path(__file__).resolve().parents[1]
 RAW_DIR = C26_ROOT / "data" / "raw"
 ESA_DIR = RAW_DIR / "esa"
-HALO_CHUNKS_DIR = RAW_DIR / "halos_chunks"
+HALO_CHUNKS_DIR = RAW_DIR / "halos_chunks_v2"
 VSX_CHUNKS_DIR = RAW_DIR / "vsx_chunks"
 NEO_CHUNKS_DIR = RAW_DIR / "neowise_chunks"
 ZTF_DIR = RAW_DIR / "ztf"
@@ -96,8 +96,8 @@ SNAD_ZTF_URL = "https://db.ztf.snad.space/api/v3/data/latest/circle/full/json"
 
 PROGRESS_LOG = PROC_DIR / "sweep_progress.log"
 SEED_CSV = ESA_DIR / "nss_vim_fl.csv"
-STAGE1_CSV = RAW_DIR / "c026_stage1_rows_base.csv"
-HALOS_CSV = RAW_DIR / "gaia_dr3_halos_c026.csv"
+STAGE1_CSV = RAW_DIR / "c026_stage1_rows_base_v2.csv"
+HALOS_CSV = RAW_DIR / "gaia_dr3_halos_c026_v2.csv"
 ALLWISE_CSV = RAW_DIR / "allwise_matches_c026.csv"
 VSX_CSV = RAW_DIR / "vsx_matches_c026.csv"
 NEO_METRICS_CSV = RAW_DIR / "neowise_metrics_c026.csv"
@@ -119,6 +119,7 @@ SEED_COLS: list[str] = [
     "vim_d_ra", "vim_d_ra_error", "vim_d_dec", "vim_d_dec_error",
     "derivative_vim_d_ra", "derivative_vim_d_ra_error",
     "derivative_vim_d_dec", "derivative_vim_d_dec_error",
+    "correlations",
     "tuwe", "tuwe_uncertainty_rescaled",
 ]
 
@@ -126,7 +127,7 @@ COMPANION_SPECS: list[tuple[str, str, list[str], str, list[str] | None]] = [
     # (key, table_name, cols, join_col_on_target, dedup_cols)
     ("gaia_source", "gaiadr4.gaia_source",
      ["source_id", "ref_epoch", "ra", "dec", "l", "b", "parallax", "parallax_error",
-      "pmra", "pmdec", "pm", "phot_g_mean_mag", "phot_g_mean_flux", "phot_bp_mean_mag",
+      "pmra", "pmra_error", "pmdec", "pmdec_error", "pm", "phot_g_mean_mag", "phot_g_mean_flux", "phot_bp_mean_mag",
       "phot_rp_mean_mag", "bp_rp", "ruwe", "radial_velocity", "radial_velocity_error",
       "astrometric_excess_noise", "blended", "fraction_double_lined", "ag",
       "ipd_frac_multi_peak", "ipd_frac_odd_win",
@@ -137,6 +138,9 @@ COMPANION_SPECS: list[tuple[str, str, list[str], str, list[str] | None]] = [
      ["source_id", "solution_id", "solution_type", "period", "period_error", "eccentricity",
       "eccentricity_error", "inclination", "semi_amplitude_primary", "semi_major_axis",
       "gof", "significance", "bootstrap_probability", "rv_n_good_obs_primary"],
+     "source_id", None),
+    ("nss_two_body_orbit_supp", "gaiadr4.nss_two_body_orbit_supp",
+     ["source_id", "solution_type", "period", "eccentricity", "significance"],
      "source_id", None),
     ("nss_masses", "gaiadr4.nss_masses",
      ["source_id", "solution_id", "combination_method", "m1", "m1_lower", "m1_upper",
@@ -441,6 +445,7 @@ def _stage1_esa_dr4() -> tuple[pd.DataFrame, dict[str, pd.DataFrame]]:
         df[c] = m_gs[c].values
 
     # Attach dr3_neighbourhood -> matched_dr3_sid (NEVER dr3_source_id!)
+    # Note: gaiadr4.dr3_neighbourhood.angular_distance is stored in milliarcseconds (mas) -> divide by 1000.0!
     dr3n = comps["dr3_neighbourhood"].copy()
     if len(dr3n) > 0:
         dr3n["source_id"] = dr3n["source_id"].astype(str).str.strip()
@@ -449,7 +454,7 @@ def _stage1_esa_dr4() -> tuple[pd.DataFrame, dict[str, pd.DataFrame]]:
         dr3n = dr3n.rename(columns={"dr3_source_id": "matched_dr3_sid", "angular_distance": "dr3_match_sep_arcsec", "magnitude_difference": "dr3_match_dmag"})
         m_d3 = df[["source_id"]].merge(dr3n[["source_id", "matched_dr3_sid", "dr3_match_sep_arcsec", "dr3_match_dmag"]], on="source_id", how="left")
         df["matched_dr3_sid"] = m_d3["matched_dr3_sid"].fillna("").astype(str).str.strip()
-        df["dr3_match_sep_arcsec"] = m_d3["dr3_match_sep_arcsec"].values
+        df["dr3_match_sep_arcsec"] = pd.to_numeric(m_d3["dr3_match_sep_arcsec"], errors="coerce").values / 1000.0
         df["dr3_match_dmag"] = m_d3["dr3_match_dmag"].values
     else:
         df["matched_dr3_sid"] = ""
@@ -540,8 +545,19 @@ def _stage1_esa_dr4() -> tuple[pd.DataFrame, dict[str, pd.DataFrame]]:
             df[dst] = m_rp[dst].values
         # gaiadr4.nss_resolved_pair.separation is in mas -> store in true arcsec.
         df["nss_rp_sep_arcsec"] = pd.to_numeric(df["nss_rp_sep_arcsec"], errors="coerce") / 1000.0
+        # Attach exact DR3 partner ID when cached via nss_rp_partner_dr3.csv (for blend identity verification).
+        rp_dr3_csv = ESA_DIR / "nss_rp_partner_dr3.csv"
+        if rp_dr3_csv.exists() and rp_dr3_csv.stat().st_size > 20:
+            rp3 = pd.read_csv(rp_dr3_csv, dtype=str, keep_default_na=False)
+            rp3["ang_n"] = pd.to_numeric(rp3["angular_distance"], errors="coerce").fillna(1e9)
+            rp3 = rp3.sort_values(["partner_dr4_sid", "ang_n"]).drop_duplicates("partner_dr4_sid", keep="first")
+            p3_map = dict(zip(rp3["partner_dr4_sid"].str.strip(), rp3["partner_dr3_sid"].str.strip()))
+            df["nss_rp_partner_dr3_sid"] = df["nss_rp_partner_sid"].fillna("").astype(str).str.strip().map(lambda s: p3_map.get(s, ""))
+        else:
+            df["nss_rp_partner_dr3_sid"] = ""
     else:
         df["in_nss_resolved_pair"] = False
+        df["nss_rp_partner_dr3_sid"] = ""
 
     # Deterministic dedup of vari_classifier_result (prioritize nTransits:5+ then highest prob).
     vc = comps["vari_classifier_result"].copy()
@@ -582,6 +598,9 @@ def _stage1_esa_dr4() -> tuple[pd.DataFrame, dict[str, pd.DataFrame]]:
                 if dst in m.columns:
                     df[dst] = m[dst].values
 
+    _attach("nss_two_body_orbit_supp", "in_nss_two_body_orbit_supp",
+            {"solution_type": "nss_orb_supp_type", "period": "nss_orb_supp_period_d",
+             "eccentricity": "nss_orb_supp_ecc", "significance": "nss_orb_supp_sig"})
     _attach("rvs_two_body_orbit", "in_rvs_two_body_orbit",
             {"period": "rvs2b_period_d", "semi_amplitude_primary": "rvs2b_k1_kms", "eccentricity": "rvs2b_ecc"})
     _attach("nss_multiplicity", "in_nss_multiplicity", {"number_of_pairs": "nss_mult_n_pairs"})
@@ -687,7 +706,7 @@ def _irsa_tap_upload_with_split(
                 _irsa_tap_upload_with_split(chunk[mid:], adql, maxrec=maxrec, split_threshold=split_threshold, label=f"{label}_R", timeout_s=timeout_s),
             ], ignore_index=True)
         raise RuntimeError(f"[{label}] IRSA failed irreducibly: {last_exc}")
-    df = pd.read_csv(io.StringIO(csv_txt), dtype={"sid_str": str}, keep_default_na=False, na_values=SAFE_NA_VALUES, low_memory=False)
+    df = pd.read_csv(io.StringIO(csv_txt), dtype={"sid_str": str, "nb_sid": str}, keep_default_na=False, na_values=SAFE_NA_VALUES, low_memory=False)
     df["sid_str"] = df["sid_str"].astype(str).str.strip()
     if len(df) >= split_threshold and len(chunk) > 1:
         mid = len(chunk) // 2
@@ -700,9 +719,11 @@ def _irsa_tap_upload_with_split(
 
 
 def _stage2_gaia_dr3_halos(df_base: pd.DataFrame) -> pd.DataFrame:
+    halo_id_cols = {"source_id": str, "brightest_halo_sid": str, "nearest_nb_sid": str, "closest_blend_sid": str, "ambiguous_blend_sid": str}
     if HALOS_CSV.exists() and HALOS_CSV.stat().st_size > 1000:
-        out = pd.read_csv(HALOS_CSV, dtype={"source_id": str, "brightest_halo_sid": str, "nearest_nb_sid": str, "closest_blend_sid": str}, keep_default_na=False, na_values=SAFE_NA_VALUES, low_memory=False)
-        if len(out) == len(df_base):
+        out = pd.read_csv(HALOS_CSV, dtype=halo_id_cols, keep_default_na=False, na_values=SAFE_NA_VALUES, low_memory=False)
+        req_cols = {"ambiguous_blend_sid", "ambiguous_blend_kin_state", "close_ambiguous_blend_flag"}
+        if req_cols.issubset(out.columns) and set(out["source_id"].astype(str).str.strip()) == set(df_base["source_id"].astype(str).str.strip()):
             _log(f"[Stage 2] Using cached {HALOS_CSV.name}: {len(out):,} rows")
             return out
 
@@ -720,6 +741,8 @@ def _stage2_gaia_dr3_halos(df_base: pd.DataFrame) -> pd.DataFrame:
         dra_v = to_finite_float(r.get("vim_d_ra"))
         ddec_v = to_finite_float(r.get("vim_d_dec"))
         vim_pa = float(math.degrees(math.atan2(dra_v, ddec_v)) % 360.0) if (math.isfinite(dra_v) and math.isfinite(ddec_v)) else float("nan")
+        gs_pmra_err = to_finite_float(r.get("pmra_error"))
+        gs_pmdec_err = to_finite_float(r.get("pmdec_error"))
         meta[sid] = {
             "ra16": float(r16) if math.isfinite(r16) else float("nan"),
             "dec16": float(d16) if math.isfinite(d16) else float("nan"),
@@ -727,9 +750,9 @@ def _stage2_gaia_dr3_halos(df_base: pd.DataFrame) -> pd.DataFrame:
             "plx": to_finite_float(r.get("parallax")),
             "plx_err": to_finite_float(r.get("parallax_error")),
             "pmra": to_finite_float(r.get("pmra")),
-            "pmra_err": to_finite_float(r.get("vim_pmra_error")),
+            "pmra_err": gs_pmra_err if math.isfinite(gs_pmra_err) else to_finite_float(r.get("vim_pmra_error")),
             "pmdec": to_finite_float(r.get("pmdec")),
-            "pmdec_err": to_finite_float(r.get("vim_pmdec_error")),
+            "pmdec_err": gs_pmdec_err if math.isfinite(gs_pmdec_err) else to_finite_float(r.get("vim_pmdec_error")),
             "dr3_sid": str(r.get("matched_dr3_sid", "") or "").strip(),
             "vim_pa": vim_pa,
             "in_rp": is_true_flag(r.get("in_nss_resolved_pair")),
@@ -808,7 +831,7 @@ def _stage2_gaia_dr3_halos(df_base: pd.DataFrame) -> pd.DataFrame:
             if done % 3 == 0 or done == len(batches):
                 _log(f"  [Stage 2] {done}/{len(batches)} halo batches done")
 
-    parts = [pd.read_csv(HALO_CHUNKS_DIR / f"halo_up_{bi:04d}.csv", dtype={"source_id": str, "brightest_halo_sid": str, "nearest_nb_sid": str, "closest_blend_sid": str}, keep_default_na=False, na_values=SAFE_NA_VALUES) for bi, _ in batches]
+    parts = [pd.read_csv(HALO_CHUNKS_DIR / f"halo_up_{bi:04d}.csv", dtype=halo_id_cols, keep_default_na=False, na_values=SAFE_NA_VALUES) for bi, _ in batches]
     out = pd.concat(parts, ignore_index=True)
     out.to_csv(HALOS_CSV, index=False, encoding="utf-8", lineterminator="\n")
     _log(
@@ -1231,6 +1254,7 @@ def _process_cpu_chunk(chunk_rows: list[dict[str, Any]]) -> list[dict[str, Any]]
             derivative_vim_d_ra_error=to_finite_float(r.get("derivative_vim_d_ra_error")),
             derivative_vim_d_dec=to_finite_float(r.get("derivative_vim_d_dec")),
             derivative_vim_d_dec_error=to_finite_float(r.get("derivative_vim_d_dec_error")),
+            correlations=r.get("correlations"),
             vim_parallax=to_finite_float(r.get("vim_parallax")),
             vim_parallax_error=to_finite_float(r.get("vim_parallax_error")),
             gs_parallax=to_finite_float(r.get("parallax")),
@@ -1308,6 +1332,7 @@ def _process_cpu_chunk(chunk_rows: list[dict[str, Any]]) -> list[dict[str, Any]]
                 "ztf_p95_p05_g": float("nan"), "ztf_p95_p05_r": float("nan"),
                 "ztf_best_band": "", "ztf_best_period_d": float("nan"), "ztf_best_fap": float("nan"),
                 "ztf_best_amp_mag": float("nan"), "ztf_is_alias": False, "ztf_period_matches_gaia": False,
+                "ztf_period_match_relation": "NO_GAIA_PERIOD",
                 "ztf_amp_g_over_r": float("nan"), "ztf_chromatic_class": "NO_DUAL_BAND",
                 "ztf_var_confirmed": False, "ztf_flat_refutation": False,
                 "ztf_n_outlier_nights": 0, "ztf_gaia_dip_snr": float("nan"),
@@ -1363,7 +1388,7 @@ def _stage6_cpu_sweep(
     out["source_id"] = out["source_id"].astype(str).str.strip()
     out = out.sort_values("source_id").reset_index(drop=True)
     # Ensure exact string IDs stay clean
-    for sc in ("matched_dr3_sid", "brightest_halo_sid", "nearest_nb_sid", "closest_blend_sid", "nss_rp_partner_sid", "solution_id"):
+    for sc in ("matched_dr3_sid", "brightest_halo_sid", "nearest_nb_sid", "closest_blend_sid", "ambiguous_blend_sid", "nss_rp_partner_sid", "nss_rp_partner_dr3_sid", "solution_id"):
         if sc in out.columns:
             out[sc] = out[sc].fillna("").astype(str).map(lambda x: "" if x in ("nan", "None") else re.sub(r"\.0$", "", x))
 

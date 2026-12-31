@@ -30,6 +30,7 @@ from dr4_vim_math import (
     analyze_ztf_vim_lightcurve,
     classify_c026_vim,
     classify_vsx_vim,
+    classify_ztf_gaia_period_relation,
     compute_position_angle_deg,
     compute_vim_geometry_and_kinematics,
     evaluate_nss_masses_glare_overlap,
@@ -39,6 +40,7 @@ from dr4_vim_math import (
     load_ztf_curve_any,
     pa_diff_mod180_deg,
     parse_nss_rp_physical_flags,
+    parse_vim_correlations,
 )
 
 
@@ -574,3 +576,62 @@ def test_nss_masses_glare_threshold_requires_f2f1_ge_1():
     assert res["nss_masses_dark_cand"] is True
     assert res["nss_masses_f2f1_eff"] < 1.0
     assert res["nss_masses_glare_veto"] is True
+
+
+def test_external_audit_covariance_uncertain_blend_partner_id_and_period_relation():
+    # 1. Packed Gaia DR4 correlations (indices 20 & 35) propagate non-zero covariance cleanly.
+    corr_vals = [0.0] * 36
+    corr_vals[20] = -0.8
+    corr_vals[35] = 0.6
+    corr_str = "(" + ", ".join(str(x) for x in corr_vals) + ")"
+    rho_d, rho_dd = parse_vim_correlations(corr_str)
+    assert rho_d == pytest.approx(-0.8) and rho_dd == pytest.approx(0.6)
+    geom = compute_vim_geometry_and_kinematics(
+        solution_type="VIML",
+        vim_d_ra=3.0, vim_d_ra_error=0.5, vim_d_dec=4.0, vim_d_dec_error=0.5,
+        derivative_vim_d_ra=2.0, derivative_vim_d_ra_error=0.2,
+        derivative_vim_d_dec=2.0, derivative_vim_d_dec_error=0.2,
+        correlations=corr_str, vim_parallax=2.0, vim_parallax_error=0.05,
+    )
+    # Negative correlation with positive components shrinks radial error -> higher S/N!
+    assert geom["vim_r_err_cov_mas"] < geom["vim_r_err_mas"]
+    assert geom["vim_r_snr_cov"] > geom["vim_r_snr"]
+    # Positive correlation with same-sign derivatives inflates error -> lower S/N!
+    assert geom["dvim_r_err_cov_masyr"] > geom["dvim_r_err_masyr"]
+    assert geom["dvim_r_snr_cov"] < geom["dvim_r_snr"]
+
+    # 2. Close <=2.0" neighbor with indeterminate/missing astrometry MUST go to ambiguous (B4), NOT unbound (B5)!
+    ev_unc = evaluate_vim_neighbor_and_halo(
+        target_sid="1000000000000000001", target_ra_dr3=180.0, target_dec_dr3=0.0, target_g=14.0,
+        target_plx=2.0, target_plx_err=0.5, target_pmra=0.0, target_pmra_err=1.0, target_pmdec=0.0, target_pmdec_err=1.0,
+        vim_pa_deg=90.0,
+        neighbors=[{
+            "source_id": "2000000000000000002", "ra": 180.0 + 1.4 / 3600.0, "dec": 0.0,
+            "phot_g_mean_mag": 16.5, "sep_arcsec": 1.4,
+            "parallax": float("nan"), "parallax_error": float("nan"),
+            "pmra": float("nan"), "pmra_error": float("nan"), "pmdec": float("nan"), "pmdec_error": float("nan"),
+        }],
+    )
+    assert ev_unc["close_unbound_blend_flag"] is False
+    assert ev_unc["close_ambiguous_blend_flag"] is True
+    assert ev_unc["ambiguous_blend_sid"] == "2000000000000000002"
+    assert ev_unc["ambiguous_blend_kin_state"] == "INCOMPLETE"
+
+    # 3. Unrelated blend culprit at similar separation MUST NOT be exonerated when partner ID mismatches!
+    r_mismatch = classify_c026_vim(_base_clean_row(
+        in_nss_resolved_pair=True, nss_rp_sep_arcsec=1.80, nss_rp_kinematic_status="BOUND_FIXED",
+        nss_rp_partner_dr3_sid="5340164359384856320",
+        close_unbound_blend_flag=True, closest_blend_sep_arcsec=1.75, closest_blend_sid="5340164359337865984",
+    ))
+    assert r_mismatch["final_bucket"] == BUCKET_B5_REFUTED
+
+    # 4. B1 EB evidence provenance separates vari_eb from classifier-only ECL, and ZTF relation splits 1x vs 0.5x!
+    r_eb = classify_c026_vim(_base_clean_row(in_vari_eb=True))
+    r_clf = classify_c026_vim(_base_clean_row(vari_clf_best_class="ECL", vari_clf_best_prob=0.82))
+    assert r_eb["b1_eb_evidence_source"] == "VARI_EB_TABLE"
+    assert r_clf["b1_eb_evidence_source"] == "CLASSIFIER_ECL_ONLY"
+    assert classify_ztf_gaia_period_relation(0.50, [0.50, 1.00]) == "DIRECT_1X"
+    assert classify_ztf_gaia_period_relation(0.25, [0.50]) == "HALF_0P5X"
+    assert classify_ztf_gaia_period_relation(1.00, [0.50]) == "DOUBLE_2X"
+    assert classify_ztf_gaia_period_relation(0.73, [0.50]) == "NO_MATCH"
+    assert classify_ztf_gaia_period_relation(0.50, []) == "NO_GAIA_PERIOD"

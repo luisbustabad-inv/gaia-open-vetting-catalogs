@@ -4,6 +4,8 @@
   "n_total": 19339,
   "n_unique_source_id": 19339,
   "n_orphans_rescued": 21,
+  "dr3_match_sep_arcsec_median": 4.820531e-05,
+  "dr3_match_sep_arcsec_max": 0.5358413000000001,
   "environment_counts": {
     "MILKY_WAY_FIELD": 9425,
     "LMC": 5025,

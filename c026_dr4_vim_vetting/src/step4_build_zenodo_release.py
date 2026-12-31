@@ -87,7 +87,7 @@ def main() -> None:
             "title": "All-Sky Multi-Survey and Astrometric-Photometric Audit of Gaia DR4 Variability-Induced Movers (v1.0)",
             "upload_type": "dataset",
             "version": "1.0",
-            "publication_date": "2026-12-30",
+            "publication_date": "2026-12-31",
             "creators": [
                 {
                     "name": "Bustabad Alonso, Luis",
@@ -97,14 +97,14 @@ def main() -> None:
             "description": (
                 f"Complete all-sky, zero-VSX-leakage multi-survey forensic audit of all {js['n_total']:,} unique sources "
                 f"in gaiadr4.nss_vim_fl ({js['n_vimf']:,} VIMF + {js['n_viml']:,} VIML linear-derivative solutions). "
-                "Integrates 27 Gaia DR4 companion tables (including both primary and secondary roles in nss_resolved_pair), "
-                "<=30 arcsec Gaia DR3 neighbor cones with VIM position-angle alignment, AllWISE, 10.5-yr NEOWISE-R, "
-                "unclipped dual-band SNAD ZTF DR light curves (HMJD_UTC to BJD_TDB), VIML Keplerian bound-orbit lower-limit "
-                f"mass diagnostics, and independent post-blind AAVSO VSX validation. Clean targets: "
-                f"{js['n_clean_total']:,} ({bcs['CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM']:,} hierarchical EB triples, "
-                f"{bcs['CLEAN_PULSATOR_OR_LPV_BINARY_VIM']:,} pulsator/LPV binaries, "
-                f"{bcs['CLEAN_OTHER_OR_YSO_VARIABLE_VIM']:,} other/YSO variables), "
-                f"{bcs['RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM']:,} resolved/borderline, and "
+                "Integrates 28 Gaia DR4 companion extractions (including both primary and secondary roles in nss_resolved_pair, "
+                "nss_two_body_orbit_supp, and full DR4 covariance correlations), <=30 arcsec Gaia DR3 neighbor cones with VIM "
+                "position-angle alignment, AllWISE, 10.5-yr NEOWISE-R, unclipped dual-band SNAD ZTF DR light curves "
+                "(HMJD_UTC to BJD_TDB), VIML conservative mass-veto diagnostics, and independent post-blind AAVSO VSX validation. "
+                f"Clean candidates: {js['n_clean_total']:,} ({bcs['CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM']:,} eclipsing-binary "
+                f"hierarchical-triple candidates, {bcs['CLEAN_PULSATOR_OR_LPV_BINARY_VIM']:,} pulsator/LPV binary candidates, "
+                f"{bcs['CLEAN_OTHER_OR_YSO_VARIABLE_VIM']:,} other/YSO variable candidates), "
+                f"{bcs['RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM']:,} resolved/uncertain-blend/borderline, and "
                 f"{bcs['REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND']:,} refuted. "
                 "Documents Trap #26. Code: MIT; catalogs/report/figures: CC-BY 4.0."
             ),

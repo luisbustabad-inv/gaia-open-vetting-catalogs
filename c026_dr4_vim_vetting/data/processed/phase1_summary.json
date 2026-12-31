@@ -13,9 +13,9 @@
   "n_allwise_matches": 3535,
   "n_vsx_matches": 3618,
   "n_vsx_independent": 3317,
-  "n_halo_flagged": 551,
-  "n_close_unbound_blend": 69,
-  "n_close_pa_aligned_blend": 23,
+  "n_halo_flagged": 552,
+  "n_close_unbound_blend": 62,
+  "n_close_pa_aligned_blend": 21,
   "n_spurious_vim": 4,
   "n_viml_unbound": 0
 }

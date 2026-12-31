@@ -9,15 +9,15 @@
     "CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM": 2581,
     "CLEAN_PULSATOR_OR_LPV_BINARY_VIM": 117,
     "CLEAN_OTHER_OR_YSO_VARIABLE_VIM": 163,
-    "RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM": 757,
-    "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 157
+    "RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM": 762,
+    "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 152
   },
   "sub_tier_counts": {
-    "TIER_B1_VIMF_ZTF_OR_RVS": 1965,
-    "RESOLVED_OR_BORDERLINE": 757,
-    "TIER_B1_VIML_ORBITAL": 530,
+    "TIER_B1_VIMF_ZTF_OR_RVS": 1964,
+    "RESOLVED_OR_BORDERLINE": 762,
+    "TIER_B1_VIML_ORBITAL": 531,
     "CLEAN_OTHER_YSO": 163,
-    "REFUTED": 157,
+    "REFUTED": 152,
     "TIER_B1_VIMF_GAIA_ONLY": 86,
     "TIER_B2_RRLYRAE_BINARY": 33,
     "TIER_B2_LPV_SYMBIOTIC": 32,
@@ -25,11 +25,18 @@
     "TIER_B2_DSCT_OTHER_PULS": 24
   },
   "n_clean_total": 2861,
-  "n_clean_unlisted_vsx_indep": 294,
+  "n_clean_unlisted_vsx_indep": 296,
+  "n_clean_vsx_gaia_derived": 206,
+  "n_clean_no_vsx_match": 90,
+  "b1_eb_evidence_source_counts": {
+    "VARI_EB_AND_NSS_EB": 1347,
+    "VARI_EB_TABLE": 1209,
+    "CLASSIFIER_ECL_ONLY": 25
+  },
   "b5_veto_reason_counts": {
-    "BRIGHT_HALO_GLARE": 87,
-    "CLOSE_UNBOUND_PSF_BLEND": 40,
-    "CLOSE_PA_ALIGNED_OPTICAL_BLEND": 20,
+    "BRIGHT_HALO_GLARE": 85,
+    "CLOSE_UNBOUND_PSF_BLEND": 38,
+    "CLOSE_PA_ALIGNED_OPTICAL_BLEND": 19,
     "UNBOUND_RESOLVED_PAIR": 8,
     "SPURIOUS_SCANANGLE_VIM": 4,
     "NON_VARIABLE_HOST": 1
@@ -38,7 +45,24 @@
     "BORDERLINE_VIM_QUALITY": 670,
     "CLOSE_RESOLVED_PAIR_PSF_WING": 91,
     "RESOLVED_PHYSICAL_PAIR": 89,
-    "CLOSE_AMBIGUOUS_NEIGHBOR_BLEND": 10
+    "CLOSE_AMBIGUOUS_NEIGHBOR_BLEND": 16
+  },
+  "covariance_sensitivity": {
+    "n_vim_snr_ge5_diag": 3363,
+    "n_vim_snr_ge5_cov": 3430,
+    "n_dvim_snr_ge5_diag": 790,
+    "n_dvim_snr_ge5_cov": 834,
+    "n_bucket_changes_with_cov": 73,
+    "n_subtier_changes_with_cov": 101,
+    "n_clean_enter_with_cov": 60,
+    "n_clean_exit_with_cov": 13,
+    "cov_bucket_counts": {
+      "CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM": 2617,
+      "CLEAN_PULSATOR_OR_LPV_BINARY_VIM": 119,
+      "CLEAN_OTHER_OR_YSO_VARIABLE_VIM": 172,
+      "RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM": 715,
+      "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 152
+    }
   },
   "trap26_stats": {
     "n_in_vari_eb": 3229,
@@ -49,20 +73,26 @@
     "n_spurious_vim": 4,
     "n_spurious_phot": 0,
     "n_spurious_astro": 4,
-    "n_close_unbound_blend": 69,
-    "n_close_pa_aligned_blend": 23,
-    "n_close_ambiguous_blend": 10,
+    "n_close_unbound_blend": 62,
+    "n_close_pa_aligned_blend": 21,
+    "n_close_ambiguous_blend": 20,
     "n_halo_flagged_raw": 107,
-    "n_halo_2p5_raw": 444,
-    "n_halo_rescued_physical_wide": 20,
-    "n_halo_2p5_comoving_physical": 53,
+    "n_halo_2p5_raw": 445,
+    "n_halo_2p5_dg_le_4": 129,
+    "n_halo_2p5_dg_gt_4": 309,
+    "n_halo_2p5_dg_unknown": 7,
+    "dr3_match_sep_arcsec_median": 6.65666e-05,
+    "dr3_match_sep_arcsec_max": 0.0015463643,
+    "n_in_nss_two_body_orbit_supp": 2,
+    "n_halo_rescued_physical_wide": 22,
+    "n_halo_2p5_comoving_physical": 59,
     "n_in_nss_resolved_pair": 204,
     "n_nss_rp_bound_fixed": 91,
     "n_nss_rp_bound_linear": 70,
     "n_nss_rp_unbound_optical": 23,
     "n_nss_rp_close_le2p5": 102,
     "median_pa_diff_nss_rp_deg": 44.83469719531985,
-    "median_pa_diff_close_unbound_deg": 41.67783597684283,
+    "median_pa_diff_close_unbound_deg": 41.37423127073794,
     "median_pa_diff_ipd_deg": 6.5724567519630455,
     "median_pa_diff_ipd_strong_deg": 4.743736717133615,
     "n_ipd_pa_tested": 918,
@@ -85,6 +115,7 @@
   "viml_stats": {
     "n_viml": 934,
     "n_dvim_snr_ge_5": 790,
+    "n_dvim_snr_lt_5": 144,
     "n_dvim_snr_ge_10": 200,
     "n_viml_unbound_flag": 0,
     "n_viml_linear_breakdown": 140,
@@ -102,6 +133,13 @@
     "n_ztf_var_confirmed": 1875,
     "n_ztf_flat_refutation": 0,
     "n_ztf_period_matches_gaia": 1592,
+    "ztf_period_match_relation_counts": {
+      "HALF_0P5X": 1539,
+      "NO_GAIA_PERIOD": 186,
+      "NO_MATCH": 100,
+      "DIRECT_1X": 50,
+      "DOUBLE_2X": 3
+    },
     "ztf_chromatic_counts_all": {
       "ACHROMATIC_OR_EQUAL_COLOR": 1596,
       "HOT_VAR_RED_COMPANION": 133,
@@ -132,11 +170,11 @@
         "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 1
       },
       "EB_EA_EB_EW": {
-        "CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM": 2128,
+        "CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM": 2127,
         "CLEAN_PULSATOR_OR_LPV_BINARY_VIM": 2,
         "CLEAN_OTHER_OR_YSO_VARIABLE_VIM": 6,
-        "RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM": 441,
-        "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 72
+        "RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM": 444,
+        "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 70
       },
       "NONE": {
         "CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM": 1,
@@ -160,11 +198,11 @@
         "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 5
       },
       "VAR_OTHER": {
-        "CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM": 168,
+        "CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM": 167,
         "CLEAN_PULSATOR_OR_LPV_BINARY_VIM": 13,
         "CLEAN_OTHER_OR_YSO_VARIABLE_VIM": 23,
-        "RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM": 64,
-        "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 17
+        "RESOLVED_WIDE_OR_BORDERLINE_QUALITY_VIM": 66,
+        "REFUTED_OPTICAL_BLEND_HALO_SPURIOUS_OR_UNBOUND": 16
       },
       "YSO_ROT_BE": {
         "CONFIRMED_HIERARCHICAL_TRIPLE_EB_VIM": 7,
@@ -175,7 +213,7 @@
       }
     },
     "n_vsx_indep_eb": 2649,
-    "n_vsx_indep_eb_in_b1": 2128,
-    "n_vsx_indep_eb_in_clean": 2136
+    "n_vsx_indep_eb_in_b1": 2127,
+    "n_vsx_indep_eb_in_clean": 2135
   }
 }

@@ -34,6 +34,7 @@ from dr4_cepheid_math import (
     classify_c027_cepheid,
     classify_host_environment,
     classify_vsx_cepheid,
+    dr3_neighbourhood_mas_to_arcsec,
     evaluate_cepheid_crowding_and_halo,
     evaluate_leavitt_pl_consistency,
     evaluate_nss_resolved_pair_kinematics,
@@ -352,3 +353,11 @@ def test_classify_c027_zero_vsx_and_ogle_leakage():
     a = classify_c027_cepheid(_base_clean_cepheid(vsx_name="delta Cep", vsx_type="DCEP", vsx_class_group="CEP_CLASSICAL", ogle_id="OGLE-LMC-CEP-0001", ogle_class="CEP"))
     b = classify_c027_cepheid(_base_clean_cepheid(vsx_name="FAKE", vsx_type="EA", vsx_class_group="EB_IMPOSTOR", ogle_id="OGLE-LMC-ECL-9999", ogle_class="ECL"))
     assert a == b
+
+
+def test_dr3_neighbourhood_mas_to_arcsec_conversion():
+    # gaiadr4.dr3_neighbourhood.angular_distance is stored in milliarcseconds (mas).
+    assert dr3_neighbourhood_mas_to_arcsec(48.2) == pytest.approx(0.0482, rel=1e-9)
+    assert dr3_neighbourhood_mas_to_arcsec(0.0) == pytest.approx(0.0)
+    assert math.isnan(dr3_neighbourhood_mas_to_arcsec(-1.0))
+    assert math.isnan(dr3_neighbourhood_mas_to_arcsec(""))
