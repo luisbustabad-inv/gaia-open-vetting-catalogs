@@ -1,0 +1,18 @@
+{
+  "n_total": 19339,
+  "n_unique_source_id": 19339,
+  "n_in_gaia_source": 19318,
+  "n_ztf_dl_errors": 0,
+  "n_ztf_visible_ge12p5": 4845,
+  "n_ztf_analyzed_ge30": 4402,
+  "n_ztf_var_confirmed": 4398,
+  "n_ztf_flat_refutation": 0,
+  "n_ztf_eb_double_period": 6,
+  "n_neowise_ge6_visits": 12450,
+  "n_allwise_matches": 13099,
+  "n_vsx_independent": 7749,
+  "n_ogle_matched": 13484,
+  "n_spurious_holl23": 640,
+  "n_pl_severe_outlier": 49,
+  "n_crowded_ge_0p05mag": 4234
+}
