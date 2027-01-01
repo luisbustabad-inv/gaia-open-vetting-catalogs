@@ -371,9 +371,9 @@
       "title": "All-Sky Multi-Survey and Cosmic-Distance-Ladder Audit of Gaia DR4 Cepheids (vari_cepheid)",
       "version": "1.0",
       "sample_size": 19339,
-      "status": "audited_ready_for_zenodo",
-      "zenodo_doi": null,
-      "zenodo_concept_doi": null,
+      "status": "published",
+      "zenodo_doi": "10.5281/zenodo.25867425",
+      "zenodo_concept_doi": "10.5281/zenodo.25867424",
       "unit_tests": 12,
       "readme_path": "c027_dr4_cepheid_vetting/README.md"
     }
