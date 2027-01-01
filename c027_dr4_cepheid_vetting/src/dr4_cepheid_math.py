@@ -1,11 +1,12 @@
 """Core astrophysics, Leavitt-law diagnostics, anti-trap math & blind classifier for Color #27.
 
 Audits 100% of ``gaiadr4.vari_cepheid`` (N = 19,339 unique all-sky sources:
-DCEP, T2CEP, ACEP across the Milky Way, LMC, and SMC) integrating 24 Gaia DR4
-companion tables (incl. separating ``nss_two_body_orbit`` radial ``Pulsation``
-fits from genuine binary Cepheid orbits & ``nss_resolved_pair`` mas/tuple schema),
-``<=30"`` Gaia DR3 neighbor cones with exact ``<=2.5"`` photometric crowding bias
-``Delta m_crowd`` on the Leavitt Law, AllWISE, 10.5-yr NEOWISE-R (W1 < 7.0 guard),
+DCEP, T2CEP, ACEP across the Milky Way, LMC, and SMC) integrating 29 distinct
+Gaia DR4 companion tables (30 extractions, incl. separating ``nss_two_body_orbit``
+radial ``Pulsation`` fits from genuine binary Cepheid orbits, ``nss_multiple_orbits``,
+``nss_two_body_orbit_supp``, & ``nss_resolved_pair`` mas/tuple schema),
+unified ``<=6.0 mag`` ``<=30"`` Gaia DR3 neighbor cones with ``<=2.5"`` G-band
+flux-blending indicator ``Delta m_crowd`` on the Leavitt Law, AllWISE, 10.5-yr NEOWISE-R (W1 < 7.0 guard),
 unclipped dual-band SNAD ZTF DR curves (``HMJD_UTC -> BJD_TDB``, ``y_rel`` per-OID
 alignment, bright-side error floor, ``O(log N)`` Gaia-protected alias masking,
 chromatic ``A_g/A_r`` dilution & ``2*P`` even/odd eclipse vetting), and independent
@@ -228,24 +229,30 @@ def dr3_neighbourhood_mas_to_arcsec(angular_distance_mas: Any) -> float:
     return float(v / 1000.0) if (math.isfinite(v) and v >= 0.0) else float("nan")
 
 
-def predict_leavitt_mwg(cep_type: str, cep_mode: str, period_d: float) -> float:
-    """Predict LMC-anchored Gaia Wesenheit ``M_{W,G}`` (``W_G = G - 1.90*(BP-RP)``, Ripepi+23)."""
+def predict_leavitt_mwg(cep_type: str, cep_mode: str, period_d: float, period_source: str = "") -> float:
+    """Predict LMC-anchored Gaia Wesenheit ``M_{W,G}`` (``W_G = G - 1.90*(BP-RP)``, Ripepi+23).
+
+    When ``cep_mode == 'MULTI'`` (double-mode Cepheids), selects the relation matching the
+    period actually used (``p1_o -> FIRST_OVERTONE``, ``p2_o -> SECOND_OVERTONE``,
+    ``pf -> FUNDAMENTAL``) so 1O/2O multi-mode Cepheids are never evaluated on the F ridge.
+    """
     p = to_finite_float(period_d)
     if not (math.isfinite(p) and p > 0.0):
         return float("nan")
     lp = math.log10(p)
     ct = str(cep_type or "").strip().upper()
     cm = str(cep_mode or "").strip().upper()
+    ps = str(period_source or "").strip().lower()
     if ct == "DCEP":
-        if cm == "FIRST_OVERTONE":
+        if cm == "FIRST_OVERTONE" or (cm == "MULTI" and ps == "p1_o"):
             return float(-3.454 * lp - 2.959)
-        if cm == "SECOND_OVERTONE":
+        if cm == "SECOND_OVERTONE" or (cm == "MULTI" and ps == "p2_o"):
             return float(-3.454 * math.log10(p / 0.80) - 2.959)
         return float(-3.314 * lp - 2.474)
     if ct == "T2CEP":
         return float(-2.429 * lp - 1.119)
     if ct == "ACEP":
-        if cm == "FIRST_OVERTONE":
+        if cm == "FIRST_OVERTONE" or (cm == "MULTI" and ps == "p1_o"):
             return float(-3.305 * lp - 2.297)
         return float(-2.600 * lp - 1.820)
     return float(-3.314 * lp - 2.474)
@@ -256,6 +263,7 @@ def evaluate_leavitt_pl_consistency(
     cep_type: str,
     cep_mode: str,
     period_d: float,
+    period_source: str = "",
     int_g: float,
     int_bp: float,
     int_rp: float,
@@ -271,9 +279,9 @@ def evaluate_leavitt_pl_consistency(
     """Compute Wesenheit ``W_G``, absolute ``M_{W,G}``, extinction/metallicity-corrected PL residual & flags.
 
     Accounts for the empirical Gaia DR4 nonlinear broadband extinction drift in the reddened
-    Milky Way disk (where effective ``R_W = A_G/E(BP-RP)`` drops from 1.90 in the LMC to ~1.52
-    for reddened Galactic Cepheids) and requires finite ``ruwe < 1.4`` before firing parallax-based
-    ``MILKY_WAY_FIELD`` PL outlier flags.
+    Milky Way disk (where effective linear ``R_W = A_G/E(BP-RP)`` drops from 1.90 in the LMC
+    to 1.53 for reddened Galactic Cepheids) and requires finite ``ruwe < 1.4`` before firing
+    parallax-based ``MILKY_WAY_FIELD`` PL outlier flags.
     """
     g = to_finite_float(int_g)
     bp = to_finite_float(int_bp)
@@ -311,7 +319,7 @@ def evaluate_leavitt_pl_consistency(
         sigma_mu = 0.15
     sigma_tot = float(math.hypot(sigma_mu, 0.25))
 
-    pred_mw_g = predict_leavitt_mwg(cep_type, cep_mode, period_d)
+    pred_mw_g = predict_leavitt_mwg(cep_type, cep_mode, period_d, period_source=period_source)
     resid_raw = float(mw_g - pred_mw_g) if (math.isfinite(mw_g) and math.isfinite(pred_mw_g)) else float("nan")
     resid = float(mw_g - (pred_mw_g + ext_corr)) if (math.isfinite(mw_g) and math.isfinite(pred_mw_g)) else float("nan")
     resid_sig = float(resid / sigma_tot) if math.isfinite(resid) else float("nan")
@@ -333,9 +341,24 @@ def evaluate_leavitt_pl_consistency(
     # Parallax-based MW PL flags require clean astrometry (finite RUWE < 1.4).
     pl_astrom_ok = (env in ("LMC", "SMC")) or (math.isfinite(ruwe_v) and ruwe_v < 1.4)
 
-    # Severe PL outlier: > 3.5 mag off declared ridge AND > 2.5 mag off ANY Cepheid ridge (and >= 5 sigma).
+    # In LMC/SMC sky cones, strongly NEGATIVE residuals (e.g. DF Hyi at -3.89 mag) indicate
+    # a foreground Galactic Halo Cepheid rather than a non-Cepheid impostor -> flag for
+    # membership verification (B4) instead of refuting into B5!
+    pl_cloud_overlum_fg = bool(
+        env in ("LMC", "SMC")
+        and math.isfinite(resid)
+        and resid < -3.5
+        and math.isfinite(best_ridge_abs)
+        and best_ridge_abs > 2.5
+        and math.isfinite(resid_sig)
+        and resid_sig <= -5.0
+    )
+
+    # Severe PL outlier: > 3.5 mag off declared ridge AND > 2.5 mag off ANY Cepheid ridge (and >= 5 sigma),
+    # excluding overluminous LMC/SMC sky-cone foreground Cepheids handled by pl_cloud_overluminous_fg_flag.
     pl_severe_outlier = bool(
-        pl_astrom_ok
+        (not pl_cloud_overlum_fg)
+        and pl_astrom_ok
         and math.isfinite(resid)
         and abs(resid) > 3.5
         and math.isfinite(best_ridge_abs)
@@ -346,6 +369,7 @@ def evaluate_leavitt_pl_consistency(
     # Ridge mismatch: >= 1.5 mag off declared ridge (and >= 3.5 sigma), but within 1.2 mag of ANOTHER Cepheid ridge.
     pl_ridge_mismatch = bool(
         (not pl_severe_outlier)
+        and (not pl_cloud_overlum_fg)
         and pl_astrom_ok
         and math.isfinite(resid)
         and abs(resid) >= 1.5
@@ -366,6 +390,7 @@ def evaluate_leavitt_pl_consistency(
         "pl_best_ridge": best_ridge,
         "pl_best_ridge_abs_mag": best_ridge_abs,
         "pl_severe_outlier_flag": pl_severe_outlier,
+        "pl_cloud_overluminous_fg_flag": pl_cloud_overlum_fg,
         "pl_ridge_mismatch_flag": pl_ridge_mismatch,
     }
 
@@ -1260,6 +1285,8 @@ def classify_c027_cepheid(row: dict[str, Any]) -> dict[str, Any]:
 
     # 4. Borderline quality / soft cross-table conflicts / symmetric low-amp T2CEP EB/ROT risk -> B4
     b4_reasons: list[str] = []
+    if is_true_flag(row.get("pl_cloud_overluminous_fg_flag")):
+        b4_reasons.append("MC_CONE_OVERLUMINOUS_CHECK_MEMBERSHIP")
     if in_rot:
         b4_reasons.append("SOFT_CONFLICT_VARI_ROTATION")
     if in_mso:

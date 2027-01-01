@@ -6,13 +6,13 @@
   "license_code": "MIT",
   "license_data": "CC-BY-4.0",
   "total_catalogs": 27,
-  "catalog_unit_tests": 648,
+  "catalog_unit_tests": 649,
   "library_unit_tests": 75,
-  "total_unit_tests": 723,
+  "total_unit_tests": 724,
   "unique_audited_stars": 269004,
   "star_catalog_audits": 274290,
   "traps_documented": 27,
-  "notes": "c001-c026 verified published on Zenodo with exact Concept + latest Version DOIs (c001 v1.2, c002-c018 v1.1, c019-c026 v1.0; c021 v1.0: 10.5281/zenodo.25651021, concept 10.5281/zenodo.25651020; c022 v1.0: 10.5281/zenodo.25712229, concept 10.5281/zenodo.25712228; c023 v1.0: 10.5281/zenodo.25745976, concept 10.5281/zenodo.25745975; c024 v1.0: 10.5281/zenodo.25764898, concept 10.5281/zenodo.25764897; c025 v1.0: 10.5281/zenodo.25788470, concept 10.5281/zenodo.25788469; c026 v1.0: 10.5281/zenodo.25828562, concept 10.5281/zenodo.25828561); c027 v1.0 (19,339 unique sources across gaiadr4.vari_cepheid: 14,839 DCEP, 3,119 T2CEP, 1,381 ACEP; 9,425 MW + 5,025 LMC + 4,889 SMC; 21 orphans rescued; true-arcsec dr3_match_sep_arcsec; B1=12,841, B2=5,129, B3=708, B4=513, B5=148; 99.2% OGLE-IV CEP / 100.0% ACEP / 98.4% VSX DCEP recall in B1+B2; packaged pending Zenodo & external audit); gaia_vetting v1.2.0 modular offline Python library & vetting-audit CLI (25 traps + *_sid secondary ID check).",
+  "notes": "c001-c026 verified published on Zenodo with exact Concept + latest Version DOIs (c001 v1.2, c002-c018 v1.1, c019-c026 v1.0; c021 v1.0: 10.5281/zenodo.25651021, concept 10.5281/zenodo.25651020; c022 v1.0: 10.5281/zenodo.25712229, concept 10.5281/zenodo.25712228; c023 v1.0: 10.5281/zenodo.25745976, concept 10.5281/zenodo.25745975; c024 v1.0: 10.5281/zenodo.25764898, concept 10.5281/zenodo.25764897; c025 v1.0: 10.5281/zenodo.25788470, concept 10.5281/zenodo.25788469; c026 v1.0: 10.5281/zenodo.25828562, concept 10.5281/zenodo.25828561); c027 v1.0 dual-audited & ready for Zenodo (19,339 unique sources across gaiadr4.vari_cepheid: 14,839 DCEP, 3,119 T2CEP, 1,381 ACEP; 9,425 MW + 5,025 LMC + 4,889 SMC; 29 distinct DR4 tables / 30 extractions; 21 orphans rescued; true-arcsec dr3_match_sep_arcsec; 1O/2O multi-mode aligned to -0.009 mag; unified <=6.0 mag crowding; B1=12,790, B2=5,180, B3=708, B4=514 [incl. DF Hyi rescue], B5=147; separate 160-row post-blind B1 watchlist; LMC DCEP B1 centered MAD=0.051 mag / 1.4826*MAD=0.076 mag); gaia_vetting v1.2.0 modular offline Python library & vetting-audit CLI (25 traps + *_sid secondary ID check).",
   "catalogs": [
     {
       "color": 1,
@@ -371,10 +371,10 @@
       "title": "All-Sky Multi-Survey and Cosmic-Distance-Ladder Audit of Gaia DR4 Cepheids (vari_cepheid)",
       "version": "1.0",
       "sample_size": 19339,
-      "status": "packaged_v1.0_pending_zenodo",
+      "status": "audited_ready_for_zenodo",
       "zenodo_doi": null,
       "zenodo_concept_doi": null,
-      "unit_tests": 11,
+      "unit_tests": 12,
       "readme_path": "c027_dr4_cepheid_vetting/README.md"
     }
   ]

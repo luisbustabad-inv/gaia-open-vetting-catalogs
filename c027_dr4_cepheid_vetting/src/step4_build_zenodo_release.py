@@ -43,6 +43,7 @@ def main() -> None:
         "data/processed/c027_all_19339_ledger.csv",
         "data/processed/c027_gold_distance_ladder_cepheids.csv",
         "data/processed/c027_binary_and_crowded_cepheids.csv",
+        "data/processed/c027_b1_followup_priorities.csv",
         "data/processed/phase1_summary.json",
         "reports/c027_final_report.md",
         "reports/c027_phase2_summary.json",
@@ -87,7 +88,7 @@ def main() -> None:
             "title": "All-Sky Multi-Survey and Cosmic-Distance-Ladder Audit of Gaia DR4 Cepheids (v1.0)",
             "upload_type": "dataset",
             "version": "1.0",
-            "publication_date": "2026-12-31",
+            "publication_date": "2027-01-01",
             "creators": [
                 {
                     "name": "Bustabad Alonso, Luis",
@@ -95,17 +96,19 @@ def main() -> None:
                 }
             ],
             "description": (
-                f"Complete all-sky, zero-VSX/OGLE-leakage multi-survey cosmic-distance-ladder audit of all "
+                f"Complete all-sky, zero-VSX/OGLE-leakage multi-survey triage and cosmic-distance-ladder audit of all "
                 f"{js['n_total']:,} unique sources in gaiadr4.vari_cepheid across the Milky Way, LMC, and SMC. "
-                "Integrates 24 Gaia DR4 companion tables (separating non-binary NSS Pulsation fits from true binary "
-                "Cepheid orbits), <=30 arcsec Gaia DR3 neighbor cones quantifying exact <=2.5 arcsec Leavitt-law "
-                "crowding bias Delta m_crowd, AllWISE, 10.5-yr NEOWISE-R (W1<7.0 saturation guard), unclipped "
-                "dual-band SNAD ZTF DR curves (HMJD_UTC to BJD_TDB, y_rel OID alignment, 2x P even/odd EB check), "
-                f"and dual independent post-blind AAVSO VSX + Warsaw OGLE-IV OCVS validation. Buckets: "
-                f"{bcs['B1_CLEAN_GOLD_DISTANCE_LADDER_CEPHEID']:,} B1 gold distance-ladder Cepheids, "
+                "Integrates 29 distinct Gaia DR4 companion tables (30 extractions, separating non-binary NSS Pulsation "
+                "fits from true binary Cepheid orbits, plus auxiliary nss_multiple_orbits and nss_two_body_orbit_supp), "
+                "unified <=6.0 mag Gaia DR3 <=2.5 arcsec G-band flux-blending cones (Delta m_crowd) and <=30 arcsec halos, "
+                "AllWISE, 10.5-yr NEOWISE-R (W1<7.0 guard), unclipped dual-band SNAD ZTF DR curves (HMJD_UTC to BJD_TDB, "
+                "y_rel OID alignment, 2x P even/odd EB check), mode-matched 1O/2O Leavitt PL residuals, post-blind AAVSO VSX "
+                "and Warsaw OGLE-IV OCVS validation, and a separate post-blind B1 follow-up watchlist "
+                "(c027_b1_followup_priorities.csv). Buckets: "
+                f"{bcs['B1_CLEAN_GOLD_DISTANCE_LADDER_CEPHEID']:,} B1 target-selection gold Cepheids, "
                 f"{bcs['B2_BINARY_OR_CROWDED_CEPHEID']:,} B2 binary/crowded Cepheids, "
                 f"{bcs['B3_RECLASSIFY_MODE_TYPE_OR_RRLYR_OVERLAP']:,} B3 reclassification/RR Lyrae overlaps, "
-                f"{bcs['B4_BORDERLINE_QUALITY_OR_LOW_AMP_CANDIDATE']:,} B4 borderline, and "
+                f"{bcs['B4_BORDERLINE_QUALITY_OR_LOW_AMP_CANDIDATE']:,} B4 borderline/membership-check (incl. DF Hyi), and "
                 f"{bcs['B5_REFUTED_EB_ROTATOR_BLEND_PL_OUTLIER_OR_SPURIOUS']:,} B5 refuted. "
                 "Documents Trap #27. Code: MIT; catalogs/report/figures: CC-BY 4.0."
             ),

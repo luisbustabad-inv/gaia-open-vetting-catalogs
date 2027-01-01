@@ -7,12 +7,14 @@
   "n_ztf_analyzed_ge30": 4402,
   "n_ztf_var_confirmed": 4398,
   "n_ztf_flat_refutation": 0,
-  "n_ztf_eb_double_period": 6,
+  "n_ztf_eb_double_period": 4,
   "n_neowise_ge6_visits": 12450,
   "n_allwise_matches": 13099,
   "n_vsx_independent": 7749,
   "n_ogle_matched": 13484,
   "n_spurious_holl23": 640,
-  "n_pl_severe_outlier": 49,
-  "n_crowded_ge_0p05mag": 4234
+  "n_pl_severe_outlier": 47,
+  "n_pl_cloud_overluminous_fg": 1,
+  "n_crowded_ge_0p05mag": 4289,
+  "crowding_cone_delta_g_limit_mag": 6.0
 }

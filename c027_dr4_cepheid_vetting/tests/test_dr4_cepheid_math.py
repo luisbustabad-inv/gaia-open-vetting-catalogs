@@ -361,3 +361,34 @@ def test_dr3_neighbourhood_mas_to_arcsec_conversion():
     assert dr3_neighbourhood_mas_to_arcsec(0.0) == pytest.approx(0.0)
     assert math.isnan(dr3_neighbourhood_mas_to_arcsec(-1.0))
     assert math.isnan(dr3_neighbourhood_mas_to_arcsec(""))
+
+
+def test_multimode_1o2o_leavitt_relation_and_smc_overluminous_fg_rescue():
+    # Test all three MULTI-mode period_source branches (pf -> F, p1_o -> 1O, p2_o -> 2O)!
+    p_test = 1.25
+    assert predict_leavitt_mwg("DCEP", "MULTI", p_test, period_source="pf") == pytest.approx(
+        predict_leavitt_mwg("DCEP", "FUNDAMENTAL", p_test), rel=1e-9
+    )
+    mw_1o = predict_leavitt_mwg("DCEP", "FIRST_OVERTONE", p_test)
+    assert predict_leavitt_mwg("DCEP", "MULTI", p_test, period_source="p1_o") == pytest.approx(mw_1o, rel=1e-9)
+    assert predict_leavitt_mwg("DCEP", "MULTI", p_test, period_source="p2_o") == pytest.approx(
+        predict_leavitt_mwg("DCEP", "SECOND_OVERTONE", p_test), rel=1e-9
+    )
+    ev_1o2o = evaluate_leavitt_pl_consistency(
+        cep_type="DCEP", cep_mode="MULTI", period_d=p_test, period_source="p1_o",
+        int_g=LMC_MU_MAG + mw_1o + 1.90 * 0.6, int_bp=LMC_MU_MAG + mw_1o + 1.90 * 0.6 + 0.3,
+        int_rp=LMC_MU_MAG + mw_1o + 1.90 * 0.6 - 0.3, dist_mod_mag=LMC_MU_MAG, host_environment="LMC",
+    )
+    assert abs(ev_1o2o["pl_resid_mag"]) < 0.01
+
+    # DF Hyi-like foreground Halo ACEP inside SMC sky cone (resid ~ -3.9 mag): MUST route to B4, NOT B5!
+    ev_df = evaluate_leavitt_pl_consistency(
+        cep_type="ACEP", cep_mode="FUNDAMENTAL", period_d=1.1226, period_source="pf",
+        int_g=14.4, int_bp=14.7, int_rp=14.1,
+        dist_mod_mag=SMC_MU_MAG, host_environment="SMC", ruwe=1.05,
+    )
+    assert ev_df["pl_cloud_overluminous_fg_flag"] is True
+    assert ev_df["pl_severe_outlier_flag"] is False
+    r_df = classify_c027_cepheid(_base_clean_cepheid(pl_cloud_overluminous_fg_flag=True, pl_severe_outlier_flag=False))
+    assert r_df["final_bucket"] == BUCKET_B4_BORDERLINE_QUALITY
+    assert "MC_CONE_OVERLUMINOUS_CHECK_MEMBERSHIP" in r_df["veto_reasons"]

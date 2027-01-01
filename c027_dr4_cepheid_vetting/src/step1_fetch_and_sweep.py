@@ -2,13 +2,14 @@
 
 Stages (all checkpointed and resumable):
 - Stage 1: ESA Gaia DR4 ``async`` TAP (UTF-8, live ``TAP_SCHEMA.columns`` check,
-  exact ``COUNT(*)`` parity, orphan rescue from ``all_source_*``, 24 companion
-  tables incl. BOTH roles of ``nss_resolved_pair``, ``nss_two_body_orbit``
-  separating ``Pulsation`` fits from true binary orbits, ``vari_rrlyrae``,
-  ``vari_eclipsing_binary``, ``vari_rotation_modulation``, ``vari_ms_oscillator``,
+  exact ``COUNT(*)`` parity, orphan rescue from ``all_source_*``, 29 distinct DR4
+  companion tables / 30 extractions incl. BOTH roles of ``nss_resolved_pair``,
+  ``nss_two_body_orbit`` separating ``Pulsation`` fits from true binary orbits,
+  ``nss_two_body_orbit_supp``, ``nss_multiple_orbits``, ``vari_rrlyrae``,
+  ``vari_eclipsing_binary``, ``vari_rotation_modulation``, ``vari_pms_oscillator``,
   ``spurious_signal``, and ``ap_*``).
 - Stage 2: IRSA ``gaia_dr3_source`` ``<= 30"`` cones via ``TAP_UPLOAD.mytab``
-  (filtered in SQL to ``nb_g <= g0 + 4.5`` so LMC/SMC cores stay fast & complete),
+  (filtered in SQL to ``nb_g <= g0 + 6.0``, matching ``evaluate_cepheid_crowding_and_halo``),
   measuring exact ``<= 2.5"`` Leavitt-law crowding bias ``Delta m_crowd`` and
   ``6"-30"`` bright-star halos.
 - Stage 3: IRSA ``allwise_p3as_psd`` (epoch 2010.5) + NASA HEASARC ``aavsovsx``
@@ -101,7 +102,7 @@ OGLE_BASE_URL = "https://www.astrouw.edu.pl/ogle/ogle4/OCVS"
 PROGRESS_LOG = PROC_DIR / "sweep_progress.log"
 SEED_CSV = ESA_DIR / "vari_cepheid.csv"
 STAGE1_CSV = RAW_DIR / "c027_stage1_rows_base_v2.csv"
-HALOS_CSV = RAW_DIR / "gaia_dr3_halos_c027.csv"
+HALOS_CSV = RAW_DIR / "gaia_dr3_halos_c027_v2.csv"
 ALLWISE_CSV = RAW_DIR / "allwise_matches_c027.csv"
 VSX_CSV = RAW_DIR / "vsx_matches_c027.csv"
 OGLE_CSV = RAW_DIR / "ogle4_matches_c027.csv"
@@ -144,6 +145,12 @@ COMPANION_SPECS: list[tuple[str, str, list[str], str, list[str] | None]] = [
     ("nss_two_body_orbit", "gaiadr4.nss_two_body_orbit",
      ["source_id", "solution_id", "solution_type", "period", "period_error", "eccentricity",
       "inclination", "semi_amplitude_primary", "semi_major_axis", "gof", "significance"],
+     "source_id", None),
+    ("nss_two_body_orbit_supp", "gaiadr4.nss_two_body_orbit_supp",
+     ["source_id", "solution_id", "solution_type", "period", "period_error", "eccentricity", "significance"],
+     "source_id", None),
+    ("nss_multiple_orbits", "gaiadr4.nss_multiple_orbits",
+     ["source_id", "solution_id", "solution_type", "period", "period2", "eccentricity", "eccentricity2", "significance"],
      "source_id", None),
     ("nss_masses", "gaiadr4.nss_masses",
      ["source_id", "solution_id", "combination_method", "m1", "m1_lower", "m2", "m2_lower",
@@ -401,7 +408,7 @@ def _stage1_esa_dr4() -> pd.DataFrame:
             _log(f"[Stage 1] Using cached {STAGE1_CSV.name}: {len(df_base):,} rows")
             return df_base
 
-    _log("[Stage 1/6] Fetching Gaia DR4 vari_cepheid (N = 19,339) & 27 companion tables via ESA async TAP...")
+    _log("[Stage 1/6] Fetching Gaia DR4 vari_cepheid (N = 19,339) & 29 distinct DR4 companion tables (30 extractions) via ESA async TAP...")
     col_map = _get_esa_schema_cols()
 
     if SEED_CSV.exists() and SEED_CSV.stat().st_size > 1000:
@@ -507,6 +514,39 @@ def _stage1_esa_dr4() -> pd.DataFrame:
         for dst in ("nss_orb_solution_type", "nss_orb_period_d", "nss_orb_period_err_d", "nss_orb_ecc",
                     "nss_orb_incl_deg", "nss_orb_k1_kms", "nss_orb_a_mas", "nss_orb_gof", "nss_orb_sig"):
             df[dst] = "" if dst == "nss_orb_solution_type" else float("nan")
+
+    # Attach nss_two_body_orbit_supp (auxiliary astrometric supplementary orbits, kept outside blind B1-B5).
+    nss2s = comps["nss_two_body_orbit_supp"].copy()
+    if len(nss2s) > 0:
+        nss2s["source_id"] = nss2s["source_id"].astype(str).str.strip()
+        df["in_nss_two_body_orbit_supp"] = df["source_id"].isin(set(nss2s["source_id"]))
+        prio_map_s = {t: i for i, t in enumerate(NSS_PRIORITY)}
+        nss2s["_prio"] = nss2s["solution_type"].astype(str).str.strip().map(lambda x: prio_map_s.get(x, 99))
+        nss2s_b = nss2s.sort_values(["source_id", "_prio", "solution_id"]).drop_duplicates("source_id", keep="first")
+        rms = {"solution_type": "nss_orb_supp_type", "period": "nss_orb_supp_period_d", "period_error": "nss_orb_supp_period_err_d", "significance": "nss_orb_supp_sig"}
+        ms = df[["source_id"]].merge(nss2s_b[["source_id"] + list(rms.keys())].rename(columns=rms), on="source_id", how="left")
+        for dst in rms.values():
+            df[dst] = ms[dst].values
+    else:
+        df["in_nss_two_body_orbit_supp"] = False
+        df["nss_orb_supp_type"] = ""
+        df["nss_orb_supp_period_d"] = df["nss_orb_supp_period_err_d"] = df["nss_orb_supp_sig"] = float("nan")
+
+    # Attach nss_multiple_orbits (PulsationSB1 / PulsationTrendSB1; kept outside blind B1-B5, surfaced for follow-up).
+    nssm = comps["nss_multiple_orbits"].copy()
+    if len(nssm) > 0:
+        nssm["source_id"] = nssm["source_id"].astype(str).str.strip()
+        df["in_nss_multiple_orbits"] = df["source_id"].isin(set(nssm["source_id"]))
+        nssm["_sig"] = pd.to_numeric(nssm["significance"], errors="coerce").fillna(-1.0)
+        nssm_b = nssm.sort_values(["source_id", "_sig"], ascending=[True, False]).drop_duplicates("source_id", keep="first")
+        rmm = {"solution_type": "nss_mult_solution_type", "period": "nss_mult_period_d", "period2": "nss_mult_period2_d", "significance": "nss_mult_sig"}
+        mm = df[["source_id"]].merge(nssm_b[["source_id"] + list(rmm.keys())].rename(columns=rmm), on="source_id", how="left")
+        for dst in rmm.values():
+            df[dst] = mm[dst].values
+    else:
+        df["in_nss_multiple_orbits"] = False
+        df["nss_mult_solution_type"] = ""
+        df["nss_mult_period_d"] = df["nss_mult_period2_d"] = df["nss_mult_sig"] = float("nan")
 
     # Attach nss_masses + supp (max m2_lower per source).
     nm = pd.concat([comps["nss_masses"], comps["nss_masses_supp"]], ignore_index=True)
@@ -696,7 +736,7 @@ def _stage2_gaia_dr3_halos(df_base: pd.DataFrame) -> pd.DataFrame:
             return out
 
     HALO_CHUNKS_DIR.mkdir(parents=True, exist_ok=True)
-    _log("[Stage 2/6] Querying IRSA gaia_dr3_source <= 30\" cones (nb_g <= g0+4.5, batch=250, 2 workers)...")
+    _log("[Stage 2/6] Querying IRSA gaia_dr3_source <= 30\" cones (nb_g <= g0+6.0, batch=250, 2 workers)...")
     meta: dict[str, dict[str, Any]] = {}
     targets: list[tuple[str, float, float, float]] = []
     for r in df_base.to_dict(orient="records"):
@@ -728,7 +768,7 @@ def _stage2_gaia_dr3_halos(df_base: pd.DataFrame) -> pd.DataFrame:
         "g.pmra AS nb_pmra, g.pmra_error AS nb_pmra_err, g.pmdec AS nb_pmdec, g.pmdec_error AS nb_pmdec_err "
         "FROM gaia_dr3_source g, TAP_UPLOAD.mytab u "
         "WHERE 1=CONTAINS(POINT('ICRS', g.ra, g.dec), CIRCLE('ICRS', u.ra_u, u.dec_u, 0.0083333)) "
-        "AND g.phot_g_mean_mag IS NOT NULL AND g.phot_g_mean_mag <= u.g_u + 4.5"
+        "AND g.phot_g_mean_mag IS NOT NULL AND g.phot_g_mean_mag <= u.g_u + 6.0"
     )
     bs = 250
     batches = [(bi, targets[st:st + bs]) for bi, st in enumerate(range(0, len(targets), bs))]
@@ -1293,6 +1333,7 @@ def _process_cpu_chunk(chunk_rows: list[dict[str, Any]]) -> list[dict[str, Any]]
             cep_type=str(r.get("type_best_classification", "") or ""),
             cep_mode=str(r.get("mode_best_classification", "") or ""),
             period_d=cep_p,
+            period_source=cep_p_src,
             int_g=to_finite_float(r.get("int_average_g")),
             int_bp=to_finite_float(r.get("int_average_bp")),
             int_rp=to_finite_float(r.get("int_average_rp")),
